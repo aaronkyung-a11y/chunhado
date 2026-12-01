@@ -53,7 +53,7 @@ def steps(pg):
     ok(t['han'] == '三國志' and t['seal'] == '天下圖' and not t['ko'], '제목은 모두 한자 — 三國志 + 낙관 天下圖 [%s %s]' % (t['han'], t['seal']))
     ok(t['bg'].startswith('url("data:image/jpeg;base') and t['bgLen'] > 300000 and t['size'] == 'cover', '제목 그림(관우 전신)이 화면을 덮는다 — CSS 에 들어 있어 첫 화면부터 보인다(%d자, %s)' % (t['bgLen'], t['size']))
     ok(t['js'] == 0 and t['inline'] == 0, '제목 그림은 한 번만 들어 있다(스크립트 쪽은 비었다)')
-    ok(t['menuTop'] >= 0.76 and all(b[3] and b[4] for b in t['bs']) and len(t['bs']) == 5, '단추 다섯은 아래 %.0f%% 안에 두 줄로 — 발끝까지 보인다 %s' % ((1 - t['menuTop']) * 100, [b[0] for b in t['bs']]))
+    ok(t['menuTop'] >= 0.76 and all(b[3] and b[4] for b in t['bs']) and len(t['bs']) == 6 and t['bs'][5][0] == '이 폰에 앱으로 설치' and t['bs'][5][2] - t['bs'][5][1] <= 34, '단추 다섯은 아래 %.0f%% 안에 두 줄로 — 발끝까지 보인다. v0.27: 그 아래 판 번호 줄에 낮은 [이 폰에 앱으로 설치] %s' % ((1 - t['menuTop']) * 100, [b[0] for b in t['bs']]))
     ok(t['nameBottom'] < 0.36 and t['nameLeft'] > 0.70, '제목 글씨는 오른쪽 위 빈 종이에(아래 끝 %.0f%%, 왼쪽 끝 %.0f%%)' % (t['nameBottom'] * 100, t['nameLeft'] * 100))
     ok(t['ver'].startswith(B.VER) and '삼국지 천하도' in t['ver'], '판 번호 줄: ' + t['ver'])
     ok(t['shadow'] != 'none' and 'inset' in t['shadow'], '단추에 두께(그림자)가 있다')

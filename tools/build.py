@@ -65,15 +65,63 @@ window.PACKS_WANT = %d; window.PACKS_READY = 0;
   %s.forEach(function (u) { get(u, function (o) { for (var k in o) SCENES[k] = o[k]; if (typeof SCENE_URL !== 'undefined') SCENE_URL = {}; window.PACKS_READY++; redraw(); }); });
 })();''' % (len(pack_files), json.dumps(pack_urls['por']), json.dumps(pack_urls['scn']))
     assets = assets[:m.start()] + LOADER + assets[m.end():]
+# v0.27(49): 그림 자료의 큰 문장(var PORTRAITS={…}; · var SCENES={…}; · 그림 묶음)을 1.2MB 안팎의 문장 여럿으로 나눈다 — 불러오는 막대가 그 사이사이에서 움직인다(아래 ld_split).
+#   내용은 같다: 첫 토막은 'var X={…};', 나머지는 '/*ld*/(function(o){for(var k in o)X[k]=o[k];})({…});' 로 더한다
+def obj_chunks(target, obj, decl=False, size=1200000):
+    groups = []; cur = []; n = 0
+    for k in obj:
+        item = json.dumps(k) + ':' + json.dumps(obj[k]); cur.append(item); n += len(item)
+        if n >= size: groups.append(cur); cur = []; n = 0
+    if cur or not groups: groups.append(cur)
+    out = []
+    for i, g in enumerate(groups):
+        body = '{' + ','.join(g) + '}'
+        out.append(('var %s=%s;' % (target, body)) if (i == 0 and decl) else ('/*ld*/(function(o){for(var k in o)%s[k]=o[k];})(%s);' % (target, body)))
+    return '\n'.join(out)
+for _nm in (('PORTRAITS',) if split else ('PORTRAITS', 'SCENES')):
+    _mm = re.search(r'^var %s=(\{.*\});$' % _nm, assets, re.M); assert _mm, _nm
+    assets = assets[:_mm.start()] + obj_chunks(_nm, json.loads(_mm.group(1)), True) + assets[_mm.end():]
+if not split:
+    pack_parts = []
+    for _p in PACKS:
+        _m = re.match(r'^var PACK_%s=(\{.*\});\s*$' % _p, rd('assets_%s.js' % _p), re.S); _o = json.loads(_m.group(1))
+        pack_parts.append(('assets_%s.js' % _p, obj_chunks('PORTRAITS', _o['por']) + '\n' + obj_chunks('SCENES', _o['scn'])))
 parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', rd('sprites.js')), ('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', rd('voicedata.js'))] + [(n, rd(n)) for n in CODE]
 js = '\n'.join('/* ==== file: ' + n + ' ==== */\n' + t for n, t in parts)
+# v0.27(49) 불러오는 막대: 그림 · 소리 자료(코드 앞의 토막들)는 저마다 <script> 하나로 나누고, 그 사이에 <script>LD(받은 %)</script> 를 끼운다 —
+#   페이지가 내려받아지는 대로 브라우저가 차례로 돌리므로 받은 만큼 막대가 찬다. 코드 파일들(CODE)은 전처럼 한 덩어리다(서로의 함수를 미리 쓰는 곳이 있다).
+#   % 는 그 자리까지의 바이트를 페이지 전체 바이트로 나눈 값(아래에서 다 만든 뒤 채운다). 자리 표시는 길이가 같은 숫자로 바뀐다
+N_DATA = len(parts) - len(CODE)
+LD_MARK = '__LD%02d__'
+def ld_split(parts_):                                   # 1.5MB 가 넘는 자료 토막은 맨 앞에서 시작하는 'var …=' 줄과 '/*ld*/' 줄마다 다시 나눈다(막대가 더 자주 움직이게)
+    out = []
+    for n, t in parts_:
+        if len(t) < 1500000: out.append((n, t)); continue
+        ps = re.split(r'\n(?=var [A-Za-z_0-9]+ ?=|/\*ld\*/)', t)
+        for j, q in enumerate(ps): out.append((n if j == 0 else n + ' #' + str(j + 1), q))
+    return out
+def ld_join(parts_):
+    global N_DATA
+    data = ld_split(parts_[:N_DATA]); parts_ = data + parts_[N_DATA:]; N_DATA = len(data)
+    out = []
+    for i, (n, t) in enumerate(parts_[:N_DATA]): out.append('/* ==== file: ' + n + ' ==== */\n' + t + '\n</script>\n<script>LD(' + (LD_MARK % i) + ');</script>\n<script>')
+    out.append('\n'.join('/* ==== file: ' + n + ' ==== */\n' + t for n, t in parts_[N_DATA:]))
+    return '\n'.join(out)
+def ld_fill(html_):
+    total = len(html_.encode('utf-8'))
+    for i in range(N_DATA):
+        m = LD_MARK % i; assert html_.count(m) == 1, m
+        pos = len(html_[:html_.index(m)].encode('utf-8'))
+        html_ = html_.replace(m, ('%6.2f' % (94.0 * pos / total)).rjust(len(m)))
+    return html_
 # v0.26: 가까이 당겼을 때의 바탕 그림(4배 조각 — tools/map4.py 가 art/map4/tiles 에 만든다). 아티팩트 판은 data/t4-<지문>/, 앱(PWA)은 tiles/t4-<지문>/ 에 두고
 #   가까이 당긴 자리의 조각만 받아 온다(src/ui3d.js 의 hiTick). 한 파일짜리 판(오프라인 · dist/index.html)에는 없다 — 본래 그림 그대로다.
 HITILE = None
 _tj = os.path.join(root, 'art', 'map4', 'tiles.json')
 if (split or pwa) and os.path.exists(_tj):
     _tm = json.load(open(_tj)); HITILE = ('data' if split else 'tiles') + '/t4-' + _tm['hash'] + '/'
-    js = 'window.HITILE = ' + json.dumps({'base': HITILE, 'nx': _tm['nx'], 'ny': _tm['ny'], 'w': _tm['w'], 'h': _tm['h'], 'm': _tm['m'], 'W': _tm['W'], 'H': _tm['H']}) + ';\n' + js
+    _hi = 'window.HITILE = ' + json.dumps({'base': HITILE, 'nx': _tm['nx'], 'ny': _tm['ny'], 'w': _tm['w'], 'h': _tm['h'], 'm': _tm['m'], 'W': _tm['W'], 'H': _tm['H']}) + ';\n'
+    js = _hi + js; parts[0] = (parts[0][0], _hi + parts[0][1])
 def copy_tiles(parent):
     if not HITILE: return
     for _d in (os.listdir(parent) if os.path.isdir(parent) else []):
@@ -99,16 +147,8 @@ PWA_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="천하도">
 <meta name="description" content="삼국지 11 PK식 시스템의 모바일 삼국지 전략 게임">"""
 PWA_JS = """<script>
-/* 앱(PWA): 서비스 워커를 등록하고(https 또는 내 컴퓨터에서만), 설치할 수 있으면 제목 화면에 '앱으로 설치' 단추를 보인다 */
+/* 앱(PWA): 서비스 워커를 등록한다(https 또는 내 컴퓨터에서만). v0.27: '앱으로 설치' 단추는 게임 코드(src/ui_panels.js 의 installGo)가 다룬다 — 어느 판에서나 첫 화면에 나온다 */
 (function () {
-  var btn = document.getElementById('tInstall'), ask = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; if (btn) btn.hidden = false; });
-  window.addEventListener('appinstalled', function () { ask = null; if (btn) btn.hidden = true; });
-  if (btn) btn.addEventListener('click', function () {
-    if (!ask) return;
-    var a = ask; ask = null; btn.hidden = true;
-    try { a.prompt(); } catch (e) { /* */ }
-  });
   // 앱으로 열렸을 때(전체 화면·독립 창)만: 휴대폰의 '뒤로'가 앱을 바로 끄지 않고 ×처럼 한 단계씩 물러나게 한다
   var inApp = false;
   try { inApp = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { /* */ }
@@ -134,7 +174,7 @@ PWA_JS = """<script>
   });
 })();
 </script>"""
-html = rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', js)
+html = ld_fill(rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
 assert '<!--__PWA_HEAD__-->' in html and '<!--__PWA_JS__-->' in html
 html = html.replace('<!--__PWA_HEAD__-->', PWA_HEAD if pwa else '').replace('<!--__PWA_JS__-->', PWA_JS if pwa else '')
 os.makedirs(os.path.join(root, 'dist'), exist_ok=True)

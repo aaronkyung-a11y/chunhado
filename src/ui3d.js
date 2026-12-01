@@ -126,11 +126,26 @@ function pickGround(sx, sy) {
   return null;
 }
 function pxPerUnit(depth) { return CH / (K3 * depth); }
+/* v0.27 멈춰 있을 때만 기기 해상도로: 0.26 까지는 화소 비율을 2 에서 막아, 화면이 3배인 전화기에서는 그린 것을 1.5배 늘려 보였다(흐리다).
+   움직이는 동안(끌기 · 확대 · 연출)은 전처럼 2 까지만 그리고, 0.25초 멈추면 기기 비율(3 까지)로 다시 그린다. 불길 · 상태 딱지의 흔들림은 높은 비율에서도 그대로 돈다.
+   UI.sharp === false 면 끈다(화면 진단에서). LQ = 이름표 그림을 그릴 때의 배율(설계 치수 대비) */
+var PXR = { lo: 1, hi: 1, cur: 0, on: false, t: 0, cx: 0, cy: 0, cz: 0, n: 0 }, LQ = 1;
+function pxrSet(hi) {
+  var v = hi ? PXR.hi : PXR.lo; PXR.on = !!hi;
+  if (PXR.cur === v || !R3) return;
+  PXR.cur = v; PXR.n++;
+  R3.renderer.setPixelRatio(v); R3.renderer.setSize(CW, CH, false);
+  if (R3.tmat && R3.tmat.uniforms.pxr) R3.tmat.uniforms.pxr.value = v;
+  UI.render = true;
+}
 function resize() {
   if (!R3) return;
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var dpr0 = window.devicePixelRatio || 1, lq0 = LQ;
+  DPR = Math.min(dpr0, 2); PXR.lo = DPR; PXR.hi = UI.sharp === false ? DPR : Math.max(DPR, Math.min(dpr0, 3));      // v0.27: 멈춰 있을 때는 기기 비율까지(3 까지)
+  LQ = PXR.hi > 2.2 ? 1.5 : 1;                                   // 이름표 그림도 그 비율에 맞춘다
+  if (LQ !== lq0) { R3.bases.forEach(function (o) { if (o) o.sig = ''; }); for (var uid in R3.units) R3.units[uid].sig = ''; UI.dirty = true; }
   CW = cv.clientWidth; CH = cv.clientHeight;
-  R3.renderer.setPixelRatio(DPR); R3.renderer.setSize(CW, CH, false); if (R3.tmat && R3.tmat.uniforms.pxr) R3.tmat.uniforms.pxr.value = DPR;
+  PXR.cur = 0; pxrSet(PXR.on && PXR.hi > PXR.lo);
   R3.cam.aspect = CW / Math.max(1, CH);
   R3.labelK = 0; clampCam(); requestDraw();
 }
@@ -287,7 +302,7 @@ var TERRAIN_FS = [
   '  float xr = floor(qf + 0.5), zr = floor(rf + 0.5), yr = floor(-qf - rf + 0.5);',
   '  float dx = abs(xr - qf), dz = abs(zr - rf), dy = abs(yr + qf + rf);',
   '  if (dx > dy && dx > dz) xr = -yr - zr; else if (dy <= dz) zr = -xr - yr;',
-  '  vec2 dd = abs(p - vec2(SQ3 * (xr + zr * 0.5), 1.5 * zr));',
+  '  vec2 pc = p - vec2(SQ3 * (xr + zr * 0.5), 1.5 * zr); vec2 dd = abs(pc);',
   '  float e = SQ3 * 0.5 - max(dd.x, dd.x * 0.5 + dd.y * 0.8660254);',
   '  vec2 huv = (vec2(xr + (zr - mod(zr, 2.0)) * 0.5, zr) + 0.5) / hexN;',
   '  vec4 ov = texture2D(hexOv, huv); float pass = texture2D(hexSt, huv).r;',
@@ -299,8 +314,10 @@ var TERRAIN_FS = [
   '    if (ov.a < 0.30) {',                                      // 담채: 세력권·성역. 칸 테두리 없이 번지듯
   '      col = mix(col, col * mix(vec3(1.0), ov.rgb, 0.85), ov.a * 2.6);',
   '    } else if (inMap > 0.5) {',                               // 이동·공격 범위: 칸 가장자리를 짙게
-  '      float edge = 1.0 - smoothstep(0.03, 0.06 + aa * 2.0, e);',
-  '      col = mix(col, ov.rgb, ov.a * (0.34 + 0.66 * edge));',
+  '      float edge = 1.0 - smoothstep(0.03, 0.06 + aa * 2.0, e); float a255 = ov.a * 255.0;',
+  '      if (abs(a255 - 100.0) < 1.5) col = mix(col, ov.rgb, 0.15 + 0.70 * edge * step(0.5, fract(atan(pc.y, pc.x) * 1.9098593)));',   // v0.27 행군 길(다음 턴부터): 옅은 바탕 + 점선 테두리(한 바퀴에 열두 토막)
+  '      else if (abs(a255 - 104.0) < 1.5) col = mix(col, ov.rgb, 0.26 + 0.62 * edge);',                                              // 행군 길(이번 턴에 가는 데까지): 실선
+  '      else col = mix(col, ov.rgb, ov.a * (0.34 + 0.66 * edge));',
   '    }',
   '  }',
   '  col = mix(fogColor, col, (1.0 - smoothstep(0.0, 0.70, eo)) * (1.0 - smoothstep(0.72, 1.0, et)));',  // 지도 밖: 먹이 종이로 스며들 듯 풀린다
@@ -580,19 +597,21 @@ function mkLabel() {
 function labelSize(L, k) { L.sp.scale.set(L.w / 2 / CH * K3 * k, L.h / 2 / CH * K3 * k, 1); }
 /* lines: [{t, px, font, color, bold}], 판 색 bg, 테두리 색 */
 function corpsMark(cp) { return cp.n >= 1 && cp.n <= 20 ? String.fromCharCode(0x245F + cp.n) : String(cp.n); }      // ① ② ③ …
-function drawLabel(L, lines, bg, border, badge, badgeBg, face, bar) {
+function drawLabel(L, lines, bg, border, badge, badgeBg, face, bar, shape) {      // shape(v0.27): 'own' 둥근 판 + 종이 빛 테 · 'foe' 모난 판 · 없으면 전처럼(거점)
   var x = L.cv.getContext('2d'), i, w = 0, h = 10, S = 2, BH = bar ? 13 : 0;      // v0.20: bar = { v: 0~1 } 이면 판 아래에 막대(성의 내구)
   for (i = 0; i < lines.length; i++) { x.font = (lines[i].bold || 700) + ' ' + lines[i].px * S + 'px ' + (lines[i].font || FONT_B); lines[i].w = x.measureText(lines[i].t).width; w = Math.max(w, lines[i].w); h += lines[i].px * S * 1.18; }
   w = Math.ceil(w + 22 * S / 2 + (badge ? 30 : 8)); h = Math.ceil(h) + BH;
   // v0.18: 얼굴 딱지 — 판 밖으로 왼쪽 ox · 위 oy 만큼 나와 모서리에 걸친다. 글씨는 얼굴에 가리지 않게 오른쪽으로 조금 민다
   var FD = face ? FACE_D : 0, ox = face ? Math.round(FD * 0.40) : 0, oy = face ? Math.round(FD * 0.46) : 0, tsh = face ? Math.round(FD * 0.13) : 0;
   if (face) w += tsh * 2;
-  L.cv.width = w + ox; L.cv.height = h + oy; L.w = w + ox; L.h = h + oy; L.ax = (ox + w / 2) / (w + ox); L.ay = h / (h + oy);
-  x = L.cv.getContext('2d'); x.save(); x.translate(ox, oy);
+  L.cv.width = Math.ceil((w + ox) * LQ); L.cv.height = Math.ceil((h + oy) * LQ); L.w = w + ox; L.h = h + oy; L.ax = (ox + w / 2) / (w + ox); L.ay = h / (h + oy);
+  x = L.cv.getContext('2d'); x.setTransform(LQ, 0, 0, LQ, 0, 0); x.save(); x.translate(ox, oy);      // v0.27: 치수는 그대로 두고 그림만 LQ 배로 촘촘히
   var bw = w - (badge ? 22 : 0), sel = border === SEAL, tcx = bw / 2 + tsh;
   // 석채(石彩) 빛 판에 종이 빛 글씨, 가는 먹선. 고른 것은 인주색 겹테
-  rr(x, 3, 3, bw - 6, h - 6, 3); x.fillStyle = bg; x.fill();
-  x.lineWidth = sel ? 4 : 1.6; x.strokeStyle = sel ? SEAL : border; x.stroke();
+  var rad = shape === 'own' ? Math.min(12, (h - 6) / 2) : (shape === 'foe' ? 0.6 : 3);
+  rr(x, 3, 3, bw - 6, h - 6, rad); x.fillStyle = bg; x.fill();
+  x.lineWidth = sel ? 4 : (shape === 'own' ? 2.6 : 1.6); x.strokeStyle = sel ? SEAL : (shape === 'own' ? '#fbf6ea' : border); x.stroke();
+  if (shape === 'own' && !sel) { rr(x, 1.5, 1.5, bw - 3, h - 3, rad + 1.3); x.lineWidth = 1; x.strokeStyle = 'rgba(27,26,24,0.9)'; x.stroke(); }
   if (sel) { rr(x, 6.5, 6.5, bw - 13, h - 13, 1.5); x.lineWidth = 1.2; x.strokeStyle = 'rgba(251,246,234,0.75)'; x.stroke(); }
   var y = 5;
   x.textAlign = 'center'; x.textBaseline = 'top';
@@ -618,8 +637,8 @@ function drawChips(L, segs) {
   var x = L.cv.getContext('2d'), S = 2, px = 12.5 * S, pad = 6.5 * S, gap = 2.5 * S, bh = Math.ceil(px * 1.5), w = 6, i, tail = 9;
   x.font = '800 ' + px + 'px ' + FONT_B;
   for (i = 0; i < segs.length; i++) { segs[i].w = Math.ceil(x.measureText(segs[i].t).width + pad * 2); w += segs[i].w + (i ? gap : 0); }
-  L.cv.width = w; L.cv.height = bh + 6 + tail; L.w = w; L.h = bh + 6 + tail;
-  x = L.cv.getContext('2d'); x.font = '800 ' + px + 'px ' + FONT_B; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  L.cv.width = Math.ceil(w * LQ); L.cv.height = Math.ceil((bh + 6 + tail) * LQ); L.w = w; L.h = bh + 6 + tail;
+  x = L.cv.getContext('2d'); x.setTransform(LQ, 0, 0, LQ, 0, 0); x.font = '800 ' + px + 'px ' + FONT_B; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
   // 꼬리(가운데 아래 세모) — 어느 부대의 딱지인지 가리킨다
   x.beginPath(); x.moveTo(w / 2 - 9, bh + 1); x.lineTo(w / 2, bh + 3 + tail); x.lineTo(w / 2 + 9, bh + 1); x.closePath(); x.fillStyle = segs[0].bg; x.fill(); x.lineWidth = 2.4; x.strokeStyle = '#fbf6ea'; x.stroke();
   var X = 3;
@@ -633,11 +652,29 @@ function drawChips(L, segs) {
   cvTexPut(L.tex, L.cv);
 }
 /* 부대의 상태 딱지에 적을 것 */
-function statusSegs(u) {
+function statusSegs(u, brief) {                                // brief(v0.27): 멀리서는 한 글자(혼 · 위 · 불) — 몰려 있을 때 이웃을 덜 가린다
   var segs = [], n = statusLeft(u);
-  if (u.status) segs.push({ t: statusName(u.status) + (n > 0 ? ' ' + n * 10 + '일' : ''), bg: ST_COL[u.status] || ST_COL.confuse });      // 남은 날수(1턴 = 10일)
-  if (unitOnFire(u)) segs.push({ t: '불길', bg: ST_COL.fire });
+  if (u.status) segs.push({ t: brief ? statusName(u.status).charAt(0) : statusName(u.status) + (n > 0 ? ' ' + n * 10 + '일' : ''), bg: ST_COL[u.status] || ST_COL.confuse });      // 남은 날수(1턴 = 10일)
+  if (unitOnFire(u)) segs.push({ t: brief ? '불' : '불길', bg: ST_COL.fire });
   return segs;
+}
+/* 부대 그림에 상태를 입힌다(딱지 · 소용돌이 · 빛깔). syncScene 과, 떠나는 순간의 animMove 가 함께 쓴다 */
+function stApply(o, segs, stK) {
+  o.stOn = segs.length > 0; o.stK = stK || '';
+  o.sp.material.color.setHex(o.stK ? (ST_TINT[o.stK] || 0xffffff) : 0xffffff);
+  if (!o.stK) o.sp.material.rotation = 0;
+  if (o.stOn) { drawChips(o.st, segs); o.stY = o.sp.userData.top * 0.97; o.st.sp.position.set(0.06, o.stY, 0); }
+  o.st.sp.visible = o.stOn && cam.z >= 0.26;
+  o.sw.visible = !!o.stK;
+  if (o.stK) { o.sw.material.color.set(ST_COL[o.stK] || ST_COL.confuse); o.sw.scale.set(1.18, 1.18, 1); o.sw.position.set(0.02, o.sp.userData.top * 0.72, 0); }
+}
+/* 병력을 줄여 적는다(v0.27 이름표): 76,296 → 7.6만 · 8,540 → 8.5천(아래 자리는 버린다). short 면 가장 가까운 한 자리로(76,296 → 8만 · 8,540 → 9천 · 9,600 → 1만) */
+function fmtK(n, short) {
+  n = Math.max(0, Math.round(n));
+  if (short) return n >= 9500 ? Math.round(n / 10000) + '만' : (n >= 950 ? Math.round(n / 1000) + '천' : String(n));
+  if (n >= 10000) { var m = Math.floor(n / 1000) / 10; return (m >= 100 ? Math.floor(m) : (m % 1 ? m.toFixed(1) : m)) + '만'; }
+  if (n >= 1000) { var k = Math.floor(n / 100) / 10; return (k % 1 ? k.toFixed(1) : k) + '천'; }
+  return String(n);
 }
 /* 주장 얼굴 딱지(둥근 초상). 테두리는 세력 색. v0.18: 이름·병력 판의 왼쪽 위 모서리에 붙여 한 덩어리로 그린다(drawLabel 의 face) */
 var FACE_D = 60;
@@ -701,7 +738,9 @@ function siteCanvas(key, st) {
     p[i] = g; p[i + 1] = g * 0.985; p[i + 2] = g * 0.95; p[i + 3] = a * al;
   }
   x.putImageData(d, 0, 0);
+  var q27 = Math.max(1, w / 240); x0 /= q27; x1 /= q27; y0 /= q27; y1 /= q27;      // v0.27: 그림이 2배가 되어도 비계의 굵기 · 간격은 그림에 견주어 같게(아래 치수는 240 폭 기준)
   if (x1 - x0 < 40 || y1 - y0 < 40) return c;
+  x.save(); x.scale(q27, q27);
   var seed = 7; for (i = 0; i < key.length; i++) seed = (Math.imul(seed, 31) + key.charCodeAt(i)) | 0;
   function rnd() { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   // 비계: 바닥의 마름모(왼쪽 L · 앞 F · 오른쪽 R · 뒤 B) 위에 세운 틀. 앞의 두 면은 또렷하게, 뒤는 옅게
@@ -728,6 +767,7 @@ function siteCanvas(key, st) {
   x.beginPath(); x.moveTo(ft[0], ft[1]); x.lineTo(ft[0] - 22, ft[1] + 7); x.lineTo(ft[0], ft[1] + 14); x.closePath(); x.fillStyle = '#ba342a'; x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(58,40,24,0.9)'; x.stroke();
   var lx = cx - A * 0.72, ly = base + B * 0.78;                       // 통나무 더미: 왼쪽 앞 바닥
   for (i = 0; i < 3; i++) line([lx + i * 3.2 - 10, ly + i * 2.4 - 3], [lx + i * 3.2 + 10, ly + i * 2.4 - 13], 2.6, '#b0844e', true);
+  x.restore();
   return c;
 }
 /* 짓는 중인 시설에 쓸 그림의 키('market@1'). 만들 수 없으면(그림이 아직 없다) '' — 그때는 전처럼 완성된 그림을 옅게 쓴다 */
@@ -795,9 +835,16 @@ function holdsFree() {                                       // 남은 것을 �
   if (n) requestDraw();
 }
 function holdsAny() { var k; if (!R3) return false; for (k in R3.bhold) return true; for (k in R3.fhold) return true; for (k in R3.units) if (R3.units[k].keep) return true; return false; }
+/* v0.27 성의 이름표가 놓이는 자리(성의 위쪽 두 줄)에 부대가 서 있는가 — 있으면 이름표를 이름만 · 작게 */
+function baseCrowd(b) {
+  var o = b.r & 1, c = b.c, r = b.r, hs = [[c + o - 1, r - 1], [c + o, r - 1], [c - 1, r - 2], [c, r - 2], [c + 1, r - 2]];
+  for (var i = 0; i < hs.length; i++) if (hs[i][1] >= 0 && hs[i][0] >= 0 && hs[i][0] < W && UAT[K(hs[i][0], hs[i][1])]) return 1;
+  return 0;
+}
 function syncScene() {
   if (!G || !R3.ready) return;
   if (!UI.busy && !UI.play && holdsAny()) holdsFree();           // v0.22: 아무 연출도 없는데 붙잡아 둔 것이 남아 있으면(놓친 것) 푼다
+  if (!UI.play && R3.dhold) R3.dhold = null;                     // v0.27: 재생이 끝났으면 출진 대기도 없다
   var i, j, b, o, p, sig, idleN = {};
   for (i = 0; i < G.officers.length; i++) { var of = G.officers[i]; if (of.st === 'active' && of.f === G.player && of.unit === null && !of.acted) idleN[of.loc] = (idleN[of.loc] || 0) + 1; }
   // 거점
@@ -806,7 +853,7 @@ function syncScene() {
     if (!o) {
       p = hexPos(b.c, b.r); o = R3.bases[i] = { g: new THREE.Group(), sig: '' };
       o.sp = spriteObj(b.kind === 'gate' ? 'gate' : 'city_' + b.sz, BASE_W[b.sz], 2); o.lab = mkLabel();
-      o.g.position.set(p[0], p[1], p[2]); o.g.add(o.sp); o.g.add(o.lab.sp); o.lab.sp.position.set(0, o.sp.userData.top * 0.74, 0); R3.objs.add(o.g);
+      o.g.position.set(p[0], p[1], p[2]); o.g.add(o.sp); o.g.add(o.lab.sp); o.lab.sp.position.set(0, o.sp.userData.top * 0.74, 0); o.lab.sp.renderOrder = 6.2; R3.objs.add(o.g);      // v0.27: 성의 이름표는 부대 이름표 위에
     }
     if (R3.bhold[i] !== undefined) continue;                              // v0.22: 연출이 끝날 때까지 지금 모습 그대로(이름표 · 붓 고리 · 시설)
     var mineB = b.owner === G.player, col = b.owner >= 0 ? G.factions[b.owner].color : NEUTRAL;
@@ -818,11 +865,12 @@ function syncScene() {
     }
     if (o.zone && o.zcol !== col) { o.zcol = col; o.zone.material.color.set(shade(col, 0.82)); }
     var cpL = mineB ? baseCorps(b) : null;                                 // 군단에 맡긴 거점: 쉬는 무장 수 대신 군단 번호 딱지
-    sig = b.owner + '|' + (b.owner >= 0 ? Math.round(b.troops / 100) : '') + '|' + (mineB && !cpL ? (idleN[b.id] || 0) : '') + '|' + (UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id) + '|' + (cpL ? cpL.n : '') + '|' + Math.round(40 * b.dur / Math.max(1, b.maxDur));
+    var selB = !!(UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id), crowd = selB ? 0 : baseCrowd(b);      // v0.27: 이름표 자리에 부대가 서 있으면 이름만 · 작게
+    sig = b.owner + '|' + (b.owner >= 0 ? Math.round(b.troops / 100) : '') + '|' + (mineB && !cpL ? (idleN[b.id] || 0) : '') + '|' + selB + '|' + (cpL ? cpL.n : '') + '|' + Math.round(40 * b.dur / Math.max(1, b.maxDur)) + '|' + crowd;
     if (sig !== o.sig) {
-      o.sig = sig;
+      o.sig = sig; o.labK = crowd ? 0.84 : 1;
       var ls = [{ t: b.n, px: 15, font: FONT_D, bold: 900 }];
-      if (b.owner >= 0) ls.push({ t: fmt(b.troops), px: 10.5, color: '#f6efdf' });
+      if (b.owner >= 0 && !crowd) ls.push({ t: fmt(b.troops), px: 10.5, color: '#f6efdf' });
       drawLabel(o.lab, ls, shade(col, 0.86), (UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id) ? SEAL : INK, cpL ? corpsMark(cpL) : (mineB && idleN[b.id] ? idleN[b.id] : 0), cpL ? INK : null, null, { v: b.dur / Math.max(1, b.maxDur) });
       R3.labelK = 0;
     }
@@ -836,7 +884,8 @@ function syncScene() {
     }
   }
   // 부대
-  var seen = {};
+  var seen = {}, selU0 = (UI.sel && UI.sel.kind === 'unit') ? UMAP[UI.sel.id] : null, focK = {};      // v0.27: 고른 부대의 둘레(3칸)에서는 그 부대와 대상만 또렷하게
+  if (selU0) { if (UI.target && UI.target.kind === 'unit' && UI.target.u) focK[UI.target.u.id] = 1; (UI.atk || []).forEach(function (t) { if (t.kind === 'unit' && t.u) focK[t.u.id] = 1; }); }
   for (i = 0; i < G.units.length; i++) {
     var u = G.units[i]; seen[u.id] = 1; o = R3.units[u.id];
     var fcol = G.factions[u.f].color, key = 'u_' + u.type, L = uLeader(u), isSel = UI.sel && UI.sel.kind === 'unit' && UI.sel.id === u.id;
@@ -849,6 +898,8 @@ function syncScene() {
       o.sw.renderOrder = 5; o.sw.visible = false; o.g.add(o.sw);
       o.ring = new THREE.Mesh(R3.ringGeo || (R3.ringGeo = new THREE.CircleGeometry(1.0, 24).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: fcol, map: R3.dotTex || (R3.dotTex = inkDotTexture()), transparent: true, opacity: 0.78, depthTest: false, depthWrite: false }));
       o.ring.renderOrder = 1; R3.objs.add(o.ring); R3.objs.add(o.g);
+      var dh = R3.dhold ? R3.dhold[u.id] : null;                           // v0.27: 출진 장면을 기다리는 부대 — 장면이 나올 때까지 나갈 칸에 숨겨 둔다(먼저 서 있지 않게)
+      if (dh) { o.anim = true; o.held = true; o.wait = true; fxPut(o, hexPos(dh[0], dh[1])); }
     }
     if (o.keep) { if (o.anim) continue; o.keep = false; }                 // v0.22: 붙잡아 둔 부대 — 자리 · 이름표 · 빛깔을 고치지 않는다
     if (!o.anim && (o.c !== u.c || o.r !== u.r)) {
@@ -856,27 +907,29 @@ function syncScene() {
       if (o.c >= 0) { var px0 = hexCenter(o.c, o.r)[0]; if (Math.abs(p[0] - px0) > 0.2) o.face = p[0] < px0 ? -1 : 1; }
       o.c = u.c; o.r = u.r; o.g.position.set(p[0], p[1], p[2]); o.ring.position.set(p[0], p[1] + 0.04, p[2]);
     }
-    var showName = isSel || R3.nameZoom, fim = (isSel || R3.faceZoom) ? porImg(L.por) : null;
-    var segs = statusSegs(u);
+    /* v0.27 이름표의 단계 — 멀리 볼수록 덜 적는다(몰려 있어도 서로 덜 가리게):
+         고른 부대  얼굴 · 이름 · 병력(끝자리까지)      가까이(1.15~)  얼굴 · 이름 · 줄인 병력(7.6만)
+         중간(0.6~)  얼굴 · 줄인 병력                    멀리(~0.6)     한 자리 병력(7만)만 */
+    var showName = isSel || R3.nameZoom, fim = (isSel || R3.faceZoom) ? porImg(L.por) : null, mineU = u.f === G.player;
+    var segs = statusSegs(u, !showName);
     var cpU = unitCorps(u);
-    sig = (cpU ? cpU.n : '') + '|' + u.f + '|' + u.type + '|' + Math.round(u.troops / 10) + '|' + (u.f === G.player && u.done) + '|' + segs.map(function (g) { return g.t; }).join('+') + '|' + isSel + '|' + o.face + '|' + L.n + '|' + (u.dest >= 0) + '|' + showName + '|' + (fim ? 1 : 0);
+    var foc = (!selU0 || isSel || focK[u.id] || hdist(u.c, u.r, selU0.c, selU0.r) > 3) ? 1 : 0, starve = mineU && u.food <= 0;
+    sig = (cpU ? cpU.n : '') + '|' + u.f + '|' + u.type + '|' + Math.round(u.troops / 10) + '|' + (mineU && u.done) + '|' + segs.map(function (g) { return g.t; }).join('+') + '|' + isSel + '|' + o.face + '|' + L.n + '|' + (u.dest >= 0) + '|' + showName + '|' + (fim ? 1 : 0) + '|' + (R3.faceZoom ? 1 : 0) + '|' + (starve ? 1 : 0) + '|' + (mineU && u.type === 'trans' && showName ? Math.round((u.gold || 0) / 100) + '/' + Math.round(u.food / 100) : '');
     if (sig !== o.sig) {
       o.sig = sig; setSprite(o.sp, key, UNIT_W, o.face < 0);
-      var dim = u.f === G.player && u.done;
-      o.sp.material.color.setHex(u.status ? (ST_TINT[u.status] || 0xffffff) : 0xffffff); o.sp.material.opacity = dim ? 0.52 : 1; o.ring.material.color.set(fcol); o.ring.material.opacity = dim ? 0.4 : 0.78;
+      var dim = mineU && u.done;
+      o.sp.material.opacity = dim ? 0.52 : 1; o.ring.material.color.set(fcol); o.ring.material.opacity = dim ? 0.4 : 0.78;
       // 상태: 머리 위 딱지 + 소용돌이. 혼란이면 tick 에서 좌우로 비틀거리게 한다
-      o.stOn = segs.length > 0; o.stK = u.status || '';
-      if (!o.stK) o.sp.material.rotation = 0;
-      if (o.stOn) { drawChips(o.st, segs); o.stY = o.sp.userData.top * 0.97; o.st.sp.position.set(0.06, o.stY, 0); }
-      o.sw.visible = !!o.stK;
-      if (o.stK) { o.sw.material.color.set(ST_COL[o.stK] || ST_COL.confuse); o.sw.scale.set(1.18, 1.18, 1); o.sw.position.set(0.02, o.sp.userData.top * 0.72, 0); }
+      stApply(o, segs, u.status || '');
       o.lab.sp.position.set(0, -0.16, 0);
-      var mark = cpU ? corpsMark(cpU) + ' ' : ((!u.status && u.dest >= 0) ? '▸ ' : ''), lns = [{ t: mark + fmt(u.troops), px: 12, bold: 800, color: '#fbf6ea' }];      // 상태는 머리 위 딱지가 알린다(0.8까지는 여기에 '혼란 ' 글자를 붙였다)
+      var mark = cpU ? corpsMark(cpU) + ' ' : ((!u.status && u.dest >= 0) ? '▸ ' : ''), lns = [{ t: mark + (isSel ? fmt(u.troops) : fmtK(u.troops, !R3.faceZoom)), px: 12, bold: 800, color: starve ? '#ffc2b8' : '#fbf6ea' }];      // 상태는 머리 위 딱지가 알린다(0.8까지는 여기에 '혼란 ' 글자를 붙였다)
       if (showName) lns.unshift({ t: L.n, px: 10.5, font: FONT_D, bold: 900, color: '#fbf6ea' });
-      drawLabel(o.lab, lns, dim ? mixHex(fcol, '#8d877b', 0.6) : shade(fcol, 0.84), isSel ? SEAL : INK, undefined, undefined, fim ? { img: fim, ring: isSel ? SEAL : fcol, dim: dim } : null);      // v0.18: 얼굴 · 이름 · 병력이 한 덩어리
+      if (showName && mineU && u.type === 'trans') lns.push({ t: '금 ' + fmtK(u.gold || 0) + ' · 병량 ' + fmtK(u.food), px: 9, bold: 700, color: u.food <= 0 ? '#ffc2b8' : '#f6efdf' });      // v0.27: 수송대가 싣고 가는 것
+      drawLabel(o.lab, lns, dim ? mixHex(fcol, '#8d877b', 0.6) : shade(fcol, 0.84), isSel ? SEAL : INK, undefined, undefined, fim ? { img: fim, ring: isSel ? SEAL : fcol, dim: dim } : null, null, mineU ? 'own' : 'foe');      // v0.18: 얼굴 · 이름 · 병력이 한 덩어리
       o.lab.sp.center.set(o.lab.ax, o.lab.ay); o.fcOn = false; o.hasFace = !!fim;
       R3.labelK = 0;
     }
+    o.lab.sp.material.opacity = foc ? 1 : 0.6; o.lab.sp.renderOrder = isSel ? 6.6 : (focK[u.id] ? 6.4 : 6); o.st.sp.material.opacity = foc ? 1 : 0.6;
     o.g.visible = o.ring.visible = !o.wait && ((u.id !== UI.hide) || o.anim);      // v0.22.1: 출진 장면을 기다리는 부대(o.wait)는 보이지 않는다
   }
   for (var id in R3.units) {
@@ -910,11 +963,16 @@ function rebuildOverlay() {
     }
     if (ow === G.player && b.owner === G.player && b.kind === 'city') for (j = 0; j < b.plots.length; j++) if (!b.plots[j].fac) ovPut(K(b.plots[j].c, b.plots[j].r), [176, 124, 34], 88);
   }
-  var mpv = UI.mpath && UI.mpath.path ? UI.mpath.path : null;      // v0.18: 고른 부대가 행군(또는 공격 명령) 중이면 갈 길을 보여 준다
-  if (mpv) for (i = 0; i < mpv.length; i++) ovPut(mpv[i], [47, 79, 111], 96);
   var su = selUnit();
   if (su && UI.rc && !UI.busy) {
     for (var ks in UI.rc.stop) { k = +ks; if (BAT[k] !== undefined) ovPut(k, [176, 124, 34], 170); else ovPut(k, [47, 79, 111], 122); }
+  }
+  /* v0.18: 고른 부대가 행군(또는 공격 명령) 중이면 갈 길을 보여 준다.
+     v0.27: 이동 가능 칸(파랑) · 빈 부지와 들어갈 성(황토)과 가려지게 보랏빛으로 — 이번 턴에 실제로 가는 데까지는 실선(투명도 104), 그 뒤는 점선(100). 다른 부대가 선 칸(막힌 곳)은 붉게. 셰이더가 이 두 값을 알아본다 */
+  var mpv = UI.mpath && UI.mpath.path ? UI.mpath.path : null, mnow = mpv && UI.mpath.now >= 0 ? UI.mpath.now : -1, mblk = mpv && UI.mpath.blk >= 0 ? UI.mpath.blk : -1;
+  if (mpv) for (i = 0; i < mpv.length; i++) ovPut(mpv[i], i === mblk ? [181, 51, 42] : [112, 74, 138], i <= mnow ? 104 : 100);
+  pmarkSync();
+  if (su && UI.rc && !UI.busy) {
     var ats = UI.atk || [];
     for (i = 0; i < ats.length; i++) ovPut(K(ats[i].c, ats[i].r), [181, 51, 42], 172);
   }
@@ -1045,6 +1103,16 @@ function spotDraw() {
 
 /* ---------- 연출 ---------- */
 /* v0.20 지도 위의 붙박이 딱지: 고를 칸마다 글을 띄운다(나갈 자리 · 보낼 성). 화면이 움직이면 따라간다(tick) */
+var PMARK = { k: -1, el: null, p: null };                       // v0.27: 행군 길이 막힌 칸에 붙는 딱지
+function pmarkSync() {
+  var M = UI.mpath, want = (M && M.path && M.blk >= 0) ? M.path[M.blk] : -1;
+  if (PMARK.k === want) return;
+  if (PMARK.el) { PMARK.el.remove(); PMARK.el = null; }
+  PMARK.k = want;
+  if (want < 0) return;
+  var c = want % W, el = document.createElement('div'); el.className = 'mk blk'; el.textContent = M.blkT || '길이 막힘'; el.style.opacity = 0;
+  $('fx').appendChild(el); PMARK.el = el; PMARK.p = hexPos(c, (want - c) / W); UI.render = true;
+}
 function marksClear() { var ms = UI.marks || []; for (var i = 0; i < ms.length; i++) ms[i].el.remove(); UI.marks = []; }
 function marksSet(list) {
   marksClear();
@@ -1076,6 +1144,13 @@ function animMove(vis, from, path, done, slow) {
   var mtype = vis.type;
   if (!vis.type) { var uu = UMAP[vis.id]; if (uu) { mtype = uu.type; hop = uu.type === 'cav' ? 0.16 : (uu.type === 'ram' || uu.type === 'trans' ? 0.04 : 0.10); } }
   sfxMove(mtype, dur);
+  /* v0.27: 떠나는 순간 상태 표시를 먼저 고친다 — '불길' 딱지는 칸의 것이라 따라가지 않고, 혼란은 풀려야 움직일 수 있으므로 걷는다(위보로 물러나는 부대만 딱지를 단 채 간다).
+     0.26 까지는 연출이 끝날 때까지 떠나기 전의 딱지 · 소용돌이 · 비틀거림을 단 채로 움직였다 */
+  if (o.stOn || o.stK) {
+    var uSt = UMAP[vis.id], wasK = o.stK, rum = !!(uSt && uSt.status === 'rumor');
+    stApply(o, rum ? statusSegs(uSt, !R3.nameZoom).filter(function (g) { return g.bg !== ST_COL.fire; }) : [], rum ? 'rumor' : '');
+    if (wasK && !rum) floatText(from[0], from[1], statusName(wasK) + ' 풀림', ST_COL[wasK] || INK, 0, false, -18);
+  }
   anim(dur, function (t) {
     var f = t * (pts.length - 1), i2 = Math.min(pts.length - 2, Math.floor(f)), w = f - i2, a = pts[i2], b = pts[i2 + 1];
     var x = a[0] + (b[0] - a[0]) * w, z = a[2] + (b[2] - a[2]) * w, y = groundY(x, z);
@@ -1096,9 +1171,10 @@ function drawMini() {
   if (MINI.img.complete && MINI.img.naturalWidth) x.drawImage(MINI.img, 0, 0, w, h); else { x.fillStyle = '#efe9db'; x.fillRect(0, 0, w, h); }
   var sx = w / MAP3D.WX, sz = h / MAP3D.WZ;
   for (i = 0; i < G.bases.length; i++) {
-    var b = G.bases[i], p = hexCenter(b.c, b.r), s = b.kind === 'gate' ? 3 : 5, bow = ownerShown(b);
+    var b = G.bases[i], p = hexCenter(b.c, b.r), bow = ownerShown(b), mine = bow === G.player, s = (b.kind === 'gate' ? 3 : 5) + (mine ? 1.5 : 0);
+    if (mine) { x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 3.2; x.strokeRect(p[0] * sx - s / 2, p[1] * sz - s / 2, s, s); }      // v0.27: 내 것은 세력의 색 그대로, 조금 크게 · 흰 띠
     x.fillStyle = bow >= 0 ? G.factions[bow].color : '#a8a295'; x.fillRect(p[0] * sx - s / 2, p[1] * sz - s / 2, s, s);
-    x.strokeStyle = bow === G.player ? SEAL : 'rgba(27,26,24,0.8)'; x.lineWidth = bow === G.player ? 1.6 : 1; x.strokeRect(p[0] * sx - s / 2, p[1] * sz - s / 2, s, s);
+    x.strokeStyle = mine ? '#1b1a18' : 'rgba(27,26,24,0.8)'; x.lineWidth = mine ? 1.3 : 1; x.strokeRect(p[0] * sx - s / 2, p[1] * sz - s / 2, s, s);
   }
   if (!R3 || !CW) return;
   var ty = groundY(cam.x, cam.y), cs = [planeHit(0, CH * 0.12, ty), planeHit(CW, CH * 0.12, ty), planeHit(CW, CH, ty), planeHit(0, CH, ty)];
@@ -1113,8 +1189,10 @@ function miniGo(e) {
 }
 
 /* ---------- 매 프레임 ---------- */
+var DIAG = { n: 0, t: 0, fps: 0, ms: 0 };                       // v0.27 화면 진단: 지난 1초에 그린 장 수 · 한 장 그리는 데 든 시간
 function tick(now) {
   var i, hot = false;
+  if (now - DIAG.t >= 1000) { DIAG.fps = Math.round(DIAG.n * 1000 / Math.max(1, now - DIAG.t)); DIAG.n = 0; DIAG.t = now; }
   for (i = UI.anims.length - 1; i >= 0; i--) {
     var a = UI.anims[i], t = clamp((now - a.t0) / a.dur, 0, 1);
     a.step(t); hot = true;
@@ -1124,7 +1202,7 @@ function tick(now) {
     spotCheck();
     if (HT.on && G && $('title').classList.contains('off')) hiTick(now);      // v0.26: 판이 열려 있을 때만(제목 화면에서는 받지 않는다)
     var nzm = cam.z >= 1.15; if (nzm !== R3.nameZoom) { R3.nameZoom = nzm; UI.dirty = true; }
-    var fzm = cam.z >= 0.5; if (fzm !== R3.faceZoom) { R3.faceZoom = fzm; UI.dirty = true; }
+    var fzm = cam.z >= 0.6; if (fzm !== R3.faceZoom) { R3.faceZoom = fzm; UI.dirty = true; }
     if (UI.dirty) { UI.dirty = false; syncScene(); UI.render = true; }
     var nf = 0; for (var fk in R3.fires) { nf++; var fg = R3.fires[fk]; for (i = 0; i < fg.children.length; i++) {
         var fch = fg.children[i];
@@ -1140,18 +1218,22 @@ function tick(now) {
       so.st.sp.position.y = so.stY + 0.05 * Math.sin(now / 320 + so.ph);                               // 딱지가 살짝 오르내린다
     }
     if (hot || UI.floats.length || ((nf || nst) && now - (R3.fireT || 0) > 50)) { UI.render = true; R3.fireT = now; }   // 불·상태 표시는 초당 20번만 다시 그린다
+    var mvg = hot || UI.floats.length > 0 || cam.x !== PXR.cx || cam.y !== PXR.cy || cam.z !== PXR.cz || pinch !== null;      // v0.27: 움직이는 중인가(끌기 · 확대 · 연출)
+    if (!mvg) for (var pk0 in PT) if (PT[pk0].moved && !PT[pk0].held) { mvg = true; break; }
+    PXR.cx = cam.x; PXR.cy = cam.y; PXR.cz = cam.z;
+    if (mvg) { PXR.t = now; if (PXR.on) pxrSet(false); } else if (!PXR.on && PXR.hi > PXR.lo && now - PXR.t > 250) pxrSet(true);
     if (UI.render) {
-      UI.render = false; applyCam();
+      UI.render = false; applyCam(); DIAG.n++;
       var lk = clamp(0.72 + 0.26 * cam.z, 0.66, 1.12);
       if (R3.labelK !== lk || R3.billboard) {
         R3.labelK = lk; R3.billboard = false;
         var q = R3.cam.quaternion, showU = cam.z >= 0.26, showF = cam.z >= 0.3;
-        for (i = 0; i < R3.bases.length; i++) { var bo = R3.bases[i]; if (!bo) continue; bo.g.quaternion.copy(q); labelSize(bo.lab, lk * (cam.z < 0.3 ? 0.82 : 1)); }
+        for (i = 0; i < R3.bases.length; i++) { var bo = R3.bases[i]; if (!bo) continue; bo.g.quaternion.copy(q); labelSize(bo.lab, lk * (cam.z < 0.3 ? 0.82 : 1) * (bo.labK || 1)); }
         for (var id in R3.units) { var uo = R3.units[id]; uo.g.quaternion.copy(q); labelSize(uo.lab, lk * 0.82); uo.lab.sp.visible = showU; labelSize(uo.fc, lk * 0.92); uo.fc.sp.visible = showU && uo.fcOn; labelSize(uo.st, lk * 0.84); uo.st.sp.visible = showU && uo.stOn; }
         for (var k2 in R3.facs) R3.facs[k2].sp.visible = showF;
         for (var f2 in R3.fires) R3.fires[f2].quaternion.copy(q);
       }
-      R3.renderer.render(R3.scene, R3.cam);
+      var rt0 = performance.now(); R3.renderer.render(R3.scene, R3.cam); DIAG.ms = DIAG.ms * 0.8 + (performance.now() - rt0) * 0.2;
       spotDraw();
       if (now - MINI.t > 120) { MINI.t = now; drawMini(); }
     }
@@ -1171,29 +1253,60 @@ function tick(now) {
     if (!ms) { mk.el.style.opacity = 0; continue; }
     mk.el.style.opacity = 1; mk.el.style.transform = 'translate(-50%,-50%) translate(' + ms[0].toFixed(1) + 'px,' + (ms[1] + mk.dy).toFixed(1) + 'px)';
   }
+  if (PMARK.el) { var pm = w2s(PMARK.p[0], PMARK.p[1] + 0.05, PMARK.p[2]); if (!pm) PMARK.el.style.opacity = 0; else { PMARK.el.style.opacity = 1; PMARK.el.style.transform = 'translate(-50%,-50%) translate(' + pm[0].toFixed(1) + 'px,' + (pm[1] - 30).toFixed(1) + 'px)'; } }
   requestAnimationFrame(tick);
 }
 
 /* ---------- 입력 ---------- */
 var PT = {}, pinch = null, tapOK = false;
 function ptList() { var a = []; for (var k in PT) a.push(PT[k]); return a; }
+/* 화면의 한 점에서 고를 칸.
+   v0.27: ① 이름표(성 · 부대)를 눌러도 그 주인을 고른다 — 그려진 네모 안이면 그림보다 먼저(보이는 것을 누른다)
+          ② 같은 자리를 다시 누르면 거기 겹쳐 있는 다음 것(성 · 부대)으로 넘어간다 — 몰려 있을 때 뒤에 가린 부대를 고를 수 있게 */
+var PICK = { x: -99, y: -99, t: 0, seen: {} }, _lv = null;
 function pickAt(sx, sy) {
   var g = pickGround(sx, sy), gh = g ? worldToHex(g[0], g[1]) : null, su = selUnit();
   if (gh && su) { var gk = K(gh[0], gh[1]); if ((UI.rc && UI.rc.stop[gk]) || (UI.atk || []).some(function (t) { return K(t.c, t.r) === gk; })) return gh; }
   if (gh && typeof MODAL !== 'undefined' && MODAL && MODAL.pick && MODAL.pick.has(gh[0], gh[1])) return gh;      // v0.20: 고르는 칸은 성의 그림에 가려 있어도 그 칸으로 집는다
   if (gh && SPOT.on && SPOT.v) { var gp = plotAt(gh[0], gh[1]); if (gp && gp.base === SPOT.v.b) return gh; }      // 건설 자리를 보는 중(v0.10.1): 그 거점의 부지는 성의 그림에 가려 있어도 부지로 집는다
-  var best = null, bd = 1e9;
+  var cands = [];
+  function put(c, r, d) { var k = K(c, r); for (var q = 0; q < cands.length; q++) if (cands[q].k === k) { if (d < cands[q].d) cands[q].d = d; return; } cands.push({ k: k, c: c, r: r, d: d }); }
   function test(c, r, sp, pri) {
     var p = hexPos(c, r), s = w2s(p[0], p[1], p[2]); if (!s) return;
     var ppu = pxPerUnit(s[2]), ud = sp.userData, hw = ud.w * ppu * 0.40, top = s[1] - ud.top * ppu * 0.86, bot = s[1] + ud.h * ud.ay * ppu * 0.8;
     if (sx < s[0] - hw || sx > s[0] + hw || sy < top || sy > bot) return;
-    var d = Math.abs(sx - s[0]) + Math.abs(sy - (top + bot) / 2) - pri * 40;
-    if (d < bd) { bd = d; best = [c, r]; }
+    put(c, r, Math.abs(sx - s[0]) + Math.abs(sy - (top + bot) / 2) - pri * 40);
   }
-  for (var id in R3.units) { var o = R3.units[id], u = UMAP[id]; if (u && o.g.visible) test(u.c, u.r, o.sp, 1); }
-  for (var i = 0; i < G.bases.length; i++) if (R3.bases[i]) test(G.bases[i].c, G.bases[i].r, R3.bases[i].sp, 0.5);
-  return best || gh;
+  function lab(c, r, L, pri) {                                  // 이름표의 네모(화면에 그려진 그대로, 가장자리 3점은 뺀다)
+    if (!L || !L.sp.visible || L.w < 12) return;
+    if (!_lv) _lv = new THREE.Vector3();
+    L.sp.getWorldPosition(_lv); var s = w2s(_lv.x, _lv.y, _lv.z); if (!s) return;
+    var w = L.sp.scale.x * CH / K3, h = L.sp.scale.y * CH / K3, x0 = s[0] - w * L.sp.center.x, y1 = s[1] + h * L.sp.center.y;
+    if (sx < x0 + 3 || sx > x0 + w - 3 || sy > y1 - 3 || sy < y1 - h + 3) return;
+    put(c, r, (Math.abs(sx - (x0 + w / 2)) + Math.abs(sy - (y1 - h / 2))) * 0.5 - pri * 40 - 30);
+  }
+  var i, id, o, u;
+  for (id in R3.units) { o = R3.units[id]; u = UMAP[id]; if (u && o.g.visible) { test(u.c, u.r, o.sp, 1); lab(u.c, u.r, o.lab, 1); } }
+  for (i = 0; i < G.bases.length; i++) if (R3.bases[i]) { test(G.bases[i].c, G.bases[i].r, R3.bases[i].sp, 0.5); lab(G.bases[i].c, G.bases[i].r, R3.bases[i].lab, 0.5); }
+  if (!cands.length) { PICK.x = -99; return gh; }
+  cands.sort(function (p1, p2) { return p1.d - p2.d; });
+  var nowT = performance.now(), again = cands.length > 1 && Math.hypot(sx - PICK.x, sy - PICK.y) < 18 && nowT - PICK.t < 6000, pick = cands[0];
+  if (!again) PICK.seen = {};
+  else { for (i = 0; i < cands.length; i++) if (!PICK.seen[cands[i].k]) break; if (i >= cands.length) { PICK.seen = {}; i = 0; } pick = cands[i]; }
+  PICK.seen[pick.k] = 1; PICK.x = sx; PICK.y = sy; PICK.t = nowT;
+  return [pick.c, pick.r];
 }
+/* 그 점의 둘레(2칸)에 있는 부대 · 거점 — 길게 눌렀을 때 목록으로 보여 줄 것 */
+function pickNear(sx, sy) {
+  var g = pickGround(sx, sy), gh = g ? worldToHex(g[0], g[1]) : null, out = { units: [], bases: [], c: -1, r: -1 }, i;
+  if (!gh || !G) return out;
+  out.c = gh[0]; out.r = gh[1];
+  for (i = 0; i < G.units.length; i++) { var u = G.units[i], o = R3.units[u.id]; if (o && o.g.visible && hdist(u.c, u.r, gh[0], gh[1]) <= 2) out.units.push(u); }
+  for (i = 0; i < G.bases.length; i++) if (hdist(G.bases[i].c, G.bases[i].r, gh[0], gh[1]) <= 2) out.bases.push(G.bases[i]);
+  out.units.sort(function (p1, p2) { return hdist(p1.c, p1.r, gh[0], gh[1]) - hdist(p2.c, p2.r, gh[0], gh[1]) || p2.troops - p1.troops; });
+  return out;
+}
+var holdT = 0;
 function initInput() {
   if (typeof ResizeObserver === 'function') { var ro = new ResizeObserver(settleSoon); ['sheet', 'bar', 'play', 'hud'].forEach(function (id) { if ($(id)) ro.observe($(id)); }); }
   cv.addEventListener('pointerdown', function (e) {
@@ -1201,6 +1314,11 @@ function initInput() {
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ }
     PT[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
     var a = ptList();
+    clearTimeout(holdT);                                         // v0.27: 길게 누르면(0.55초) 그 둘레의 부대 · 거점 목록
+    if (a.length === 1) { var hid = e.pointerId; holdT = setTimeout(function () {
+      var hp = PT[hid]; if (!hp || hp.moved || ptList().length !== 1 || !R3 || !R3.ready || !G || UI.play || UI.busy || typeof onHold !== 'function') return;
+      var hr = cv.getBoundingClientRect(); if (onHold(hp.x - hr.left, hp.y - hr.top)) { hp.moved = true; hp.held = true; }
+    }, 550); }
     if (a.length === 2) { pinch = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, z: cam.z }; a[0].moved = a[1].moved = true; }
   });
   cv.addEventListener('pointermove', function (e) {
@@ -1289,7 +1407,7 @@ var CUES = {
   hammer:   { s: [['hammer', 0.8, 0.03]], gap: 300, syn: 'drum' },
   patrol:   { s: [['patrol', 0.85, 0]], gap: 700, syn: 'ui' },                                   // v0.25: 순찰 — 순라군의 발걸음 셋(음높이를 흔들지 않는다). 0.22.1 의 딱따기(셈으로 만든 맑은 두 음)는 "땡 — 똥"처럼 들려서 뺐다
   duel:     { s: [['duel', 0.95, 0.02]], gap: 800, syn: 'big' },
-  shout:    { s: [['shout', 0.6, 0.05]], gap: 250, syn: '' },
+  shout:    { s: [['shout', 0.6, 0.05], ['shout', 0.2, 0.05, 0.32]], gap: 250, syn: '' },      // v0.27: 한 박 늦게 작은 메아리 — 함성이 뚝 끊기지 않고 잦아든다
   bow:      { s: [['bow', 0.8, 0.08]], gap: 60, syn: 'ui' },                                       // v0.12: 새로 만든 소리(시위 울림 + 바람 가르는 소리)
   arrows:   { s: [['arrows', 0.8, 0.04]], gap: 200, syn: 'step' },
   charge:   { s: [['cavalry', 0.85, 0.03]], gap: 500, syn: 'step' }
@@ -1336,13 +1454,18 @@ function sndLoad() {
     } catch (e) { /* */ }
   });
 }
+/* v0.27(38) 소리의 끝: 녹음이 끝나기 직전까지 크게 울리다 뚝 끊기는 소리들 — 끝의 이만큼(초)을 서서히 줄인다.
+   잰 것(끝 0.2초 앞의 크기, 가장 큰 소리 대비): 함성 −24dB · 말발굽 −27dB · 수레 −30dB · 망치 −29dB … 끝 0.06초에만 급히 줄어든다(tools 로 잰 값은 CHANGELOG) */
+var SND_FADE = { shout: 0.55, cavalry: 0.45, cheer: 0.6, duel: 0.45, fall: 0.6, rout: 0.4, drums: 0.3, horn: 0.4, douse: 0.3, coin: 0.25, hammer: 0.2, patrol: 0.2, fire: 0.35, wind: 0.35, crush: 0.25, stomp: 0.07, tick: 0.04 };
 function sndPlay(name, vol, jit, delay) {
   var b = SND.buf[name]; if (!b) return null;
   var s = AC.createBufferSource(); s.buffer = b;
   if (jit) s.playbackRate.value = 1 + (Math.random() * 2 - 1) * jit;
-  var g = AC.createGain(); g.gain.value = vol;
+  var g = AC.createGain(), t0 = AC.currentTime + (delay || 0), off = SND.off[name] || 0, fd = SND_FADE[name] || 0, len = (b.duration - off) / s.playbackRate.value;
+  g.gain.value = vol;
+  if (fd && len > fd * 1.3) { g.gain.setValueAtTime(vol, t0); g.gain.setValueAtTime(vol, t0 + len - fd); g.gain.linearRampToValueAtTime(0.0001, t0 + len); }
   s.connect(g); g.connect(sndBus());
-  s.start(AC.currentTime + (delay || 0), SND.off[name] || 0);
+  s.start(t0, off);
   return { s: s, g: g };
 }
 function nz(t, dur, type, freq, q, vol) {
@@ -1396,7 +1519,7 @@ function sfx(kind) {
 function sfxMoveStop(quick) {
   var m = SND.mv; SND.mv = null;
   if (!m || !AC) return;
-  try { var t = AC.currentTime; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(Math.max(0.0001, m.g.gain.value), t); m.g.gain.exponentialRampToValueAtTime(0.0001, t + (quick ? 0.05 : 0.14)); m.s.stop(t + 0.2); } catch (e) { /* */ }
+  try { var t = AC.currentTime, fd = quick ? 0.12 : 0.3; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(Math.max(0.0001, m.g.gain.value), t); m.g.gain.exponentialRampToValueAtTime(0.0001, t + fd); m.s.stop(t + fd + 0.05); } catch (e) { /* */ }      // v0.27: 끊을 때도 조금 더 길게 잦아든다(0.05 · 0.14초 → 0.12 · 0.3초)
 }
 function sfxMove(type, ms) {
   if (!AC || !UI.sound) return;
@@ -1405,11 +1528,13 @@ function sfxMove(type, ms) {
     sfxMoveStop(true);
     var name = type === 'cav' ? 'gallop' : (type === 'ram' || type === 'trans' ? 'cart' : 'march'), b = SND.buf[name];
     if (!b) { sfxSyn('step'); return; }
-    var s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime, dur = Math.max(0.25, ms / 1000), off = SND.off[name] || 0, vol = name === 'cart' ? 0.55 : 0.5;
+    /* v0.27(38): 한두 칸만 가도 소리가 '틱' 하고 끊기지 않게 — 적어도 0.9초는 울리고, 끝은 0.5초에 걸쳐 잦아든다.
+       0.26 까지: 이동 시간(한 칸 0.27초)만큼만 나고 끝 0.22초에 꺼져서, 한 칸 이동은 0.1초 남짓만 제 크기로 들렸다 */
+    var s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime, dur = Math.max(0.9, ms / 1000), off = SND.off[name] || 0, vol = name === 'cart' ? 0.55 : 0.5;
     s.buffer = b; s.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.04;
     if (dur > b.duration - off - 0.3) { s.loop = true; s.loopStart = off + 0.05; s.loopEnd = Math.max(off + 0.4, b.duration - 0.45); }   // 길게 가면 가운데 토막을 되풀이
-    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + Math.max(0.05, dur - 0.16)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
-    s.connect(g); g.connect(sndBus()); s.start(t, off); s.stop(t + dur + 0.1);
+    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + Math.max(0.05, dur - 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3);
+    s.connect(g); g.connect(sndBus()); s.start(t, off); s.stop(t + dur + 0.35);
     var m = { s: s, g: g }; SND.mv = m;
     s.onended = function () { if (SND.mv === m) SND.mv = null; };
   } catch (e) { /* */ }

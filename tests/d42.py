@@ -17,7 +17,7 @@ MENU = '''() => { showMenu();
 def menu(pg, tag):
     m = pg.evaluate(MENU); pg.wait_for_timeout(300)
     top, rest = m['top'], m['rest']
-    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 11, '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개' % (tag, len(rest)))
+    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 12 and rest[-3]['a'] == 'diag', '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개(v0.27: 화면 진단이 더해져 12)' % (tag, len(rest)))
     ok(all(t['h'] >= 60 and t['f'] >= 19 for t in top) and all(r['h'] < min(t['h'] for t in top) and r['f'] < 15 for r in rest), '%s: 저장 · 불러오기가 크다(%d × %dpx · 글씨 %.1fpx) — 나머지는 작다(%d × %dpx · 글씨 %.1fpx)' % (tag, top[0]['w'], top[0]['h'], top[0]['f'], rest[0]['w'], rest[0]['h'], rest[0]['f']))
     ok(all(r['h'] >= 44 for r in rest) and not any(r['cut'] for r in rest + top), '%s: 작은 단추도 누를 만하고(높이 44px 이상) 글씨가 잘리지 않는다 %s' % (tag, [r['a'] for r in rest if r['cut'] or r['h'] < 44]))
     ok(m['dlg'][1] <= m['vh'] and m['dlg'][0] >= 0 and m['sw'], '%s: 메뉴가 화면 안에 다 들어온다(위 %d · 아래 %d / 화면 %d)' % (tag, m['dlg'][0], m['dlg'][1], m['vh']))
@@ -45,9 +45,8 @@ def steps(pg):
     ok(w['fine'] == ['매우 낮음', '낮음', '보통', '높음', '매우 높음'], '또렷이 볼 때: %s' % ' · '.join(w['fine']))
     ok(w['coarse'] == ['낮음', '낮음', '보통', '높음', '높음'] and 'dim' in w['gc'] and 'dim' not in w['gf'] and '어림으로만' in w['eye'], "어림으로 볼 때: %s — '듯' 이 없고, 어림인 것은 흐린 눈금과 한 줄이 알린다" % ' · '.join(w['coarse']))
     ok(not any('듯' in x or '반반' in x for x in w['W'] + w['WC']), "가늠의 말에 '듯' · '반반' 이 없다")
-    hl = pg.evaluate('''() => { var o = offByName("주령"), fc = heirForecast(G.player, o), keep = UI.pct, out = { n: fc.n, p: fc.p };
-      UI.pct = false; out.word = heirLine(fc, off(G.factions[G.player].lord), ""); UI.pct = true; out.num = heirLine(fc, off(G.factions[G.player].lord), ""); UI.pct = keep; return out; }''')
-    ok(hl['n'] > 0 and '%' not in hl['word'] and '동요할 가능성' in hl['word'] and ('%d%%로 동요' % hl['p']) in hl['num'], '후계의 가늠도 확률 표시를 따른다 — 말: …%s / 숫자: …%s' % (hl['word'][-22:], hl['num'][-14:]))
+    hl = pg.evaluate('''() => { var o = offByName("주령"), fc = heirForecast(G.player, o); showOfficer(o); var nt = (document.querySelector('#modal .note.heir') || {}).textContent || ''; closeDialog(); return { n: fc.n, p: fc.p, gone: typeof heirLine === 'undefined', note: nt }; }''')
+    ok(hl['n'] > 0 and hl['gone'] and '동요' not in hl['note'] and '뒤를 이으면' not in hl['note'], '후계의 가늠(뒤를 이으면 동요할 사람)은 화면에 적지 않는다(v0.27 — 셈은 그대로: 주령이면 %d명 · %d%%) — 적힌 것: "%s"' % (hl['n'], hl['p'], hl['note']))
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     h = pg.evaluate('document.querySelector("#modal .dlg").textContent')        # 도움말은 접힌 칸(details)이라 보이는 글(innerText)에는 없다
     ok('높음 · 보통 · 낮음' in h and '높은 듯' not in h and '반반인 듯' not in h and '매우 높음 · 높음 · 보통 · 낮음 · 매우 낮음' in h, '도움말도 같은 말로 적는다')

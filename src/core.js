@@ -849,7 +849,7 @@ function phaseStart(f) {
       u.food = 0;
       var loss = Math.max(100, Math.round(u.troops * 0.12));
       u.troops -= loss; u.morale = Math.max(0, u.morale - 15);
-      if (f === G.player) logMsg(uName(u) + ' 군량이 떨어져 병사 ' + nf(loss) + '명 이탈', u.c, u.r, f, 2);
+      if (f === G.player) logMsg(uName(u) + ' 병량이 떨어져 병사 ' + nf(loss) + '명 이탈', u.c, u.r, f, 2);
       if (u.troops <= 0) { destroyUnit(u, -1); continue; }
     }
     // 불

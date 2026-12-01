@@ -66,8 +66,11 @@ try:
         check('구간 요청에 206 과 맞는 바이트', rg['st'] == 206 and rg['len'] == 1000 and rg['cr'] == 'bytes 1000-1999/%d' % N and rg['head'] == list(raw[1000:1016]), rg)
         check('끝에서부터의 구간·범위 밖·전체 요청', rg['st2'] == 206 and rg['len2'] == 500 and rg['cr2'] == 'bytes %d-%d/%d' % (N - 500, N - 1, N) and rg['tail'] == list(raw[-16:]) and rg['st3'] == 416 and rg['st4'] == 200 and rg['len4'] == N, rg)
         # ---------- 3. '앱으로 설치' 단추 ----------
-        b0 = pg.evaluate('''() => { var b = document.getElementById('tInstall'), h0 = b.hidden, called = 0; var e = new Event('beforeinstallprompt'); e.prompt = function () { called++; }; window.dispatchEvent(e); var h1 = b.hidden; b.click(); var h2 = b.hidden; return [h0, h1, h2, called]; }''')
-        check("설치할 수 있다는 신호가 오면 '앱으로 설치' 단추가 보이고, 누르면 설치 창을 부름", b0 == [True, False, True, 1], b0)
+        b0 = pg.evaluate('''() => { var b = document.getElementById('tInstall'), h0 = b.hidden; b.click(); var d0 = MODAL ? document.querySelector('#modal .dlg-h h2').textContent + '|' + document.querySelector('#modal .dlg-b').textContent.slice(0, 60) : ''; closeDialog();
+          var called = 0, e = new Event('beforeinstallprompt'); e.prompt = function () { called++; }; window.dispatchEvent(e); var h1 = b.hidden; b.click(); var h2 = b.hidden, d1 = !!MODAL;
+          window.dispatchEvent(new Event('appinstalled')); var h3 = b.hidden; INSTALL.done = false; installBtn(); return [h0, d0, h1, h2, called, d1, h3, b.textContent]; }''')
+        check("v0.27: 첫 화면에 '이 폰에 앱으로 설치' 단추가 늘 보인다 — 설치 신호가 없을 때 누르면 손으로 하는 길(창)을 알려 주고, 신호가 온 뒤에 누르면 설치 창을 부른다(안내 창은 뜨지 않는다). 설치되면 숨는다",
+              b0[0] is False and '이 폰에 앱으로 설치' in b0[1] and ('메뉴' in b0[1] or '사파리' in b0[1]) and b0[2] is False and b0[3] is False and b0[4] == 1 and b0[5] is False and b0[6] is True and b0[7] == '이 폰에 앱으로 설치', b0)
         pg.screenshot(path=os.path.join(ROOT, 'shots4', 'd13_01_title.png'))
         # ---------- 3b. 앱으로 열렸을 때(전체 화면) 휴대폰의 '뒤로' ----------
         base_hist = pg.evaluate('history.length')
@@ -75,6 +78,7 @@ try:
           if (/display-mode:\\s*(standalone|fullscreen)/.test(q)) return { matches: true, media: q, addListener: function () {}, removeListener: function () {}, addEventListener: function () {}, removeEventListener: function () {} };
           return mm(q); }; })();''')                          # 설치된 앱으로 열린 것처럼(display-mode) 꾸민다
         pg.reload(); pg.wait_for_function('window.R3 && R3.ready', timeout=90000); pg.wait_for_timeout(500)
+        check('v0.27: 앱으로 열렸을 때(설치된 뒤)는 설치 단추가 숨는다', pg.evaluate("document.getElementById('tInstall').hidden") is True, pg.evaluate("document.getElementById('tInstall').hidden"))
         def back(): pg.evaluate('history.back()'); pg.wait_for_timeout(450)
         def state(): return pg.evaluate('''() => ({ modal: MODAL ? (document.querySelector('#modal .dlg-h h2') || {}).textContent : null, depth: MSTACK.length, sheet: !SHEET ? null : (SHEET.home ? 'home' : 'sel'), title: !$('title').classList.contains('off'), toast: $('toast').classList.contains('on') ? $('toast').textContent : '' })''')
         pg.locator('#tHelp').tap(); pg.wait_for_timeout(400); s0 = state(); back(); s1 = state()

@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """v0.4 수묵 스프라이트: 흰 바탕을 걷어 내되, 바깥으로 번진 담묵은 반투명 먹으로 남긴다 → 여백 잘라내기 → WebP → src/sprites.js
-사용: make_sprites_ink.py <raw_dir> <out_dir> <out_js>"""
+사용: make_sprites_ink.py <raw_dir> <out_dir> <out_js>
+ v0.27: SPR_SCALE=2 로 부르면 그림을 2배 크기로 만든다(원본은 1024px — 가까이 당겨도 흐려지지 않게). 테의 굵기도 그만큼. 기본은 1(전과 같다)"""
 import sys, os, io, json, base64
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 RAW, OUT, OUT_JS = sys.argv[1:4]
+SC = float(os.environ.get('SPR_SCALE', '1'))
 os.makedirs(OUT, exist_ok=True)
 # key: (최대 변 px, 기준점 y(아래에서의 비율))
 SPEC = {'city_L': (360, 0.30), 'city_M': (340, 0.30), 'city_S': (320, 0.30), 'gate': (340, 0.24),
@@ -38,12 +40,13 @@ for key, (size, ay) in SPEC.items():
     ys, xs = np.where(alpha > 0.06)
     box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
     sp = Image.fromarray(rgba, 'RGBA').crop(box)
-    k = size / max(sp.size)
+    k = size * SC / max(sp.size)
     sp = sp.resize((max(1, round(sp.width * k)), max(1, round(sp.height * k))), Image.LANCZOS)
     arr = np.asarray(sp).astype(np.float32); rgbf = arr[..., :3] / 255.0; al = arr[..., 3] / 255.0
     rgbf = np.clip(rgbf ** (1.55 if unit else 1.15), 0, 1)                     # 줄이면서 옅어진 먹을 눌러 준다(부대는 더 짙게)
     if unit:                                                                   # 부대: 종이 빛 테(짙은 산·숲 위에서도 보이게)
-        ring = np.clip(ndi.gaussian_filter(ndi.grey_dilation(al, size=(3, 3)), 0.8), 0, 1)
+        rs = 2 * int(round(SC)) + 1
+        ring = np.clip(ndi.gaussian_filter(ndi.grey_dilation(al, size=(rs, rs)), 0.8 * SC), 0, 1)
         oc = PAPER / 255.0
         out_a = np.maximum(al, ring * 0.88)
         rgbf = rgbf * al[..., None] + oc[None, None, :] * (1 - al[..., None])

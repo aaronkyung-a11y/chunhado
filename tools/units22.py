@@ -7,14 +7,15 @@
       창병 = 푸른빛 · 극병 = 붉은빛 · 노병 = 초록빛 · 기병 = 누른빛.   검병 · 충차 · 수송대는 먹빛 그대로.
  새 그림을 만들지 않는다(생성 0회) — 있던 그림을 고쳐 쓴다.
  usage: units22.py <build/sprites.v021.js> <src/sprites.js>"""
-import sys, io, json, re, base64, colorsys
+import sys, os, io, json, re, base64, colorsys
 import numpy as np
 from PIL import Image
 SRC, OUT = sys.argv[1], sys.argv[2]
 WASH = 0.75                                                      # 물감의 진하기
 TINT = {'u_spear': (0.56, 0.74, 0.98), 'u_halberd': (1.00, 0.66, 0.58), 'u_bow': (0.62, 0.88, 0.62), 'u_cav': (1.00, 0.84, 0.46)}
 ACCENT = {'u_spear': 0.60, 'u_bow': 0.36, 'u_cav': 0.12}        # 붉은 깃 · 술을 바꿀 색상(0 ~ 1). 극병은 붉은 그대로
-PAD_W = {'u_spear': 200}                                        # 가로를 이만큼으로(좌우에 빈 자리)
+SC = float(os.environ.get('SPR_SCALE', '1'))                   # v0.27: 2배 그림(make_sprites_ink.py 의 SPR_SCALE 과 같은 값)
+PAD_W = {'u_spear': int(round(200 * SC))}                       # 가로를 이만큼으로(좌우에 빈 자리)
 s = open(SRC, encoding='utf8').read()
 m = re.match(r'^(var SPRITES\s*=\s*)(.*?)(;\s*)$', s, re.S); S = json.loads(m.group(2))
 def wash(im, key):
