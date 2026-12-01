@@ -55,12 +55,17 @@
     <div class="t-menu">
       <div class="t-row"><button id="tNew" class="pri" type="button">새 게임</button><button id="tCont" type="button">이어하기</button></div>
       <div class="t-row t3"><button id="tLoad" type="button">불러오기</button><button id="tHelp" type="button">도움말</button><button id="tShare" type="button">공유</button></div>
-      <button id="tInstall" type="button" hidden>앱으로 설치</button>
-      <div class="t-ver" id="tVer"></div>
+      <div class="t-foot"><button id="tInstall" type="button" hidden>이 폰에 앱으로 설치</button><div class="t-ver" id="tVer"></div></div>
     </div>
   </div>
   <div id="cine"></div>
+  <div id="ld" role="progressbar" aria-label="불러오는 중"><div class="ld-b"><i id="ldB"></i></div><span id="ldT">불러오는 중</span></div>
 </div>
+<script>
+/* v0.27(49) 불러오는 막대: 이 뒤로 큰 스크립트(그림 · 소리 · 코드)가 이어진다. tools/build.py 가 그 사이사이에 LD(받은 %) 를 끼워 넣어, 받은 만큼 막대가 찬다 */
+function LD(p) { try { var b = document.getElementById('ldB'), t = document.getElementById('ldT'); if (b) b.style.width = Math.max(2, Math.min(100, p)) + '%'; if (t) t.textContent = '불러오는 중 ' + Math.floor(Math.min(100, p)) + '%'; } catch (e) { /* */ } }
+LD(1);
+</script>
 <!--__THREE__-->
 <script>
 /*__JS__*/

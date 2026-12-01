@@ -70,9 +70,10 @@ def steps(pg):
     cg = pg.evaluate('''() => { var A = G.bases[T.a], o = idleOfficers(A)[idleOfficers(A).length - 1];
       var r = cmdDeploy(A, { type: 'trans', ids: [o.id], troops: 16600, food: 20267, gold: 70810, cargo: { spear: 1008, halberd: 714, bow: 4770, horse: 2300, ram: 2 } }); if (!r.ok) return r.msg;
       syncScene(); selectUnit(r.unit); window.T.tr = r.unit.id; var w = document.querySelector('#sheet .wp.cgo'), q = w.getBoundingClientRect(), sp = [].slice.call(w.querySelectorAll('span'));
-      return { n: sp.length, sw: w.scrollWidth, cw: w.clientWidth, h: Math.round(q.height), inside: sp.every(function (s) { var z = s.getBoundingClientRect(); return z.right <= q.right + 0.5 && z.width > 10; }), txt: w.textContent }; }''')
+      var big = document.querySelector('#sheet .cgo2 .cg-m');
+      return { n: sp.length, sw: w.scrollWidth, cw: w.clientWidth, h: Math.round(q.height), inside: sp.every(function (s) { var z = s.getBoundingClientRect(); return z.right <= q.right + 0.5 && z.width > 10; }), txt: w.textContent, big: big ? big.textContent.replace(/\s+/g, '') : '', stat: document.querySelector('#sheet .stats.ust').textContent }; }''')
     print('     ', cg); B.shot(pg, 'a2_cargo', 200)
-    ok(isinstance(cg, dict) and cg['n'] == 7 and cg['inside'] and cg['sw'] <= cg['cw'] and '군마' in cg['txt'] and '충차' in cg['txt'], '수송대의 물자 줄: 병량 · 금 · 창 · 극 · 노 · 군마 · 충차 일곱 가지가 모두 보인다(높이 %s px)' % (cg['h'] if isinstance(cg, dict) else cg))
+    ok(isinstance(cg, dict) and cg['n'] == 5 and cg['inside'] and cg['sw'] <= cg['cw'] and '군마' in cg['txt'] and '충차' in cg['txt'] and '금70,810' in cg['big'] and '병량20,267' in cg['big'] and '일치' in cg['big'] and '병량' not in cg['stat'], '수송대의 물자(v0.27): 금 · 병량은 큰 숫자 칸(%s) — 병량은 며칠치인지도, 창 · 극 · 노 · 군마 · 충차 다섯은 그 아래 한 줄(높이 %s px). 위의 병력 · 기력 줄에는 병량을 또 적지 않는다' % ((cg['big'], cg['h']) if isinstance(cg, dict) else (cg, '')))
     pg.evaluate('''() => { var u = UMAP[T.tr]; if (u) { removeUnit(u); } clearSel(); syncScene(); selectBase(G.bases[T.a]); }'''); pg.wait_for_timeout(300)
 
     # ---------- ⑤ 부대 그림 ----------
@@ -84,7 +85,7 @@ def steps(pg):
         out.col[k] = [Math.round(r / n), Math.round(g / n), Math.round(b / n)]; out.w[k].push(x1 - x0 + 1, Math.round((x0 + x1 + 1) / 2)); });
       return out; }''')
     print('     ', sp)
-    ok(sp['w']['u_spear'][0] == 200 and abs(sp['w']['u_spear'][2] - sp['w']['u_sword'][2]) <= 8 and abs(sp['w']['u_spear'][3] - 100) <= 3, '창병 그림: 가로 200(전에는 162) · 무리의 폭 %dpx — 검병 %dpx 과 같은 크기 · 가운데에 선다' % (sp['w']['u_spear'][2], sp['w']['u_sword'][2]))
+    ok(sp['w']['u_spear'][0] == 400 and abs(sp['w']['u_spear'][2] - sp['w']['u_sword'][2]) <= 16 and abs(sp['w']['u_spear'][3] - 200) <= 6, '창병 그림: 가로 400(v0.27 에 2배 — 0.22~0.26 은 200, 그 전에는 162) · 무리의 폭 %dpx — 검병 %dpx 과 같은 크기 · 가운데에 선다' % (sp['w']['u_spear'][2], sp['w']['u_sword'][2]))
     c = sp['col']
     ok(c['u_spear'][2] - c['u_spear'][0] > 30 and c['u_halberd'][0] - c['u_halberd'][2] > 30 and c['u_halberd'][0] - c['u_halberd'][1] > 20 and c['u_bow'][1] - c['u_bow'][0] > 20 and c['u_bow'][1] - c['u_bow'][2] > 20 and c['u_cav'][0] - c['u_cav'][2] > 50 and c['u_cav'][1] - c['u_cav'][2] > 30,
        '병과의 빛깔(밝은 점의 평균 RGB): 창병 푸른빛 %s · 극병 붉은빛 %s · 노병 초록빛 %s · 기병 누른빛 %s' % (c['u_spear'], c['u_halberd'], c['u_bow'], c['u_cav']))
@@ -119,19 +120,19 @@ def steps(pg):
     ok('모자' not in n0 and o0[1].startswith('on') and not any('off' in x for x in o0) and 'off' not in okcls(), '병량이 넉넉하면 전과 같다: 180일분이 골라져 있다 [%s]' % n0)
     tapsel(pg, '#modal [data-a=prev]'); pg.evaluate('''() => { G.bases[T.a].food = 3000; }'''); tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(600)
     n1, o1 = T(pg, '#dpN'), opts(); B.shot(pg, 'b2_food_low', 100)
-    ok('병량이 모자라 180일분 대신 90일분을 골랐습니다' in n1 and o1[0].startswith('on:') and all(x.startswith('off') for x in o1[1:]) and 'off' not in okcls(), '도시 병량 3,000(180일분에 5,400 필요): 댈 수 있는 90일분으로 고르고 그렇게 했다고 적는다 · 댈 수 없는 칸은 흐리다')
+    ok('병량이 모자라 180일치 대신 90일치를 골랐습니다' in n1 and o1[0].startswith('on:') and all(x.startswith('off') for x in o1[1:]) and 'off' not in okcls(), '도시 병량 3,000(180일분에 5,400 필요): 댈 수 있는 90일분으로 고르고 그렇게 했다고 적는다 · 댈 수 없는 칸은 흐리다')
     tapsel(pg, '#modal [data-a=turns][data-v="36"]'); t1 = T(pg, '#toast')
-    ok('도시 병량이 모자랍니다 — 360일분에 10,800 필요 · 보유 3,000' in (t1 or ''), '흐린 칸을 누르면 모자란다고 말한다: ' + str(t1))
+    ok('도시 병량이 모자랍니다 — 360일치에 10,800 필요 · 보유 3,000' in (t1 or ''), '흐린 칸을 누르면 모자란다고 말한다: ' + str(t1))
     tapsel(pg, '#modal [data-a=prev]'); pg.evaluate('''() => { G.bases[T.a].food = 1200; }'''); tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(600)
     n2, o2, c2 = T(pg, '#dpN'), opts(), okcls(); nu0 = pg.evaluate('G.units.length')
     tapsel(pg, '#modal [data-a=ok]'); t2 = T(pg, '#toast'); B.shot(pg, 'b3_food_none', 100)
-    ok('병량이 모자랍니다' in n2 and '90일분(2,700)도 댈 수 없습니다' in n2 and '있는 만큼 싣기 · 40일분' in n2 and all(x.startswith('off') for x in o2) and 'off' in c2, '도시 병량 1,200(90일분에도 못 미친다): 어느 칸도 고를 수 없고 [있는 만큼 싣기 · 40일분]이 뜬다 · [출진]이 흐리다')
+    ok('병량이 모자랍니다' in n2 and '90일치(2,700)도 댈 수 없습니다' in n2 and '있는 만큼 싣기 · 40일치' in n2 and all(x.startswith('off') for x in o2) and 'off' in c2, '도시 병량 1,200(90일분에도 못 미친다): 어느 칸도 고를 수 없고 [있는 만큼 싣기 · 40일분]이 뜬다 · [출진]이 흐리다')
     ok('병량이 모자랍니다' in (t2 or '') and pg.evaluate('G.units.length') == nu0 and pg.evaluate('!!MODAL'), '그대로 [출진]을 누르면 나가지 않고 까닭을 말한다: ' + str(t2))
     tapsel(pg, '#modal [data-a=fmax]'); n3 = T(pg, '#dpN'); p3 = T(pg, '#dpP')
-    ok('있는 만큼 싣습니다 — 40일분(1,200)' in n3 and '군량 1,200' in p3 and 'off' not in okcls(), '[있는 만큼 싣기]: 40일분(1,200)을 싣고 나갈 수 있다')
+    ok('있는 만큼 싣습니다 — 40일치(1,200)' in n3 and '병량 1,200' in p3 and 'off' not in okcls(), '[있는 만큼 싣기]: 40일분(1,200)을 싣고 나갈 수 있다')
     tapsel(pg, '#modal [data-a=prev]'); pg.evaluate('''() => { G.bases[T.a].food = 100; }'''); tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(600)
     n4 = T(pg, '#dpN'); tapsel(pg, '#modal [data-a=ok]'); t4 = T(pg, '#toast')
-    ok('병량이 모자라 출진할 수 없습니다' in n4 and '열흘분(300)도 없습니다' in n4 and '있는 만큼' not in n4 and '병량이 모자라 출진할 수 없습니다' in (t4 or '') and pg.evaluate('G.units.length') == nu0, '도시 병량 100(열흘분 300 에도 못 미친다): 출진할 수 없고, 누르면 "병량이 모자라 출진할 수 없습니다"')
+    ok('병량이 모자라 출진할 수 없습니다' in n4 and '열흘치(300)도 없습니다' in n4 and '있는 만큼' not in n4 and '병량이 모자라 출진할 수 없습니다' in (t4 or '') and pg.evaluate('G.units.length') == nu0, '도시 병량 100(열흘분 300 에도 못 미친다): 출진할 수 없고, 누르면 "병량이 모자라 출진할 수 없습니다"')
     pg.evaluate('() => { closeDialog(); }'); pg.wait_for_timeout(300)
 
     # ---------- ⑥ 수송 세 걸음 · 물자 ----------
@@ -141,7 +142,7 @@ def steps(pg):
     ok('1/3 호송 무장' in h1 and f1 == 0 and r1 >= 3, '① 호송 무장: 무장만 고른다(실을 것은 다음 걸음) [%s]' % h1)
     tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(300)
     h2 = T(pg, '#modal .dlg-h h2'); f2 = pg.evaluate('document.querySelectorAll("#modal .fld").length'); s2 = T(pg, '#modal .sec'); p2 = T(pg, '#modal [data-a=prev]'); nt2 = T(pg, '#trN'); x2 = T(pg, '#modal .dlg'); B.shot(pg, 'c1_trans_goods', 100)
-    ok('2/3 물자' in h2 and f2 == 8 and s2 == '실을 물자' and '무장' in p2 and '80일분(400)' in nt2, "② 물자: [다음]을 누르면 실을 물자를 고른다(병력 · 금 · 병량 · 창 · 극 · 노 · 군마 · 충차) · 되돌아가는 단추 '%s'" % p2)
+    ok('2/3 물자' in h2 and f2 == 8 and s2 == '실을 물자' and '무장' in p2 and '싣는 병량 400' in nt2 and '80일치' in nt2, "② 물자: [다음]을 누르면 실을 물자를 고른다(병력 · 금 · 병량 · 창 · 극 · 노 · 군마 · 충차) · 되돌아가는 단추 '%s'" % p2)
     tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(900)
     h3 = T(pg, '#modal .dlg-h h2'); p3 = T(pg, '#modal [data-a=prev]'); x3 = T(pg, '#modal .dlg'); mk = pg.evaluate('document.querySelectorAll(".mk.ex").length')
     ok('3/3 어디로' in h3 and '물자' in p3 and mk >= 1 and pg.evaluate('!!document.querySelector("#modal [data-a=to][data-v=x0]")'), "③ 어디로: 되돌아가는 단추 '%s' · 지도에 갈 곳이 뜬다" % p3)
@@ -151,11 +152,11 @@ def steps(pg):
     print('⑨ 병량이 모자라면 — 수송')
     pg.evaluate('() => { closeDialog(); G.bases[T.a].food = 300; flowTransport(G.bases[T.a]); }'); pg.wait_for_timeout(400); tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(300)
     nl = T(pg, '#trN'); lk = T(pg, '#modal .note.lack'); B.shot(pg, 'c2_trans_low', 100)
-    ok('도시 병량이 모자랍니다' in nl and '80일분에 400 필요 · 보유 300' in nl and '60일분만 싣고 떠납니다' in nl, '도시 병량 300: 모자란다고 붉게 적는다 — ' + nl[:60])
+    ok('싣는 병량 300' in nl and '60일치' in nl and '도시의 병량이 이것뿐입니다' in nl, '도시 병량 300: 싣는 양과 며칠치인지, 그리고 그것뿐이라고 붉게 적는다(v0.27 — 먹는 양은 말하지 않는다) — ' + nl[:60])
     ok(lk is not None and '병량 — 실을 만큼 없습니다' in lk, '병량이 실을 만큼(500) 없으면 병량 칸을 말없이 빼지 않고 그렇다고 적는다: ' + str(lk))
     pg.evaluate('() => { closeDialog(); G.bases[T.a].food = 20; flowTransport(G.bases[T.a]); }'); pg.wait_for_timeout(400); tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(300)
     nz = T(pg, '#trN'); cz = pg.evaluate('''() => document.querySelector('#modal [data-a=next]').className'''); tapsel(pg, '#modal [data-a=next]'); tz = T(pg, '#toast'); hz = T(pg, '#modal .dlg-h h2')
-    ok('열흘분도 없어 떠날 수 없습니다' in nz and 'off' in cz and '병량이 모자라 수송대를 낼 수 없습니다' in (tz or '') and '2/3' in hz, '도시 병량 20(열흘분 50 에도 못 미친다): 떠날 수 없고, 누르면 까닭을 말한다 — ' + str(tz))
+    ok('떠날 수 없습니다' in nz and '열흘치(50)도 없습니다' in nz and 'off' in cz and '병량이 모자라 수송대를 낼 수 없습니다' in (tz or '') and '2/3' in hz, '도시 병량 20(열흘분 50 에도 못 미친다): 떠날 수 없고, 누르면 까닭을 말한다 — ' + str(tz))
     pg.evaluate('() => { closeDialog(); G.bases[T.a].food = 229582; }'); pg.wait_for_timeout(200)
     hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return [t.indexOf('짐') >= 0, t.indexOf('물자') >= 0, t.indexOf('시설의 일부가 싸움에 부서집니다') >= 0, t.indexOf('적성이 높은 차례') >= 0, t.indexOf('있는 만큼 싣기') >= 0, t.indexOf('창병 푸른빛') >= 0, t.indexOf('치는 모습이 끝난 뒤에') >= 0]; }''')
     ok(hp == [False, True, True, True, True, True, True], "도움말: '짐'이 없고 '물자' · 함락 때의 시설 · 적성 순 · 있는 만큼 싣기 · 병과의 빛깔 · 결과가 나타나는 때가 적혀 있다 %s" % hp)
@@ -182,6 +183,7 @@ def steps(pg):
         f = count(pg, hexclip(pg, S0['fire'][0], S0['fire'][1], 90, 90, 20), fire)
         l = count(pg, hexclip(pg, S0['city'][0], S0['city'][1], 150, 150, 0), lab)
         return a, f, l
+    pg.wait_for_function('''() => getComputedStyle(document.getElementById("toast")).opacity === "0"''', timeout=10000)      # v0.27: 앞 걸음(병량 20 — '수송대를 낼 수 없습니다')의 알림이 아직 떠 있으면 첫 공사장을 가린다. 알림이 사라진 뒤에 잰다(셋째 회귀에서 전 283 = 0 + 283 으로 한 번 떨어졌다 — dev/scratch/d36x.py 로 되살려 확인)
     m0 = meas(); B.shot(pg, 'd1_before', 100)
     nw = pg.evaluate(WIPE); pg.wait_for_timeout(500); lost = pg.evaluate('R3.renderer.getContext().isContextLost()')
     pg.evaluate('() => { EXT.restoreContext(); }'); pg.wait_for_timeout(900)

@@ -149,7 +149,7 @@ def steps(pg):
     tapsel(pg, '#modal [data-a=next]'); pg.wait_for_timeout(700)      # v0.20: 군량은 ②단계
     o4 = pg.evaluate('({ opts: Array.from(document.querySelectorAll("#modal [data-a=turns]")).map(function (x) { return [x.getAttribute("data-v"), x.querySelector("b").textContent, x.querySelector("small").textContent, x.classList.contains("on")]; }), troops: +$("dpR").value, note: $("dpN").innerText, pv: $("dpP").innerText })')
     print('    ', o4)
-    ok([x[1] for x in o4['opts']] == ['90일분', '180일분', '270일분', '360일분'] and [x[3] for x in o4['opts']] == [False, True, False, False], '군량 칸: 90 · 180 · 270 · 360일분, 처음 값 180일분')
+    ok([x[1] for x in o4['opts']] == ['90일치', '180일치', '270일치', '360일치'] and [x[3] for x in o4['opts']] == [False, True, False, False], '병량 칸: 90 · 180 · 270 · 360일치, 처음 값 180일치(v0.27: 일분 → 일치)')
     per = -(-o4['troops'] // 20)
     ok([int(x[2].replace(',', '')) for x in o4['opts']] == [per * 9, per * 18, per * 27, per * 36], '칸마다 수량 = 병력 ÷ 20 × 턴 수')
     setrange(pg, '#dpR', 3000)
@@ -162,7 +162,7 @@ def steps(pg):
     n6 = pg.evaluate('({ note: $("dpN").innerText, toast: $("toast").textContent, food: G.bases[%d].food, opts: %s })' % (S['id'], OPTS))
     print('    ', n6)
     ok([x[0] for x in n6['opts']] == [False, False, False, True] and [x[1] for x in n6['opts']] == [False, True, False, False], '도시 병량(9,000)이 360일분에 못 미치면 그 칸은 흐리고, 눌러도 골라지지 않는다(180일분 그대로)')
-    ok('병량이 모자랍니다' in n6['toast'] and '360일분' in n6['toast'] and format(per * 36, ',') in n6['toast'] and format(n6['food'], ',') in n6['toast'], '누르면 모자란다고 말한다 — ' + n6['toast'])
+    ok('병량이 모자랍니다' in n6['toast'] and '360일치' in n6['toast'] and format(per * 36, ',') in n6['toast'] and format(n6['food'], ',') in n6['toast'], '누르면 모자란다고 말한다 — ' + n6['toast'])
     pg.evaluate('G.bases[%d].food = 90000; refreshDialog()' % S['id']); pg.wait_for_timeout(300)
     o6 = pg.evaluate(OPTS)
     ok('모자랍니다' not in pg.evaluate('$("dpN").innerText') and not any(x[0] for x in o6), '병량이 넉넉하면 그 말이 없고 흐린 칸도 없다')
@@ -277,8 +277,8 @@ def steps(pg):
       syncScene(); selectUnit(T); requestDraw();
       return { A: A.id, T: T.id, cap: cmdCap(uLeader(A)), an: uName(A), tn: uName(T), far: hdist(A.c, A.r, T.c, T.r) };
     })()'''); print('   ', U7); pg.wait_for_timeout(700)
-    s7 = pg.evaluate('({ btn: !!document.querySelector("#sheet [data-a=supply]"), off: document.querySelector("#sheet [data-a=supply]").classList.contains("off"), cargo: (document.querySelector("#sheet .cgo") || { innerText: "" }).innerText.replace(/\\n/g, " ") })')
-    ok(s7['btn'] and s7['off'] and '병량 9,000' in s7['cargo'] and '창 1,500' in s7['cargo'] and '금 300' in s7['cargo'], '수송대 창: 실은 것(%s)과 [보급](옆에 아군 부대가 없으면 흐리게)' % s7['cargo'])
+    s7 = pg.evaluate('({ btn: !!document.querySelector("#sheet [data-a=supply]"), off: document.querySelector("#sheet [data-a=supply]").classList.contains("off"), cargo: (document.querySelector("#sheet .cgo2") || { textContent: "" }).textContent.replace(/\\s+/g, "") })')      # v0.27: 금 · 병량은 큰 숫자 칸, 무기는 그 아래 줄
+    ok(s7['btn'] and s7['off'] and '병량9,000' in s7['cargo'] and '창1,500' in s7['cargo'] and '금300' in s7['cargo'] and '일치' in s7['cargo'], '수송대 창: 실은 것(%s)과 [보급](옆에 아군 부대가 없으면 흐리게)' % s7['cargo'])
     tapsel(pg, '#sheet [data-a=supply]'); pg.wait_for_timeout(300)
     ok('옆 칸' in toast(pg) and not pg.evaluate('!!MODAL'), '떨어져 있을 때 누르면 풀이만: ' + toast(pg))
     pg.evaluate('''(([a, t]) => { var A = UMAP[a], T = UMAP[t], ns = nbrs(A.c, A.r); for (var i = 0; i < ns.length; i++) { var k = K(ns[i][0], ns[i][1]); if (!UAT[k] && terr(ns[i][0], ns[i][1]) === 'p' && !PAT[k] && BAT[k] === undefined) { placeUnit(T, ns[i][0], ns[i][1]); break; } } syncScene(); selectUnit(T); requestDraw(); })''', [U7['A'], U7['T']]); pg.wait_for_timeout(600)
@@ -288,7 +288,7 @@ def steps(pg):
     ok(h7.startswith('보급') and U7['tn'] in h7 and U7['an'] in h7 and mx['troops'] == 1500 and '창' in mx['why'], '보급 창: %s · 병력 한도 %s' % (h7, mx))
     setrange(pg, '#modal [data-i=food]', 6000); setrange(pg, '#modal [data-i=troops]', 1500)
     pv = txt(pg, '#spP')
-    ok('20일분 → 280일분' in pv and '3,000 → 4,500' in pv and '남는 병량 3,000' in pv, '미리보기(받는 부대의 군량 날수 · 병력, 수송대에 남는 병량): ' + pv)
+    ok('20일치 → 280일치' in pv and '3,000 → 4,500' in pv and '남는 병량 3,000' in pv, '미리보기(받는 부대의 군량 날수 · 병력, 수송대에 남는 병량): ' + pv)
     B.shot(pg, 'q7_supply', 200)
     tapsel(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
     a7 = pg.evaluate('(([a, t]) => { var A = UMAP[a], T = UMAP[t]; return { A: [A.troops, A.food, A.done], T: [T.troops, T.food, T.cargo.spear, T.done], modal: !!MODAL && !MODAL.ask, talk: $("talk") ? $("talk").innerText.replace(/\\n/g, " / ") : "" }; })', [U7['A'], U7['T']])

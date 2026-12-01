@@ -72,7 +72,7 @@ def steps(pg):
     s2 = pg.evaluate('''() => ({ head: document.querySelector('#modal h2').textContent, txt: document.querySelector('#modal .dlg-b').textContent, rows: [].map.call(document.querySelectorAll('#modal .row'), function (e) { return e.textContent; }),
       marks: [].map.call(document.querySelectorAll('#fx .mk'), function (e) { return e.textContent; }), see: $('modal').classList.contains('see'), okOff: document.querySelector('#modal [data-a="ok"]').classList.contains('off'), seg: !!document.querySelector('#modal .seg.tbk') })''')
     print('     ', s2['head'], s2['rows'], s2['marks']); B.shot(pg, 'b1_trans_to', 200)
-    ok('짐을 내린' not in s1 and '짐 내린' not in s1 and '어디로' in s2['head'] and not s2['seg'] and '수송을 마쳤을 때' in s2['txt'], "마지막 걸음은 '어디로' — 머물지 · 돌아올지를 고르는 칸이 없다('짐을 내린 뒤'라는 말도 없다)")
+    ok('짐을 내린' not in s1 and '짐 내린' not in s1 and '어디로' in s2['head'] and not s2['seg'] and '수송을 마쳤을 때' not in s2['txt'] and '지도에서' not in s2['txt'], "마지막 걸음은 '어디로' — 머물지 · 돌아올지를 고르는 칸이 없다('짐을 내린 뒤'라는 말도 없다). v0.27: 갈 곳을 고르는 창의 안내문도 없다(0.26 까지 '지도에서 우리 성 · 우리 부대를 … 수송을 마쳤을 때 …')")
     ok(s2['see'] and len(s2['rows']) == 5 and all(any(m.startswith(n) and m.endswith('일') for m in s2['marks']) for n in ('동관', '무관', '홍농', '함곡관')) and any(m.startswith('장안') for m in s2['marks']), '지도에 우리 성마다 이름과 날수가 뜬다(동관 · 무관 · 홍농 · 함곡관) · 아래 목록 4곳 + "성 앞에 나가 기다린다"')
     ok(s2['okOff'], '갈 곳을 고르기 전에는 [출발]이 흐리다')
     tapsel(pg, '#modal [data-a="ok"]'); pg.wait_for_timeout(300)

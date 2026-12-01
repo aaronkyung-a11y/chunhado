@@ -36,7 +36,7 @@ def steps(pg):
         pg.locator('#sheet .tabs button').nth(i).tap(); pg.wait_for_timeout(200)
         acts = pg.evaluate('() => Array.prototype.map.call(document.querySelectorAll("#sheet [data-a]"), function (e) { return [e.getAttribute("data-a"), e.disabled ? 1 : 0, e.getAttribute("data-i") || ""]; })')
         for a in acts:
-            if a[0] in seen or a[1] or a[0] in ('close', 'tab'): continue
+            if a[0] in seen or a[1] or a[0] in ('close', 'tab', 'ofs'): continue      # ofs(v0.27): 창 머리의 무장 얼굴 줄 — 창을 띄우는 단추가 아니다(얼굴 = 무장 카드, 줄 = 인재 탭. tests/d44.py 가 본다)
             seen.append(a[0])
             pg.locator('#sheet [data-a=%s]' % a[0]).first.tap(); pg.wait_for_timeout(350)
             if pg.evaluate('() => !!MODAL'):
