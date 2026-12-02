@@ -3,7 +3,7 @@
    python3 tools/vid33_prompt.py        art/vid33/prompts.json 을 쓴다({ key: { 열쇠: 문구 }, vid: { 열쇠: 문구 } } — id 나 주소는 넣지 않는다)
    법(사용자 12-02 00:55): 먹 바탕 + 포인트색 하나만 · 인물은 게임 초상 그대로. 참조 그림(art/ref33)은 그 인물의 포인트색이 그 편의 포인트색과
    같을 때만 넣고, 색이 다른 인물은 참조 없이 먹으로만 그리게 한다 · 글자 · 자막 · 낙관 금지. 영상의 첫 장면은 첫 장면 그림과 같아야 한다.
-   관도(200)편은 0.27 에서 만든 것을 그대로 쓴다. 참조 그림과 첫 장면 그림의 id 는 art/vid33_refs.tsv · art/vid33_keys.tsv(이 컴퓨터에만 둔다)."""
+   관도(200)편은 0.27 에서 만든 것을 그대로 쓴다. 참조 그림과 첫 장면 그림의 id 는 저장소에 올리지 않는다(이 컴퓨터의 private/ 에만 둔다)."""
 import json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
