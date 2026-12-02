@@ -65,7 +65,7 @@ def steps(pg):
     print('[타이틀]')
     tap(pg, '#tHelp'); s = st(pg); check('타이틀 → 도움말이 뜬다', s['modal'] == '도움말', s)
     X(pg); s = st(pg); check('도움말 × → 타이틀', s['modal'] is None and s['title'], s)
-    tap(pg, '#tNew'); s = st(pg); check('새로 시작 → 군주 고르기', s['modal'] and '군주' in s['modal'], s)
+    tap(pg, '#tNew'); s = st(pg); check('새로 시작 → 군주 고르기', s['modal'] and '새 판' in s['modal'], s)      # v0.32: 머리글이 '새 판 — 194년 군웅할거'(예전 '… — 군주를 고르세요')
     X(pg); s = st(pg); check('군주 고르기 × → 타이틀', s['modal'] is None and s['title'], s)
     tap(pg, '#tNew'); tap(pg, '#modal .row', 4); tap(pg, '#modal [data-a=go]', 0, 600)
     s = st(pg); check('시작 → 소개 창', s['modal'] is not None and not s['title'], s)

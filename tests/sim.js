@@ -4,6 +4,7 @@ const root = process.env.SRC || path.join(__dirname, '..', 'src');   // SRC=<폴
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat };
 vm.createContext(ctx);
 for (const f of ['mapdata.js', 'roster.js', 'data.js', 'core.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+if (process.env.WX === '1') vm.runInContext('WX_K.on = 1;', ctx);      // v0.32: 날씨를 켠 채로(WX=1). 규칙 시험은 날씨 없이 도는 것이 기본이다 — 브라우저(진짜 판)에서는 켜져 있다
 const turns = +(process.argv[2] || 360), seed = +(process.argv[3] || 12345), verbose = process.argv[4] === 'v';
 vm.runInContext(`
 function invariants() {

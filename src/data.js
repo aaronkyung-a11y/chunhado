@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.31';
+var GAME_VERSION = 'v0.32';
 var SAVE_KEY = 'chunhado_save_v2';
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
 /* SHARE_URL 의 QR(33×33, 줄마다 16진수 · 왼쪽이 높은 자리). 주소를 바꾸면 다시 만들어야 한다(segno 로 만들고 OpenCV 로 읽어 확인) */
@@ -295,6 +295,21 @@ var TECHS = [
        (쉬지 않으면 모든 세력이 123턴에 여섯 가지를 다 마친다 — 재 본 값. 쉬면 가장 빠른 세력이 213턴) */
 var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 2, trebMul: 0.6,
   aiFrom: 36, aiGold: 2, aiGap: 18, aiOrder: ['xbow', 'armor', 'pike', 'shield', 'rep', 'treb'] };
+
+/* v0.32 계절 · 날씨 · 바람.
+   계절 0 봄(3 ~ 5월) · 1 여름(6 ~ 8) · 2 가을(9 ~ 11) · 3 겨울(12 ~ 2).  바람이 '부는 쪽'은 칸의 여섯 이웃과 같은 차례(0 동 · 1 서 · 2 북동 · 3 북서 · 4 남동 · 5 남서), 이름은 불어오는 쪽으로 부른다(동쪽으로 부는 바람 = 서풍).
+   on: 켬(브라우저에서는 1, 규칙 시험(node)에서는 0 — 0 이면 0.31 과 똑같이 돈다. 날씨를 켠 시험은 tests/v32.js 와 WX=1 로 도는 sim · fuzz · zonecheck)
+   snowMp 겨울의 이동력 곱 · rainP 계절마다 비 올 확률(%) · snowP 겨울에 눈 올 확률 · windP 계절마다 세기 1 · 2 · 3 의 몫(%) · dirSpan · strSpan 바람의 쪽 · 세기가 바뀌는 간격(턴)
+   rainFire 비 · 눈일 때 화계 성공률에서 빼는 값 · windFire 바람을 등졌을 때 세기마다 더하는 값(안고 쏘면 뺀다) · rainBurn 비 · 눈일 때 불이 한 턴에 주는 수명
+   windSpread 바람(세기 2)이 부는 쪽의 숲으로 번질 확률 · galeSpread · galeForest 강풍이 부는 쪽 칸(숲)으로 번질 확률 */
+var SEASONS = ['봄', '여름', '가을', '겨울'];
+var WIND_TO = ['동', '서', '북동', '북서', '남동', '남서'];
+var WIND_NAME = ['서풍', '동풍', '남서풍', '남동풍', '북서풍', '북동풍'];
+var WIND_OPP = [1, 0, 5, 4, 3, 2];
+var WIND_ANG = [0, 180, -60, -120, 60, 120];                       // 화면에서의 각도(동 = 0, 시계 방향이 +)
+var WIND_STR = ['', '미풍', '바람', '강풍'];
+var WX_K = { on: typeof document !== 'undefined' ? 1 : 0, snowMp: 0.85, rainP: [18, 32, 14, 0], snowP: 30, windP: [[50, 35, 15], [60, 30, 10], [50, 35, 15], [45, 37, 18]],
+  dirSpan: 3, strSpan: 2, rainFire: 20, windFire: 5, rainBurn: 2, windSpread: 40, galeSpread: 60, galeForest: 90 };
 
 /* 인연: 군주와 깊은 사이인 무장(군주 이름 → { 무장 이름: 사이 }). 그 군주를 모시는 동안 충성이 100 에서 내려가지 않는다.
    v0.23: 군주가 바뀌어도 새 군주가 선대와 한집안이면 선대의 인연이 이어진다(혈연 · 인척은 그대로, 의형제 · 심복은 '세신') — core.js 의 bondUnder

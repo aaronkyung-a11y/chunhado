@@ -499,7 +499,12 @@ function showHeir() {
   }, true);
 }
 /* v0.23 후계 알림: 내 군주가 세상을 떠나 뒤를 이었다(core.js 의 succeed 가 G.succ 에 적어 둔다) — 내 차례가 올 때 한 번 보여 준다 */
-function succShow(cb) {
+function succShow(cb) {                                         // v0.32(51): 군주가 바뀐 알림은 구름이 덮인 사이에 띄운다
+  var S = G.succ;
+  if (!S || S.seen || G.aiOnly || !off(S.heir) || !off(S.old)) { if (cb) cb(); return; }
+  cloudWipe({ big: '후계', sub: off(S.old).n + ' → ' + off(S.heir).n }, function () { succShow0(cb); }, null);
+}
+function succShow0(cb) {
   var S = G.succ;
   if (!S || S.seen || G.aiOnly || !off(S.heir) || !off(S.old)) { if (cb) cb(); return; }
   var old = off(S.old), h = off(S.heir);
@@ -558,6 +563,7 @@ function refreshHud() {
   var n = pendingUnits().length;
   $('btnNext').querySelector('.n').textContent = n ? n : '';
   $('btnNext').style.display = facUnits(G.player).length ? '' : 'none';
+  wxPaint();                                                     // v0.32 계절 · 날씨 · 바람
   barFit();
 }
 /* v0.20: 아래 줄이 화면보다 넓으면(좁은 화면에서 '다음 부대 N'이 떴을 때) 글씨와 여백을 한 단계씩 줄인다 — '턴 종료'가 잘리지 않게 */
@@ -697,7 +703,8 @@ function fallenSoon(e, wait) { var g0 = G; setTimeout(function () { if (G === g0
    e = { f: 사라진 세력, by: 무너뜨린 세력(-1 = 뒤를 이을 사람이 없음), b: 마지막 거점(-1 = 마지막 부대가 무너짐), free · cap: 흩어진 · 주인 잃은 포로가 된 무장 수 }
    내가 무너뜨렸으면 누를 때까지 떠 있고(autoMs = 0), 남들끼리의 일이면 잠깐 떴다가 넘어간다. 닫히면 then. */
 var FALLEN = null;
-function showFallen(e, then, autoMs) {
+function showFallen(e, then, autoMs) { cloudWipe(null, function () { showFallen0(e, then, autoMs); }, null); }      // v0.32(51)
+function showFallen0(e, then, autoMs) {
   var el = $('fallen'), F = G.factions[e.f];
   if (!el || !F) { if (then) then(); return; }
   if (FALLEN) hideFallen(true);
@@ -1442,7 +1449,7 @@ function targetActions(u, t) {
       var pl = PLOYS[i], inP = ployTargets(u, pl).some(function (x) { return x.u === t.u; });
       if (pl.id === 'ambush' && ta1 !== 'f' && ta1 !== 'h') continue;      // v0.30
       if (pl.id === 'discord' && !discordVictim(t.u)) continue;
-      out.push({ kind: 'ploy', ploy: pl, label: pl.name, adv: inP ? ployAdvice(u, pl, t) : null, sub: inP ? '<em class="pc">' + pcG(ployChance(u, pl, t.u)) + '</em>' + advMark(ployAdvice(u, pl, t)) + ' · 기력 ' + pl.cost : (u.morale < pl.cost ? '기력 부족' : (pl.id === 'ambush' ? '옆 칸에서만' : (t.u.status && i > 0 ? '이미 걸림' : '사거리 밖'))), ok: inP });
+      out.push({ kind: 'ploy', ploy: pl, label: pl.name, adv: inP ? ployAdvice(u, pl, t) : null, sub: inP ? '<em class="pc">' + pcG(ployChance(u, pl, t.u)) + '</em>' + advMark(ployAdvice(u, pl, t)) + ' · 기력 ' + pl.cost + (pl.id === 'fire' ? wxFireNote(u, t.u) : '') : (u.morale < pl.cost ? '기력 부족' : (pl.id === 'ambush' ? '옆 칸에서만' : (t.u.status && i > 0 ? '이미 걸림' : '사거리 밖'))), ok: inP });
     }
   } else if (t.kind === 'base') {
     var e = estBase(u, t.b), fresh = justOut(u);
@@ -2611,6 +2618,100 @@ function flowCaptive(b) {
   });
 }
 
+/* ---------- v0.32 구름이 덮였다 걷히는 전환 ---------- */
+var WIPE_K = { on: 1, inMs: 460, holdMs: 720, outMs: 880 }, WIPE = null;
+function wipeOk() {
+  try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* */ }
+  return !!WIPE_K.on && !!$('wipe');
+}
+function cloudWipe(opt, mid, done) {
+  opt = opt || {};
+  if (WIPE) wipeEnd();
+  if (!wipeOk()) { if (mid) mid(); if (done) done(); return; }
+  var el = $('wipe'), W = WIPE = { mid: mid, done: done, midDone: false, t: 0 };
+  el.style.setProperty('--win', WIPE_K.inMs + 'ms'); el.style.setProperty('--wout', WIPE_K.outMs + 'ms');
+  el.querySelector('.wp-t').innerHTML = opt.big ? '<b>' + opt.big + '</b>' + (opt.sub ? '<small>' + opt.sub + '</small>' : '') : '';
+  function open() { if (WIPE !== W) return; el.classList.remove('wp-cap'); el.classList.remove('shut'); el.classList.add('open'); W.t = setTimeout(function () { if (WIPE === W) wipeEnd(); }, WIPE_K.outMs + 40); }
+  function hold() {                                              // 덮인 모습이 두 번은 그려진 뒤부터 머무는 시간을 센다(판에 들어갈 때처럼 화면이 버벅이면 덮인 것을 보기도 전에 걷혔다)
+    if (WIPE !== W) return; W.midDone = true; if (W.mid) W.mid(); if (WIPE !== W) return; el.classList.add('wp-cap');
+    var n = 0, ms = opt.big ? WIPE_K.holdMs : Math.round(WIPE_K.holdMs * 0.35);
+    (function step() {
+      if (WIPE !== W) return;
+      if (++n > 2) { W.t = setTimeout(open, ms); return; }
+      var fired = false, go = function () { if (fired) return; fired = true; clearTimeout(W.t); step(); };
+      W.t = setTimeout(go, 400); if (window.requestAnimationFrame) requestAnimationFrame(go);      // 그림이 멈춘 탭에서는 0.4초 뒤에 그냥 넘어간다
+    })();
+  }
+  if (opt.covered) { el.className = 'on shut now'; void el.offsetWidth; el.classList.remove('now'); hold(); }
+  else { el.className = 'on'; void el.offsetWidth; el.classList.add('shut'); W.t = setTimeout(hold, WIPE_K.inMs + 30); }
+}
+function seasonTurn() { return !!G && G.xun === 0 && G.month % 3 === 0; }      // 계절이 바뀌는 턴(3 · 6 · 9 · 12월 상순)
+function seasonOpt() { return { big: SEASONS[seasonOf(G.month)], sub: G.year + '년 ' + G.month + '월' + (wxOn() && G.month === 12 ? ' — 눈길에 행군이 느려집니다' : (wxOn() && G.month === 3 ? ' — 눈이 녹아 행군이 풀립니다' : '')) }; }
+function wipeEnd() {                                           // 끝낸다(도중이면 남은 일을 곧바로 한다)
+  var W = WIPE, el = $('wipe'); if (!W) return;
+  WIPE = null; clearTimeout(W.t); el.className = '';
+  if (!W.midDone && W.mid) W.mid();
+  if (W.done) W.done();
+}
+
+/* ---------- v0.32 계절 · 날씨 · 바람 ---------- */
+function wxArrow(x) {                                          // 바람이 부는 쪽을 가리키는 화살표(세기만큼 굵다)
+  return '<svg class="wx-a" viewBox="-12 -12 24 24" width="18" height="18" style="transform:rotate(' + WIND_ANG[x.dir] + 'deg)" aria-hidden="true"><path d="M-9 0H7M2 -5L8 0L2 5" fill="none" stroke="currentColor" stroke-width="' + (1.6 + x.str * 0.7).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function wxChip(x) { return '<b>' + SEASONS[x.s] + '</b><span class="wx-w">' + (x.snow ? '눈' : (x.rain ? '비' : '맑음')) + '</span>' + wxArrow(x) + '<span class="wx-s">' + WIND_STR[x.str] + '</span>'; }
+function wxPaint() {
+  var el = $('wx'), fx = $('wxfx'), tn = $('wxtint'); if (!el) return;
+  if (!G || !wxOn()) { el.style.display = 'none'; el.removeAttribute('data-k'); if (fx) fx.className = ''; if (tn) tn.className = ''; return; }
+  var x = wxNow(), key = x.s + '|' + (x.snow ? 2 : (x.rain ? 1 : 0)) + '|' + x.dir + '|' + x.str;
+  el.style.display = '';
+  if (el.getAttribute('data-k') !== key) {
+    el.setAttribute('data-k', key);
+    el.className = 's' + x.s + (x.str >= 3 ? ' gale' : '') + (x.rain || x.snow ? ' wet' : '');
+    el.innerHTML = wxChip(x);
+    el.setAttribute('aria-label', '계절과 날씨: ' + wxText(x));
+    if (fx) {                                                   // 비 · 눈: 바람 부는 쪽으로 기울어 내린다(세기만큼 더 기울고 빠르다)
+      var lean = [1, -1, 0.5, -0.5, 0.5, -0.5][x.dir] * (6 + x.str * 6);
+      fx.className = x.snow ? 'snow' : (x.rain ? 'rain' : '');
+      fx.style.setProperty('--lean', (-lean).toFixed(1) + 'deg');
+      fx.style.setProperty('--spd', (x.snow ? 5.6 - x.str * 0.9 : 0.95 - x.str * 0.13).toFixed(2) + 's');
+    }
+  }
+  if (tn) tn.className = 's' + x.s;
+}
+function wxCap() {                                             // 새 턴의 자막에 붙이는 말(눈 · 비 · 강풍일 때만)
+  if (!wxOn()) return '';
+  var x = wxNow(), a = []; if (x.snow) a.push('눈'); if (x.rain) a.push('비'); if (x.str >= 3) a.push(WIND_NAME[x.dir] + ' 강풍');
+  return a.length ? ' · ' + a.join(' · ') : '';
+}
+function wxFireNote(u, tu) {                                   // 화계 단추에 적는 날씨의 몫
+  var w = wxFireTerms(u, tu), a = [];
+  if (w.rain) a.push((wxNow().snow ? '눈 −' : '비 −') + (-w.rain));
+  if (w.wind) a.push(w.wind > 0 ? '순풍 +' + w.wind : '맞바람 −' + (-w.wind));
+  return a.length ? ' · <span class="wxn">' + a.join(' · ') + '</span>' : '';
+}
+function wxEffects(x) {
+  var L = [], wet = x.rain || x.snow, k = x.str * WX_K.windFire;
+  if (x.s === 3) L.push('<b>겨울</b> — 눈길에 행군이 느려집니다(이동력 ×' + WX_K.snowMp + ' — 보병 ' + UNIT_TYPES.spear.mp + ' → ' + Math.round(UNIT_TYPES.spear.mp * WX_K.snowMp) + ' · 기병 ' + UNIT_TYPES.cav.mp + ' → ' + Math.round(UNIT_TYPES.cav.mp * WX_K.snowMp) + '). 3월에 풀립니다. 도착까지의 일수에는 이미 들어 있습니다.');
+  if (wet) L.push('<b>' + (x.snow ? '눈' : '비') + '</b> — 불이 빨리 꺼지고 번지지 않습니다. 화계 성공률 −' + WX_K.rainFire + '.');
+  if (x.str >= 3) L.push('<b>강풍</b> — ' + (wet ? '불이 더디게 꺼집니다.' : '불이 <b>꺼지지 않고 ' + WIND_TO[x.dir] + '쪽 칸으로 번집니다</b>(' + WX_K.galeSpread + '% · 숲은 ' + WX_K.galeForest + '%). 우리 부대와 시설이 그쪽에 있으면 조심하십시오.'));
+  else if (x.str === 2 && !wet) L.push('<b>바람</b> — 불이 ' + WIND_TO[x.dir] + '쪽의 숲으로 번지기 쉽습니다(' + WX_K.windSpread + '%).');
+  L.push('바람을 <b>등지고</b> 지르는 화계(' + WIND_TO[x.dir] + '쪽에 선 적에게)는 성공률 +' + k + ', 바람을 안고 지르면 −' + k + '.');
+  return L;
+}
+function showWx() {
+  if (!G || !wxOn()) return;
+  var x = wxNow(), n = wxAt(G.turn + 1);
+  showDialog({
+    render: function () {
+      return dlgHead('계절과 날씨') + '<div class="dlg-b"><div class="wx-now"><span class="wx-big s' + x.s + (x.str >= 3 ? ' gale' : '') + '">' + wxChip(x) + '</span><span class="wx-t">' + dateStr() + '<br>' + WIND_NAME[x.dir] + ' — ' + WIND_TO[x.dir] + '쪽으로 붑니다</span></div>' +
+        '<ul class="wx-l"><li>' + wxEffects(x).join('</li><li>') + '</li></ul>' +
+        '<div class="sec">열흘 뒤</div><div class="wx-now"><span class="wx-big s' + n.s + (n.str >= 3 ? ' gale' : '') + '">' + wxChip(n) + '</span><span class="wx-t">' + WIND_NAME[n.dir] + (n.s !== x.s ? ' — <b>' + SEASONS[n.s] + '이 옵니다</b>' : '') + '</span></div>' +
+        '<p class="note">날씨는 온 천하에 같고 열흘마다 바뀝니다. 바람의 쪽은 30일, 세기는 20일쯤 이어집니다.</p></div>' +
+        '<div class="dlg-f"><div class="pv">지도 왼쪽 위의 표가 지금의 날씨입니다</div><button class="btn pri" type="button" data-a="close">확인</button></div>';
+    }, on: {}
+  });
+}
+
 /* ---------- v0.31 기술 연구 ---------- */
 function techSub() {
   var T = techOf(G.player), n = TECHS.filter(function (t) { return !T.done[t.id]; }).length;
@@ -3150,7 +3251,7 @@ function showLog(list, title) {
   });
 }
 var HELP_HTML = '<div class="help">' +
-  '<h3>목표</h3><p>도시 42곳을 모두 차지하면 천하통일입니다. 거점을 모두 잃으면 끝납니다.</p>' +
+  '<h3>목표</h3><p>도시 ' + cityCount() + '곳을 모두 차지하면 천하통일입니다. 거점을 모두 잃으면 끝납니다.</p>' +
   '<h3>턴 종료와 지난 열흘</h3><p>턴 종료를 누르면 열흘이 흐릅니다. 먼저 행군을 맡겨 둔 내 부대가 움직이고, 이어서 다른 세력의 움직임 가운데 <b>나와 관련된 일, 내 땅 가까이에서 일어난 일, 성의 주인이 바뀐 일</b>을 차례로 보여 줍니다. 화면을 누르면 다음 장면으로 넘어가고, 건너뛰기를 누르면 바로 내 차례가 됩니다. 속도는 재생 중 아래 버튼이나 메뉴에서 바꿉니다. 끝나면 지난 열흘의 일을 한데 모아 보여 줍니다.</p>' +
   '<h3>턴과 행동력</h3><p>한 턴은 10일입니다. 내정·출진 명령은 행동력을 씁니다. 행동력은 매 턴 돌아오고, 도시가 많고 군주의 매력이 높을수록 많이 돌아옵니다. 무장 한 사람은 한 턴에 한 가지 일만 합니다.</p>' +
   '<h3>자동</h3><p>무장을 고르는 창의 <b>자동</b> 버튼은 그 일을 가장 잘하는 무장을 골라 줍니다. 한 번 더 누르면 한 명만 쓰는 편성으로 바뀝니다. 열 제목(통·무·지·정·매)을 누르면 그 능력으로 정렬합니다.</p>' +
@@ -3191,7 +3292,7 @@ var HELP_HTML = '<div class="help">' +
   '<p><b>헌책과 지력</b> — 헌책은 순찰·등용·탐색·포상·훈련·징병·건설·무기·거래·출진 가운데 지금 할 만한 일입니다. 군사의 지력이 높을수록 <b>정말 급한 것부터</b> 말하고(지력이 낮으면 순위가 뒤섞입니다), <b>알아채기 어려운 일</b>(숨은 인재 · 허술한 이웃 거점 · 무엇을 지을지)을 놓치지 않으며, 말이 자세합니다 — 지력 ' + COUNSEL.detail + ' 이상이면 숫자와 보낼 사람까지, ' + COUNSEL.some + ' 이상이면 무엇을 할지, 그 아래는 두루뭉술하게. 징병은 길로 이어진 이웃 세력의 병력이 우리보다 많을 때만 권합니다. 한 번 한 말은 ' + days(COUNSEL.keep) + ' 동안 맨 앞에 다시 세우지 않고, 같은 종류의 말(징병 · 건설 …)도 잇달아 하지 않습니다(급한 일은 예외).</p>' +
   '<p><b>탐색</b>의 결과도 미리 정해져 있습니다(도시 · 턴 · 그 턴의 몇 번째인가). 탐색할 무장을 고르면 군사가 <b>오늘 숨은 인재를 만날지</b> 말해 줍니다. 숨은 인재가 있는 도시는 헌책으로 귀띔해 주는데, 있는지 없는지를 아는 것도 지력만큼만 맞습니다(달마다 정해집니다).</p>' +
   '<p>등용과 계략의 성패는 <b>대상마다 미리 정해져 있습니다</b>(계략과 재야·포로 등용은 턴마다, 다른 세력 무장의 등용은 달마다). 그래서 그동안에는 누구에게 다시 물어도 답이 같고, 가장 잘하는 무장이 안 되면 누구도 안 됩니다. 군사를 바꿔 물어도 새로 알 수 있는 것은 없습니다 — 지력이 더 높은 군사의 말이 더 자주 맞을 뿐입니다.</p>' +
-  '<h3>시대</h3><p>새 판을 시작할 때 <b>여덟 시대</b> 가운데 하나를 고릅니다 — 184년 황건의 난 · 190년 반동탁 연합 · 194년 군웅할거 · 200년 관도대전 · 207년 삼고초려 · 219년 한중 쟁탈 · 227년 출사표 · 234년 오장원. 시대마다 세력 · 땅 · 무장의 자리가 다릅니다. 그 해에 이미 세상을 떠난 사람은 나오지 않고, 아직 어린 사람은 <b>등장 연도</b>에 나옵니다. 예전 저장은 모두 194년 판입니다.</p>' +
+  '<h3>시대</h3><p>새 판을 시작할 때 <b>아홉 시대</b> 가운데 하나를 고릅니다 — 184년 황건의 난 · 190년 반동탁 연합 · 194년 군웅할거 · 200년 관도대전 · 207년 삼고초려 · 219년 한중 쟁탈 · 221년 이릉대전 · 227년 출사표 · 234년 오장원. 고르는 화면의 지도에 그 해의 세력 판도가 보이고, 지도의 도시나 아래의 군주를 눌러 고릅니다. 시대마다 세력 · 땅 · 무장의 자리가 다릅니다. 그 해에 이미 세상을 떠난 사람은 나오지 않고, 아직 어린 사람은 <b>등장 연도</b>에 나옵니다. 예전 저장은 모두 194년 판입니다.</p>' +
   '<h3>수명</h3><p>무장에게는 <b>태어난 해와 수명</b>이 있습니다(무장 창의 나이 — 태어난 해가 한 살인 세는나이). 사서에 병으로 · 늙어서 죽었다고 적힌 사람은 <b>역사의 그 해</b>에 세상을 떠납니다. 처형 · 전사 · 암살로 죽은 사람은 이 판에서 그 일을 겪지 않으므로 <b>역사보다 ' + LIFE.add + '년 더</b>, 그래도 ' + LIFE.min + '세가 안 되면 <b>' + LIFE.min + '세까지</b> 삽니다. 숨을 거두기 ' + LIFE.warn + '달쯤 앞서 <b>병석에 눕고</b>(알림), 출진 · 이동 중이면 거점에 돌아올 때까지 버팁니다. 태어난 해 · 죽은 해가 사서에 없는 사람이 많습니다 — 벼슬길과 싸움의 기록으로 어림했고, 그런 해에는 <b>추정</b>이라고 적었습니다. 예전 저장을 열면, 이미 수명이 지난 사람은 한꺼번에 떠나지 않고 ' + LIFE.old + '년에 걸쳐 차례로 떠납니다.</p>' +
   '<p><b>수명 켬 · 끔</b> — 새 판을 시작할 때 <b>수명</b> 단추로 고르고, 판을 하는 중에도 <b>메뉴</b>에서 바꿉니다. 끄면 무장이 늙어 죽지 않고(가상의 아이도 태어나지 않습니다), 다시 켜면 이미 수명이 지난 사람은 ' + LIFE.old + '년에 걸쳐 차례로 떠납니다. 예전 저장은 켜진 채로 열립니다.</p>' +
   '<h3>아이</h3><p>사서에 아버지가 적힌 사람(유선 · 조예 · 손등 …)은 <b>태어난 해에 알림</b>이 오고, 등장 연도가 되면 <b>아버지가 섬기는 세력</b>으로 옵니다(아버지가 벼슬하지 않으면 그 집안으로). 수명을 켠 판에서는 해가 바뀔 때 벼슬하는 무장(' + BIRTH.min + ' ~ ' + BIRTH.max + '세)에게서 <b>가상의 아이</b>도 태어납니다 — 한 해에 ' + BIRTH.p + '%(군주는 ' + BIRTH.lord + '%), 한 사람에게 ' + BIRTH.kids + '명까지. 성은 아버지의 성을 따르고, 능력 · 적성 · 특기는 아버지를 닮되 들쭉날쭉합니다. ' + BIRTH.grow + '년 뒤에 장성해 찾아옵니다. <b>아들과 딸</b>이 ' + BIRTH.boy + ' : ' + BIRTH.girl + ' 으로 태어납니다. 초상은 <b>공용 초상 ' + (POOL.n.reduce(function (a, b) { return a + b; }, 0) * 2) + '장</b>(남 · 여 절반씩) 가운데, 그 아이의 <b>가장 뛰어난 능력</b>(무력 · 통솔 · 지력 · 정치 · 매력)에 맞는 모습에서 아직 덜 쓰인 그림부터 고릅니다 — 무력이 으뜸이면 무기를 든 무인, 통솔이면 지휘하는 장수, 지력이면 책사, 정치면 문관, 매력이면 귀인의 모습입니다. 무장 창에 아버지와 자식이 적힙니다.</p>' +
@@ -3231,6 +3332,11 @@ var HELP_HTML = '<div class="help">' +
   '<li><b>부부의 아이</b> — 수명을 켠 판에서, 해마다 ' + TIE_K.wedP + '% 로 아이가 태어납니다(아내가 ' + TIE_K.wifeMax + '세까지 · 맺지 않은 무장은 ' + BIRTH.p + '%). 아이는 두 사람의 능력을 함께 닮고 ' + BIRTH.grow + '년 뒤 장성합니다.</li></ul>' +
   '<h3>기술 연구</h3><p>거점 창 [내정] 탭의 <b>[연구]</b>. 세력마다 한 번에 하나씩 연구하고(금 · 행동력 ' + AP.develop + ' · 그 시설이 있는 도시에서 시작), 마치면 그 세력의 그 병종이 모두 바뀝니다 — 이름과 모습도 달라집니다. AI 세력도 연구합니다.</p><ul>' +
   TECHS.map(function (t) { return '<li><b>' + t.n + '</b> (' + UNIT_TYPES[t.type].name + ' → ' + t.unit + ') — ' + t.desc + ' · 금 ' + t.gold + ' · ' + (t.turns * 10) + '일 · ' + FAC[t.fac].name + (t.need ? ' · ' + techDef(t.need).n + ' 다음' : '') + '</li>'; }).join('') + '</ul>' +
+  '<h3>계절 · 날씨 · 바람</h3><p>지도 왼쪽 위의 표가 지금의 계절 · 날씨 · 바람입니다(화살표 = 바람이 부는 쪽). 누르면 지금의 효과와 <b>열흘 뒤의 날씨</b>가 나옵니다.</p><ul>' +
+  '<li><b>겨울</b>(12 ~ 2월) — 행군이 느려집니다(이동력 ×' + WX_K.snowMp + '). 도착까지의 일수는 이것까지 셈한 값입니다.</li>' +
+  '<li><b>비 · 눈</b> — 불이 빨리 꺼지고 번지지 않습니다. 화계 성공률 −' + WX_K.rainFire + '.</li>' +
+  '<li><b>바람</b> — 등지고 지르는 화계는 세기마다 +' + WX_K.windFire + '(강풍 +' + (3 * WX_K.windFire) + '), 안고 지르면 그만큼 빠집니다.</li>' +
+  '<li><b>강풍</b> — 불이 꺼지지 않고 바람 부는 쪽 칸으로 번집니다(' + WX_K.galeSpread + '% · 숲 ' + WX_K.galeForest + '%). 내 부대와 시설도 탑니다.</li></ul>' +
   '<h3>외교</h3><p>거점 창의 [인재] 탭 → <b>[외교]</b>. 사신은 그 거점의 쉬는 무장이고, 금도 그 거점에서 나갑니다.</p><ul>' +
   '<li><b>우호</b>(0~100, 처음 ' + DIP_K.rel0 + ') — 세력 사이의 값입니다. <b>친선</b>(금 ' + DIP_K.giftGold + ' · 행동력 ' + AP.gift + ')으로 ' + DIP_K.giftBase + ' + 사신의 정치 ÷ ' + DIP_K.giftPol + '만큼 오르고(한 세력에 턴마다 한 번), 칠 때마다 −' + DIP_K.hitRel + ', 거점을 빼앗으면 −' + DIP_K.fallRel + ' 더, 달마다 ' + DIP_K.rel0 + ' 쪽으로 ' + DIP_K.drift + '씩 돌아갑니다.</li>' +
   '<li><b>정전</b>(' + (DIP_K.truceTurns * 10) + '일) · <b>동맹</b>(' + (DIP_K.allyTurns * 10) + '일, 우호 ' + DIP_K.allyRel + ' 이상) — 맺으면 그동안 서로의 부대 · 거점 · 시설을 칠 수 없고 계략도 걸 수 없으며, 서로의 무장에게 등용을 권하지 않습니다. AI 도 지킵니다.</li>' +
@@ -4077,8 +4183,15 @@ function presentEvent(e, cb) {
 }
 function presentRound(cb) {
   refreshHud(); requestDraw();
+  if (seasonTurn() && wipeOk()) {                                // v0.32(51): 계절이 바뀔 때는 알림 띠 대신 구름이 덮였다 걷힌다
+    if (UI.play) UI.play.wiped = G.turn;
+    setCaption(G.player, '<b>' + dateStr() + '</b> — ' + SEASONS[seasonOf(G.month)] + '이 왔습니다' + wxCap());
+    sfx('gong');
+    cloudWipe(seasonOpt(), null, cb);
+    return;
+  }
   showBanner(dateStr(), '열흘이 지났습니다');
-  setCaption(G.player, '<b>' + dateStr() + '</b> — 새 턴이 시작됩니다');
+  setCaption(G.player, '<b>' + dateStr() + '</b> — 새 턴이 시작됩니다' + wxCap());
   sfx('gong');
   pwait(1000, function () { hideBanner(); cb(); });
 }
@@ -4093,7 +4206,9 @@ function finishPlayback() {
   showHome(); requestDraw();
   if (G.over) { showGameOver(); return; }
   playBgm(bgmForState());
-  askNext(function () { succShow(function () { showReport(REPORT); }); });      // v0.21: 수송을 마친 무장이 있으면 먼저 묻는다 · v0.23: 군주가 바뀌었으면 그것부터
+  var after = function () { askNext(function () { succShow(function () { showReport(REPORT); }); }); };      // v0.21: 수송을 마친 무장이 있으면 먼저 묻는다 · v0.23: 군주가 바뀌었으면 그것부터
+  if (seasonTurn() && P.wiped !== G.turn && wipeOk()) cloudWipe(seasonOpt(), null, after);      // v0.32(51): 열흘 재생을 끄거나 건너뛴 턴에도 계절이 바뀌면 구름이 덮였다 걷힌다
+  else after();
 }
 function jumpBack(c0) {
   var x0 = cam.x, y0 = cam.y, z0 = cam.z;
@@ -4177,7 +4292,7 @@ function showTitle() {
   titleBtns(); talkHide();                                    // 제목 화면에는 대화창을 남기지 않는다
   $('tVer').textContent = GAME_VERSION + ' · 삼국지 천하도';
 }
-function startGame() {
+function startGame(noWipe) {
   ocardClose();
   $('title').classList.add('off');
   titleVideo(false);
@@ -4189,6 +4304,11 @@ function startGame() {
   UI.briefT = undefined; UI.briefSay = ''; UI.briefAt = 0; talkHide();
   refreshHud(); showHome(); requestDraw(); playBgm(bgmForState());
   advBrief(900);                                               // 이어 하기로 들어왔을 때도 군사가 한마디
+  if (!noWipe) enterWipe();                                    // v0.32(51): 구름이 걷히며 판이 나타난다
+}
+function enterWipe(big, sub) {
+  var F = G.factions[G.player];
+  cloudWipe({ covered: true, big: big || G.year + '년', sub: sub || (G.month + '월 ' + ['상순', '중순', '하순'][G.xun] + ' · ' + F.name + '군') }, null, null);
 }
 function showFactionSelect() {
   var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
@@ -4203,9 +4323,12 @@ function showFactionSelect() {
   load();
   showDialog({
     render: function () {
-      var h = dlgHead(S.year + '년 ' + S.name + ' — 군주를 고르세요') + '<div class="dlg-b"><div class="scn">';
+      var h = dlgHead('새 판 — ' + S.year + '년 ' + S.name) + '<div class="dlg-b era"><div class="scn">';
       scenarioList().forEach(function (x) { h += '<button type="button" class="scb' + (x.id === st.scen ? ' on' : '') + '" data-a="scen" data-v="' + x.id + '"' + (x.id === st.scen ? ' aria-pressed="true"' : '') + '><b>' + x.year + '</b><span>' + x.name + '</span></button>'; });
-      h += '</div><p class="scsub"><b>' + S.han + '</b> ' + S.sub + '</p><button type="button" class="lifeb' + (st.life ? ' on' : '') + '" data-a="life" aria-pressed="' + (st.life ? 'true' : 'false') + '"><b>수명 ' + (st.life ? '켬' : '끔') + '</b><span>' + (st.life ? '무장이 제 수명에 세상을 떠나고, 아이가 태어납니다' : '무장이 늙어 죽지 않습니다 · 아이도 태어나지 않습니다') + '</span></button>';
+      h += '</div><div class="era-card"><div class="era-t"><b class="era-y">' + S.year + '<small>년</small></b><div class="era-nn"><span class="era-n">' + S.name + '</span><span class="era-h">' + S.han + '</span></div></div><p class="scsub">' + S.sub + '</p>' +
+        eraMapHtml(S, st.f) + '<div class="era-leg">' + info.map(function (x) { return '<button type="button" class="elg' + (st.f === x.i ? ' on' : '') + '" data-a="f" data-v="' + x.i + '"><i style="background:' + x.color + '"></i>' + x.n + '<small>' + x.cities.length + '</small></button>'; }).join('') + '</div>' +
+        '<p class="era-hint">' + (st.f >= 0 ? '<b>' + info[st.f].n + '</b> — ' + info[st.f].cities.join(' · ') : '지도의 도시나 아래의 군주를 눌러 고르세요') + '</p></div>';      // v0.32(6)
+      h += '<button type="button" class="lifeb' + (st.life ? ' on' : '') + '" data-a="life" aria-pressed="' + (st.life ? 'true' : 'false') + '"><b>수명 ' + (st.life ? '켬' : '끔') + '</b><span>' + (st.life ? '무장이 제 수명에 세상을 떠나고, 아이가 태어납니다' : '무장이 늙어 죽지 않습니다 · 아이도 태어나지 않습니다') + '</span></button>';
       h += '<div class="dfb" role="group" aria-label="난이도"><span class="dfl">난이도</span>';      // v0.30(13)
       DIFF_ORDER.forEach(function (k) { h += '<button type="button" class="dfo' + (k === st.diff ? ' on' : '') + '" data-a="diff" data-v="' + k + '" aria-pressed="' + (k === st.diff ? 'true' : 'false') + '">' + DIFF[k].name + '</button>'; });
       h += '</div><p class="dfn" id="dfN">' + diffText(st.diff) + '</p><div class="rows">';
@@ -4220,9 +4343,35 @@ function showFactionSelect() {
       life: function () { st.life = !st.life; UI.lifePick = st.life; sfx('ui'); refreshDialog(); },
       diff: function (el) { st.diff = el.getAttribute('data-v'); UI.diffPick = st.diff; sfx('ui'); refreshDialog(); },
       f: function (el) { st.f = +el.getAttribute('data-v'); refreshDialog(); },
-      go: function () { if (st.f < 0) return; closeDialog(); keepPrev(); newGame(st.f, undefined, st.scen, st.life, st.diff); saveGame(); startGame(); sfx('gong'); cinePlay('opening', { cap: S.han, sub: S.year + '년 — ' + S.sub }, function () { showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창)
+      go: function () { if (st.f < 0) return; closeDialog(); keepPrev(); newGame(st.f, undefined, st.scen, st.life, st.diff); saveGame(); startGame(true); sfx('gong'); cinePlay('opening', { cap: S.han, sub: S.year + '년 — ' + S.sub }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창)
     }
   });
+}
+function cityCount() { var n = 0; for (var i = 0; i < MAPDATA.bases.length; i++) if (MAPDATA.bases[i].k !== 'gate') n++; return n; }      // v0.32: 도시의 수(관문은 빼고) — 글에 적는 숫자
+/* v0.32(6) 그 시대의 세력 판도: S = scenarioPeek 의 시대, sel = 고른 세력(-1 = 없음) */
+function eraMapHtml(S, sel) {
+  var WX = MAP3D.WX, WZ = MAP3D.WZ, own = {}, B = MAPDATA.bases, pts = [], i, j, f, blobs = '', dots = '', labs = '', hits = '';
+  for (i = 0; i < S.factions.length; i++) for (j = 0; j < S.factions[i].cities.length; j++) own[S.factions[i].cities[j]] = i;
+  for (var g in S.gates) if (S.gates[g] >= 0) own[g] = S.gates[g];
+  for (i = 0; i < B.length; i++) pts.push(hexCenter(B[i].c, B[i].r));
+  for (i = 0; i < B.length; i++) {                              // 물든 땅
+    f = own[B[i].n]; if (f === undefined || B[i].k === 'gate') continue;
+    blobs += '<circle cx="' + pts[i][0].toFixed(1) + '" cy="' + pts[i][1].toFixed(1) + '" r="19" fill="' + S.factions[f].color + '" opacity="' + (sel === f ? 0.5 : 0.24) + '"/>';
+  }
+  for (i = 0; i < B.length; i++) {                              // 거점
+    f = own[B[i].n];
+    var col = f === undefined ? '#b9b3a4' : S.factions[f].color, on = sel >= 0 && f === sel, gate = B[i].k === 'gate', x = pts[i][0], y = pts[i][1], r = gate ? 3.3 : (on ? 6.6 : 5.3);
+    dots += gate ? '<rect x="' + (x - r).toFixed(1) + '" y="' + (y - r).toFixed(1) + '" width="' + (2 * r).toFixed(1) + '" height="' + (2 * r).toFixed(1) + '" fill="' + col + '" stroke="' + (on ? '#b5332a' : '#1b1a18') + '" stroke-width="' + (on ? 1.8 : 1) + '"/>'
+      : '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + col + '" stroke="' + (on ? '#b5332a' : '#1b1a18') + '" stroke-width="' + (on ? 2.3 : 1.1) + '"/>';
+    if (on && !gate) labs += '<text class="em-n" x="' + x.toFixed(1) + '" y="' + (y + 16.5).toFixed(1) + '" font-size="10.5" text-anchor="middle">' + B[i].n + '</text>';
+    if (f !== undefined && !gate) hits += '<circle class="em-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="13" fill="#000" fill-opacity="0" data-a="f" data-v="' + f + '"/>';
+  }
+  for (i = 0; i < S.factions.length; i++) {                     // 군주의 이름: 도시가 둘 이상인 세력과 고른 세력만(본거지 위에)
+    var Fc = S.factions[i]; if (Fc.cities.length < 2 && i !== sel) continue;
+    var bi = baseByName(Fc.cities[0]); if (bi < 0) continue;
+    labs += '<text class="em-f' + (i === sel ? ' on' : '') + '" x="' + pts[bi][0].toFixed(1) + '" y="' + (pts[bi][1] - 10).toFixed(1) + '" font-size="13" text-anchor="middle">' + Fc.n + '</text>';
+  }
+  return '<svg class="eramap" viewBox="0 0 ' + WX.toFixed(1) + ' ' + WZ.toFixed(1) + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + S.year + '년의 세력 판도"><image href="' + MAP3D.mini + '" x="0" y="0" width="' + WX + '" height="' + WZ + '" preserveAspectRatio="none" opacity="0.92"/>' + blobs + dots + labs + hits + '</svg>';
 }
 function showIntro() {
   var F = G.factions[G.player], L = off(F.lord);
@@ -4233,7 +4382,7 @@ function showIntro() {
         '<li><b>도시</b>를 누르면 명령이 열립니다. <b>부대</b>는 파란 칸으로 움직이고, 적을 누르면 공격합니다.</li>' +
         '<li>다 했으면 <b>턴 종료</b> — 열흘이 흐릅니다.</li>' +
         (peaceLeft() > 0 ? '<li><b>초반 보호</b> — <b>' + dateOfTurn(G.peace.until - 1) + '까지(' + months(peaceLeft()) + ')</b> 아무도 우리 성을 먼저 치지 않습니다.</li>' : '') +
-        '</ul></div></div><div class="dlg-f"><div class="pv">도시 42곳을 모두 차지하면 천하통일</div><button class="btn pri" type="button" data-a="close">시작</button></div>';
+        '</ul></div></div><div class="dlg-f"><div class="pv">도시 ' + cityCount() + '곳을 모두 차지하면 천하통일</div><button class="btn pri" type="button" data-a="close">시작</button></div>';
     }, onClose: function () { advBrief(400); }, on: {}
   });
 }
@@ -4244,6 +4393,8 @@ function boot(data) {
   delegate($('sheet'), function () { return SHEET; }, function () { backSheet(); });
   delegate($('modal'), function () { return MODAL; }, function () { backDialog(); });
   ocardInit();                                                   // v0.18: 얼굴을 누르면 무장 카드
+  $('wx').addEventListener('click', function () { if (!UI.busy && !UI.play) showWx(); });      // v0.32: 날씨 표
+  $('wipe').addEventListener('click', function () { wipeEnd(); });                                // v0.32: 구름은 누르면 곧바로 걷힌다
   $('btnEnd').addEventListener('click', function () { audioInit(); doEndTurn(); });
   $('hud').addEventListener('click', function () { if (!G || G.over || UI.busy || UI.play || MODAL) return; audioInit(); sfx('ui'); HOME.open = true; saveOpts(); clearSel(); });
   $('play').addEventListener('click', function () { playNudge(); });

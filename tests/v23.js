@@ -68,7 +68,7 @@ if (fs.existsSync(oldP)) {
 // ───────── B 시대 ─────────
 console.log('B 시대');
 const SC = J('scenarioList()');
-ok(SC.map(s => s.id).join() === '184,190,194,200,207,219,227,234' && SC.map(s => s.nf).join() === '10,20,19,9,9,4,4,4', '시대 여덟: ' + SC.map(s => s.year + ' ' + s.name + '(' + s.nf + ')').join(' · '));
+ok(SC.map(s => s.id).join() === '184,190,194,200,207,219,221,227,234' && SC.map(s => s.nf).join() === '10,20,19,9,9,4,4,4,4', '시대 아홉(v0.32: 221년 이릉대전을 더했다): ' + SC.map(s => s.year + ' ' + s.name + '(' + s.nf + ')').join(' · '));
 for (const s of SC) {
   const r = J(`(function () {
     newGame(0, 5, '${s.id}');

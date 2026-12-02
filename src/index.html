@@ -16,8 +16,10 @@
 <body>
 <div id="app">
   <canvas id="map"></canvas>
+  <div id="wxtint" aria-hidden="true"></div>
   <canvas id="spot" aria-hidden="true"></canvas>
   <div id="fx"></div>
+  <div id="wxfx" aria-hidden="true"><i class="wx-f1"></i><i class="wx-f2"></i></div>
   <header id="hud">
     <div class="hud-top">
       <div class="hud-date"><b id="hudY"></b><span id="hudM"></span></div>
@@ -28,6 +30,7 @@
   </header>
   <canvas id="mini" width="212" height="180" aria-label="전국 지도"></canvas>
   <button id="ret" type="button" aria-label="보던 창으로 돌아가기"></button>
+  <button id="wx" type="button" aria-label="계절과 날씨" style="display:none"></button>
   <div id="talk" role="status"></div>
   <div id="toast" role="status"></div>
   <nav id="bar">
@@ -47,6 +50,7 @@
   <div id="modal"></div>
   <div id="veil">열흘이 흐르는 중…</div>
   <div id="fallen" hidden></div>
+  <div id="wipe" aria-hidden="true"><div class="fog"></div><i class="wp1"></i><i class="wp2"></i><i class="wp3"></i><i class="wp4"></i><i class="wp5"></i><i class="wp6"></i><div class="wp-t"></div></div>
   <div id="title">
     <video id="tVid" preload="none" aria-hidden="true"></video>
     <div class="t-name" aria-label="삼국지 천하도">

@@ -25,7 +25,7 @@ def steps(pg):
       rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal h2').textContent, w: document.querySelector('#modal .scn').getBoundingClientRect().width,
       cut: [].some.call(document.querySelectorAll('#modal .scb span'), function (e) { return e.scrollWidth > e.parentNode.clientWidth + 1; }) })''')
     print('    ', a)
-    ok(a['n'] == 8 and a['on'] == ['194'] and a['rows'] == 19 and '194년 군웅할거' in a['h'], '시대 단추 8개 · 처음은 194년 군웅할거(세력 19)')
+    ok(a['n'] == 9 and a['on'] == ['194'] and a['rows'] == 19 and '194년 군웅할거' in a['h'], '시대 단추 9개(v0.32: 221년 이릉대전을 더했다) · 처음은 194년 군웅할거(세력 19)')
     ok(not a['cut'], '시대 이름이 단추 밖으로 넘치지 않는다')
     B.shot(pg, 'h_scen194')
     lf = [pg.evaluate('() => document.querySelector("#modal .lifeb").textContent')]
@@ -33,7 +33,7 @@ def steps(pg):
     tapsel(pg, '#modal .lifeb', 0, 200); lf.append(pg.evaluate('() => document.querySelector("#modal .lifeb").textContent'))
     ok(lf[0].startswith('수명 켬') and lf[1].startswith('수명 끔') and '늙어 죽지 않습니다' in lf[1] and lf[2].startswith('수명 켬'), '수명 단추: 처음에는 켬 · 누르면 끔 · 다시 누르면 켬')
     seen = {}
-    for sid, nf, nm in [('184', 10, '황건의 난'), ('190', 20, '반동탁 연합'), ('200', 9, '관도대전'), ('219', 4, '한중 쟁탈'), ('227', 4, '출사표'), ('234', 4, '오장원'), ('207', 9, '삼고초려')]:
+    for sid, nf, nm in [('184', 10, '황건의 난'), ('190', 20, '반동탁 연합'), ('200', 9, '관도대전'), ('219', 4, '한중 쟁탈'), ('221', 4, '이릉대전'), ('227', 4, '출사표'), ('234', 4, '오장원'), ('207', 9, '삼고초려')]:
         tapsel(pg, '#modal .scb[data-v="%s"]' % sid, 0, 250)
         seen[sid] = pg.evaluate('''() => ({ rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal h2').textContent, go: document.querySelector('#modal [data-a=go]').disabled,
           names: [].map.call(document.querySelectorAll('#modal .row .nm'), function (e) { return e.firstChild.textContent.trim(); }), por: [].every.call(document.querySelectorAll('#modal .row .por'), function (e) { return /url\\(/.test(e.getAttribute('style') || ''); }),

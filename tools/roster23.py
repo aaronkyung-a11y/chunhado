@@ -151,6 +151,7 @@ def main():
             d = dict(n=n, color=col, cities=list(cities), house=house(n), desc=desc)
             if start: d['start'] = start
             if mul: d['mul'] = mul
+            if S.get('titles', {}).get(n): d['tt'] = S['titles'][n]      # v0.32: 그 시대에 이미 가진 작위(황제 · 왕)
             out.append(d)
         return out
 

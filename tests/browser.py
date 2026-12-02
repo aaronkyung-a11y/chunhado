@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.abspath(__file__))
 URL = 'file://' + os.path.join(ROOT, '..', 'dist', os.environ.get('PAGE', 'offline.html'))   # 시험은 three.js를 넣은 판으로
 SHOTS = os.path.join(ROOT, 'shots2')
-VER = 'v0.31'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
+VER = 'v0.32'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
 errors = []
 def run(steps, w=412, h=915, dpr=1):
     with sync_playwright() as p:
@@ -14,8 +14,9 @@ def run(steps, w=412, h=915, dpr=1):
         # v0.18: 확률은 숫자(%)로 켜 둔다 — 앞선 시험들이 글자를 그대로 견주도록(말로 가늠하는 화면은 d31 이 제 손으로 끈다). PCT=false 로 바꿀 수 있다
         # v0.19: 영상(제목 · 오프닝 · 끝)은 꺼 둔다 — 화면을 덮어 앞선 시험들의 길을 막는다(d33 이 제 손으로 켠다). VIDEO=true 로 바꿀 수 있다
         # v0.31: AI 가 거는 설전(TALK_K.aiAsk) · 붙잡기(TALK_K.hold — AI 가 내 무장을 데려갈 때 내 차례에 묻는 창)도 꺼 둔다 — 앞선 시험들이 같은 길로 흐르도록(d48 이 제 손으로 켠다). AI_TALK · HOLD 로 바꿀 수 있다
+        # v0.32: 날씨(WX_K.on — 겨울의 이동력 · 비와 바람이 불 · 화계를 바꾼다)와 구름 전환(WIPE_K.on — 화면을 덮는다)도 꺼 둔다 — 앞선 시험들이 같은 길로 흐르도록(d49 가 제 손으로 켠다). WX · WIPE 로 바꿀 수 있다
         # v0.16: AI 가 거는 일기토(aiAsk) · AI 끼리의 협정(aiPact)도 꺼 둔다 — 앞선 시험들이 같은 길로 흐르도록(d28 이 제 손으로 켠다). AI_ASK · AI_PACT 로 바꿀 수 있다
-        cxt.add_init_script("document.addEventListener('DOMContentLoaded', function () { try { if (window.DUEL_K) { DUEL_K.rate = %s; if (DUEL_K.aiAsk !== undefined) DUEL_K.aiAsk = %s; } if (window.DIP_K && DIP_K.aiPact !== undefined) { DIP_K.aiPact = %s; DIP_K.aiPactUp = %s; } if (window.UI && UI.pct !== undefined) UI.pct = %s; if (window.UI) UI.video = %s; if (window.TALK_K) { TALK_K.aiAsk = %s; TALK_K.hold = %s; } } catch (e) {} });" % (os.environ.get('DUEL_RATE', '0'), os.environ.get('AI_ASK', '0'), os.environ.get('AI_PACT', '0'), os.environ.get('AI_PACT', '0'), os.environ.get('PCT', 'true'), os.environ.get('VIDEO', 'false'), os.environ.get('AI_TALK', '0'), os.environ.get('HOLD', '0')))
+        cxt.add_init_script("document.addEventListener('DOMContentLoaded', function () { try { if (window.DUEL_K) { DUEL_K.rate = %s; if (DUEL_K.aiAsk !== undefined) DUEL_K.aiAsk = %s; } if (window.DIP_K && DIP_K.aiPact !== undefined) { DIP_K.aiPact = %s; DIP_K.aiPactUp = %s; } if (window.UI && UI.pct !== undefined) UI.pct = %s; if (window.UI) UI.video = %s; if (window.TALK_K) { TALK_K.aiAsk = %s; TALK_K.hold = %s; } if (window.WX_K) WX_K.on = %s; if (window.WIPE_K) WIPE_K.on = %s; } catch (e) {} });" % (os.environ.get('DUEL_RATE', '0'), os.environ.get('AI_ASK', '0'), os.environ.get('AI_PACT', '0'), os.environ.get('AI_PACT', '0'), os.environ.get('PCT', 'true'), os.environ.get('VIDEO', 'false'), os.environ.get('AI_TALK', '0'), os.environ.get('HOLD', '0'), os.environ.get('WX', '0'), os.environ.get('WIPE', '0')))
         pg = cxt.new_page()
         pg.on('console', lambda m: errors.append(m.type + ': ' + m.text) if m.type in ('error', 'warning') else None)
         pg.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
