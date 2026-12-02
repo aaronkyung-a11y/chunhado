@@ -19,6 +19,7 @@ VID = '''() => { var v = $('tVid'); return v ? { on: v.classList.contains('on'),
 CINE = '''() => { var b = $('cine'), v = b.querySelector('video'); return { cls: b.className, on: CINE.on, held: CINE.held, name: CINE.name, z: getComputedStyle(b).zIndex, disp: getComputedStyle(b).display, cap: (b.querySelector('.cn-tx b') || {}).textContent || '', sub: (b.querySelector('.cn-tx span') || {}).textContent || '',
   t: v ? v.currentTime : -1, dur: v ? v.duration : -1, paused: v ? v.paused : null, src: v ? (v.currentSrc || '').split('/').pop() : '', skip: !!b.querySelector('.cn-skip') && getComputedStyle(b.querySelector('.cn-skip')).display !== 'none' }; }'''
 def steps(pg):
+    pg.evaluate('() => { lsSet("chunhado_intro", "1"); }')      # v0.33: 첫 오프닝은 본 것으로 해 둔다(d50 이 본다) — [새 게임]이 곧바로 시대 고르기로 가게
     # ---------- 1. 제목 화면의 움직이는 그림 ----------
     v0 = pg.evaluate(VID); print('  제목(영상 끔):', v0)
     ok(v0 is not None and not v0['on'] and v0['paused'] and v0['set'] is None, '시험 틀은 영상을 꺼 둔다 — 제목의 영상은 돌지 않고, 파일도 받지 않는다')
@@ -38,7 +39,7 @@ def steps(pg):
     tapsel(pg, '#tNew'); tapsel(pg, '#modal .row', 0); tapsel(pg, '#modal [data-a=go]')
     pg.wait_for_function('$("cine").classList.contains("play")', timeout=8000); pg.wait_for_timeout(1300)
     c1 = pg.evaluate(CINE); tv = pg.evaluate(VID); print('  오프닝:', c1); B.shot(pg, 'b1_opening', 100)
-    ok(c1['on'] and c1['name'] == 'opening' and c1['disp'] == 'block' and int(c1['z']) >= 60 and c1['t'] > 0.3 and not c1['paused'], '새 판을 시작하면 오프닝 영상이 화면을 덮고 돈다(%s · %.1f초 가운데 %.1f초)' % (c1['src'], c1['dur'], c1['t']))
+    ok(c1['on'] and c1['name'] == 'era_194' and c1['src'] == 'era_194.mp4' and c1['disp'] == 'block' and int(c1['z']) >= 60 and c1['t'] > 0.3 and not c1['paused'], 'v0.33 새 판을 시작하면 그 시대의 영상이 화면을 덮고 돈다(%s · %.1f초 가운데 %.1f초)' % (c1['src'], c1['dur'], c1['t']))
     ok(c1['cap'] == '群雄割據' and '194년' in c1['sub'] and c1['skip'], '글자는 영상 위에 얹는다: %s / %s · [건너뛰기]' % (c1['cap'], c1['sub']))
     ok(tv['paused'] and pg.evaluate('!MODAL && !!G && $("title").classList.contains("off")'), '그동안 제목의 영상은 멈추고, 판은 이미 시작되어 있다(창은 아직 없다)')
     pg.touchscreen.tap(190, 400); pg.wait_for_timeout(120)
@@ -80,9 +81,10 @@ def steps(pg):
     pg.evaluate('() => { G.over = "win"; showGameOver(); }')
     pg.wait_for_function('$("cine").classList.contains("play")', timeout=8000); pg.wait_for_timeout(900)
     w1 = pg.evaluate(CINE); B.shot(pg, 'd1_win', 100)
-    ok(w1['on'] and w1['name'] == 'win' and w1['cap'] == '天下統一' and not pg.evaluate('!!MODAL'), '천하통일: 영상이 먼저 돈다(%s) — 큰 글 %s, 창은 아직' % (w1['src'], w1['cap']))
+    ok(w1['on'] and w1['name'] == 'end_cao' and w1['cap'] == '天下統一' and not pg.evaluate('!!MODAL'), '천하통일: 영상이 먼저 돈다(v0.33 조조 집안의 끝 영상 %s) — 큰 글 %s, 창은 아직' % (w1['src'], w1['cap']))
     pg.evaluate('() => { showGameOver(); afterAction(); }'); pg.wait_for_timeout(200)
     ok(pg.evaluate('CINE.on && !MODAL') and pg.evaluate(CINE)['t'] > w1['t'], '도는 동안 다시 불려도 처음부터 다시 틀지 않는다')
+    pg.evaluate('() => { var v = $("cine").querySelector("video"); v.currentTime = v.duration - 2.0; }')      # v0.33: 30초짜리다 — 끝 2초 앞으로 넘긴다
     pg.wait_for_function('CINE.held === true', timeout=12000); pg.wait_for_timeout(500)
     w2 = pg.evaluate(CINE); B.shot(pg, 'd2_win_dialog', 200)
     top = pg.evaluate('''() => { var b = document.querySelector('#modal [data-a=t]'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [e === b || b.contains(e), document.querySelector('#modal h2').textContent, $('cine').classList.contains('held')]; }''')
@@ -128,6 +130,7 @@ def steps(pg):
     ok(f3 == ['', 'none', ''], '다 걷히면 치워진다')
 def nofile(pg):
     # 한 파일로 만든 판: 옆에 video/ 가 없다 — 조용히 건너뛴다
+    pg.evaluate('() => { lsSet("chunhado_intro", "1"); }')
     pg.evaluate('() => { UI.video = true; titleVideo(true); }'); pg.wait_for_timeout(2500)
     v = pg.evaluate(VID)
     ok(not v['on'] and v['bad'] == '1' and v['op'] == 0, '영상 파일이 없으면 제목은 그림 그대로(표시 %s)' % v['bad'])
@@ -148,9 +151,10 @@ import subprocess, hashlib
 import numpy as np
 from PIL import Image
 want = ['lose.mp4', 'lose.webm', 'opening.mp4', 'opening.webm', 'title.mp4', 'title.webm', 'win.mp4', 'win.webm']
+long33 = ['era_%d.mp4' % y for y in (184, 190, 194, 200, 207, 219, 221, 227, 234)] + ['end_%s.mp4' % h for h in ('cao', 'liu', 'sun', 'yuan', 'dong', 'lu')] + ['intro.mp4']      # v0.33: 긴 영상 열여섯 편(mp4 만)
 for d in ('pwa', 'artifact'):
-    fs = sorted(os.listdir(os.path.join(DIST, d, 'video'))); sz = sum(os.path.getsize(os.path.join(DIST, d, 'video', f)) for f in fs)
-    ok(fs == want and sz < 9 * 1024 * 1024, 'dist/%s/video: 영상 여덟 개 · 모두 %.2f MB' % (d, sz / 1e6))
+    fs = sorted(os.listdir(os.path.join(DIST, d, 'video'))); sz = sum(os.path.getsize(os.path.join(DIST, d, 'video', f)) for f in fs if f in want); sz2 = sum(os.path.getsize(os.path.join(DIST, d, 'video', f)) for f in fs)
+    ok(fs == sorted(want + long33) and sz < 9 * 1024 * 1024 and sz2 < 70e6, 'dist/%s/video: 예전 영상 여덟 개(%.2f MB) + 긴 영상 열여섯 편 · 모두 %.1f MB' % (d, sz / 1e6, sz2 / 1e6))
 def probe(f): return subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.replace('\n', ',').strip(',')
 pr = {f: probe(os.path.join(DIST, 'pwa', 'video', f)) for f in want}
 print('  영상:', pr)

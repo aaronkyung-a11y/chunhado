@@ -31,7 +31,7 @@ def join(name, tmp):
     ins, fc, lens = [], [], []
     for i, (f, a, b, x) in enumerate(segs):
         p = path(f); ins += ['-i', p]; b = dur(p) if b is None else b; L = b - a; lens.append(L)
-        fc.append('[%d:v]trim=start=%.4f:end=%.4f,setpts=PTS-STARTPTS,fps=24,format=yuv420p[v%d]' % (i, a, b, i))
+        fc.append('[%d:v]trim=start=%.4f:end=%.4f,setpts=PTS-STARTPTS,fps=24,format=yuv420p,settb=AVTB[v%d]' % (i, a, b, i))      # xfade 는 두 줄의 시간 단위 · 빠르기가 같아야 한다
         fc.append('[%d:a]atrim=start=%.4f:end=%.4f,asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st=%.4f:d=0.03[a%d]' % (i, a, b, max(0, L - 0.03), i))
     v, au, t = 'v0', 'a0', lens[0]
     for i in range(1, len(segs)):
@@ -39,7 +39,7 @@ def join(name, tmp):
         if x > 0:
             fc.append('[%s][v%d]xfade=transition=fade:duration=%.3f:offset=%.4f[vx%d]' % (v, i, x, t - x, i)); fc.append('[%s][a%d]acrossfade=d=%.3f[ax%d]' % (au, i, x, i)); t += lens[i] - x
         else:
-            fc.append('[%s][v%d]concat=n=2:v=1:a=0[vx%d]' % (v, i, i)); fc.append('[%s][a%d]concat=n=2:v=0:a=1[ax%d]' % (au, i, i)); t += lens[i]
+            fc.append('[%s][v%d]concat=n=2:v=1:a=0,fps=24,settb=AVTB[vx%d]' % (v, i, i)); fc.append('[%s][a%d]concat=n=2:v=0:a=1[ax%d]' % (au, i, i)); t += lens[i]
         v, au = 'vx%d' % i, 'ax%d' % i
     r = sh(['ffmpeg', '-v', 'error', '-y'] + ins + ['-filter_complex', ';'.join(fc), '-map', '[%s]' % v, '-map', '[%s]' % au,
             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', tmp])

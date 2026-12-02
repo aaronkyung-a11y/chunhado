@@ -1650,7 +1650,7 @@ function doAct(a) {
   }
   var miss = pa ? advAfter(pa, !!res.success) : '';
   keepAct(res, true);                                              // v0.22: 연출이 끝날 때까지 얽힌 부대 · 거점의 그림을 지금 모습 그대로 둔다
-  UI.battleTurn = G.turn; playBgm('battle');
+  battleBgm(!!(res && res.tbase >= 0) || !!(t && t.b));             // v0.33(10): 성을 치면 공성곡
   var msg = resultMsg(name, res), fellB = res.fell && t.kind === 'base' ? t.b : null;
   if (res.brokePeace !== undefined) msg += ' — ' + facName(res.brokePeace) + '군과의 보호가 풀림';
   UI.busy = true; UI.rc = null; UI.atk = null; UI.target = null;
@@ -3302,7 +3302,9 @@ var HELP_HTML = '<div class="help">' +
   '<h3>무장 카드와 특기</h3><p>어느 창에서든 <b>무장의 얼굴을 누르면</b> 그 무장의 능력 · 병종 적성 · 특기 풀이 · 있는 곳이 겹쳐 뜹니다. ×나 바깥을 누르면 닫히고, 하던 일(무장 고르기 · 일기토 등)은 그대로 남습니다. 목록의 특기 이름 옆에는 무엇을 하는 특기인지 한 줄이 붙고, 무장을 고르는 표에는 줄마다 <b>병종 적성</b>(창 · 극 · 노 · 기 · 병기)과 특기가 함께 보입니다.</p>' +
   '<p><b>병종 적성</b>은 부대의 공격 · 방어에 곱해집니다 — C ×' + APT_MUL.C + ' · B ×' + APT_MUL.B + ' · A ×' + APT_MUL.A + ' · S ×' + APT_MUL.S + '(주장 · 부장 가운데 가장 높은 적성). 전법은 C 하나 · B 둘 · A부터 셋을 쓰고, 높을수록 잘 통합니다.</p>' +
   '<p><b>열전</b> — 무장 창과 무장 카드에는 그 사람이 누구인지 두세 문장이 붙습니다. 사서에 적힌 일을 바탕으로 했고, 연의나 민간 전승에만 나오는 사람 · 일은 그렇다고 적었습니다.</p>' +
-  '<h3>영상</h3><p>제목 화면의 그림이 움직이고, 새 판을 시작할 때와 판이 끝날 때(천하통일 · 패망) 짧은 영상이 나옵니다. <b>화면을 누르면 건너뜁니다.</b> 메뉴의 <b>영상</b>에서 끌 수 있고, 기기에서 「동작 줄이기」를 켜 두었으면 나오지 않습니다. 소리는 없습니다(음악이 그대로 흐릅니다).</p>' +
+  '<h3>영상</h3><p>제목 화면의 그림이 움직입니다. <b>[새 게임]을 처음 누르면 첫 오프닝</b>이, 새 판을 시작하면 <b>그 시대의 영상</b>(아홉 시대마다 다릅니다 — 30초)이, 천하를 통일하면 <b>그 집안의 끝 영상</b>(조조 · 유비 · 손씨 · 원소 · 동탁 · 여포의 집안은 저마다, 그 밖은 함께 쓰는 영상)이 나옵니다. <b>화면을 누르면 건너뜁니다.</b></p>' +
+  '<p>이 영상들에는 <b>소리</b>가 있습니다 — 메뉴의 <b>효과음</b>이 켜져 있으면 소리가 나고 그동안 음악은 잦아듭니다. 영상은 처음 틀 때 인터넷에서 받습니다(받지 못하면 예전의 짧은 영상이 대신 나옵니다). 메뉴의 <b>영상</b>에서 끌 수 있고, 기기에서 「동작 줄이기」를 켜 두었으면 나오지 않습니다.</p>' +
+  '<p><button class="btn" type="button" data-a="intro">첫 오프닝 다시 보기</button></p>' +
   '<h3>가늠 — 확률을 말로</h3><p>성공할 가능성은 숫자 대신 <b>매우 높음 · 높음 · 보통 · 낮음 · 매우 낮음</b>과 눈금 다섯 칸으로 보입니다. 가늠하는 이는 군사와 군주 가운데 지력이 높은 쪽입니다 — 그 지력이 ' + ODDS_FINE + ' 미만이면 <b>높음 · 보통 · 낮음</b> 셋으로만 어림합니다(눈금이 흐리게 보입니다).</p><p><b>싸움터에서는 그 부대의 부장이 헤아립니다</b>(부장이 없으면 주장이 스스로). 부장의 <b>지력</b>이 높을수록 계략이 통할지(○ ×)를 잘 맞히고 가능성을 또렷이 보며, <b>통솔</b>이 높을수록 예상 피해를 정확히 내다보고(통솔 ' + STAFF.errAt + ' 이상이면 그대로 · 낮으면 \'약 N\'이 실제와 벌어집니다) 어느 수가 가장 나은지를 바르게 짚습니다. 적을 고르면 뜨는 단추 가운데 <i class="rec" style="position:static;display:inline-flex;transform:none">薦</i>이 붙은 것이 <b>부장이 권하는 수</b>입니다(주는 피해에서 받는 반격을 뺀 기대값이 가장 큰 것 — 헤아림이 모자란 부장은 가끔 다른 수를 권합니다). 숫자로 보고 싶으면 <b>메뉴 → 확률 표시</b>. 어느 쪽으로 보든 규칙의 확률은 같습니다.</p>' +
   '<h3>충성과 인연</h3><p>군주와 <b>인연</b>(의형제·혈연·부부·인척·심복)이 있는 무장은 충성이 100이고 내려가지 않습니다 — 무장 창의 충성 옆에 그 사이가 적혀 있습니다. 포로가 되어도 주군의 세력이 남아 있는 한 등용에 거의 응하지 않습니다. 그 밖의 무장은 군주의 매력에 따라 80~98 사이에 자리를 잡습니다. 새로 등용한 무장은 70~85에서 시작해 분기마다 2씩 오르고, 포상으로 올린 충성은 천천히 제자리로 돌아옵니다.</p>' +
   '<h3>닫기(×)와 뒤로 가기</h3><p><b>×는 한 단계만 뒤로</b> 갑니다. 무장 정보를 닫으면 보던 목록으로, 무장 고르는 표를 닫으면 그 앞 창으로 돌아갑니다. 부대에서 대상이나 행군을 고르던 중이면 그것만 물립니다. 막 출진한 부대의 창을 닫으면 나온 성의 출진 탭으로 돌아갑니다.</p>' +
@@ -3347,7 +3349,7 @@ var HELP_HTML = '<div class="help">' +
   '<li>AI 세력이 달이 바뀔 때 <b>정전 · 동맹을 청해 오기도</b> 합니다(약하거나 다른 싸움에 바쁜 세력, 우호가 높은 세력). [지금 할 일]에 뜨고, 그 턴 안에 답해야 합니다.</li>' +
   '<li><b>출병 요청</b>(행동력 ' + AP.treaty + ') — <b>동맹</b>에게 그 동맹과 이웃한 세력 하나를 쳐 달라고 청합니다. 받아들이면 ' + (DIP_K.aimTurns * 10) + '일 동안 그 세력을 먼저 노립니다(우리 성에 원군이 들어오는 것은 아닙니다). 받아들일 확률 = 우호 + 바탕 ' + DIP_K.aimBase + ' + 사신의 매력(70을 넘는 만큼 × ' + DIP_K.envoyK + ') + 힘의 비 + 둘이 이미 싸우는 사이면 ' + DIP_K.aimWar + '. 거절당하면 우호 −' + DIP_K.aimRefuse + ', ' + (DIP_K.aimCool * 10) + '일 뒤에 다시.</li>' +
   '<li><b>AI 끼리도 손을 잡습니다</b> — 병력이 ' + DIP_K.threat + '배 이상인 같은 이웃을 둔 세력끼리 달이 바뀔 때 ' + DIP_K.aiPact + '%로 정전하고, 정전 중이면 ' + DIP_K.aiPactUp + '%로 동맹으로 올립니다. 외교 창의 세력마다 누구와 협정을 맺었는지 적혀 있습니다.</li></ul>' +
-  '<h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 두 곡이 번갈아 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡으로, 싸움이 벌어지면 전투 곡으로 넘어갑니다.</p>' +
+  '<h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 다섯 곡이 차례로 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡(두 곡)으로, 싸움이 벌어지면 전투 곡(네 곡)으로 넘어갑니다. <b>성을 치거나 내 성이 맞을 때</b>, 적이 내 성 코앞에 와 있을 때는 공성의 곡이, <b>일기토 · 설전</b> 화면에서는 일기토의 곡이 흐릅니다.</p>' +
   '<h3>저장</h3><p>턴이 끝날 때와 화면을 떠날 때 저절로 저장됩니다(<b>자동</b>) — 제목 화면의 <b>이어하기</b>가 이것을 엽니다. 메뉴의 <b>저장</b>에서 번호 칸 ' + SAVE_SLOTS + '개에 따로 남길 수 있고(찬 칸은 한 번 더 눌러 덮어씁니다), <b>불러오기</b>에서 골라 엽니다. 새 게임을 시작하거나 다른 칸을 불러오면 하던 판은 <b>직전</b> 칸에 한 번 남습니다. 저장은 이 기기의 이 주소에만 남습니다.</p>' +
   '<h3>긴 창</h3><p>창이나 아래 판의 내용이 화면보다 길면 아래 끝에 <b>둥근 큰 화살표</b>가 뜹니다. 밀어 올리거나 그 화살표를 누르면 내려갑니다.</p><h3>성의 내구 막대</h3><p>지도의 성 이름표 아래에 <b>내구 막대</b>가 있습니다 — 가득하면 종이 빛, 60% 아래로 누런빛, 30% 아래로 붉은빛입니다.</p><h3>이동과 등용의 창</h3><p><b>이동</b>(인재 → 이동): 보낼 곳을 목록에서 누르거나, <b>지도에서 우리 성을 눌러</b> 고른 뒤 [보낸다]. 지도에는 성마다 이름과 걸리는 날수가 뜹니다. 길을 떠난 무장의 상태에는 가는 곳이 적힙니다(허창으로 이동 중). <b>등용</b>: 위의 <b>정렬</b> 줄로 가능성 · 능력(다섯 능력치의 합) · 통솔 · 무력 · 지력 · 정치 · 매력 · 병종 적성(창 · 극 · 노 · 기 · 병기) 순으로 볼 수 있습니다.</p><h3>공유</h3><p>제목 화면과 메뉴의 <b>공유</b>를 누르면 주소와 QR이 적힌 창이 열립니다(<b>보내기</b>로 휴대폰의 공유 창). 주소만 보내면 받는 사람은 새 게임으로 시작합니다.</p><p><b>하던 판을 보내려면</b> 같은 창의 <b>세이브 파일 보내기</b>에서 판을 고르세요 — 공유 창에 파일로 싣거나, 파일로 저장하거나, 글자로 복사할 수 있습니다. 받는 사람은 <b>불러오기 → 파일에서 가져오기</b>(복사해 받았으면 <b>붙여넣기로 가져오기</b>)로 빈 저장 칸에 넣고 불러옵니다.</p>' +
   '<h3>앱으로 설치</h3><p>첫 화면의 <b>이 폰에 앱으로 설치</b>를 누르세요. 앱 주소(<b>aaronkyung-a11y.github.io/chunhado</b>)를 안드로이드 크롬으로 열었다면 설치 창이 바로 뜨고, 아이폰 · 다른 브라우저에서는 손으로 하는 길(공유 → <b>홈 화면에 추가</b>)을 알려 줍니다. Claude 안에서 연 화면이라면 앱 주소를 알려 줍니다 — 설치는 그 주소에서만 됩니다. 설치하면 앱처럼 전체 화면으로 열리고, 한 번 연 뒤에는 인터넷이 없어도 됩니다. 저장은 여는 곳마다 따로라서, 다른 주소에서 하던 판은 넘어오지 않습니다.</p>' +
@@ -3359,7 +3361,11 @@ function helpSections() {
   for (var i = 1; i < parts.length; i++) { var k = parts[i].indexOf('</h3>'); h += '<details><summary>' + parts[i].slice(0, k) + '</summary>' + parts[i].slice(k + 5) + '</details>'; }
   return h + '</div>';
 }
-function showHelp() { showDialog({ render: function () { return dlgHead('도움말') + '<div class="dlg-b">' + helpSections() + '</div>'; }, on: {} }, true); }
+function showHelp() { showDialog({ render: function () { return dlgHead('도움말') + '<div class="dlg-b">' + helpSections() + '</div>'; }, on: { intro: function () { closeDialog(); introPlay(null); } } }, true); }
+/* v0.33(46) 첫 오프닝: [새 게임]을 처음 누를 때 한 번 튼다(돌기 시작해야 '봤다'고 적는다 — 인터넷이 없어 못 틀었으면 다음에 다시). 도움말의 '영상'에서 다시 본다 */
+var INTRO_KEY = 'chunhado_intro', INTRO_SEEN = false;      // INTRO_SEEN: 저장이 안 되는 곳(lsSet 이 실패한다)에서도 한 번 연 동안에는 한 번만
+function introDue() { return videoOk() && !INTRO_SEEN && !lsGet(INTRO_KEY); }
+function introPlay(done) { cinePlay('intro', { cap: '三國志', sub: '한의 해가 지고, 영웅들이 일어선다', sound: true, played: function () { INTRO_SEEN = true; lsSet(INTRO_KEY, '1'); } }, function () { if (done) done(); }); }
 /* ---------- 공유(v0.11) ----------
    보내는 주소: 앱(깃허브 페이지 등 manifest 가 있는 빌드)으로 열려 있으면 지금 그 주소, Claude 아티팩트 안처럼 남이 열 수 없는 곳이면 SHARE_URL.
    휴대폰의 공유 창(navigator.share)을 먼저 쓰고, 없거나 막혀 있으면 주소·QR이 적힌 창을 연다. */
@@ -3651,7 +3657,7 @@ function showMenu() {
       voi: function () { UI.voice = UI.voice === false; if (UI.voice === false) voiceStop(true); saveOpts(); toast(UI.voice ? '음성 켬 — 무장이 중국어로 한마디 합니다' : '음성 끔', 2000); refreshDialog(); },
       mus: function () { UI.music = !UI.music; saveOpts(); if (UI.music) playBgm(bgmForState()); else stopBgm(); refreshDialog(); },
       spd: function () { UI.pspeed = (UI.pspeed + 1) % 4; saveOpts(); toast(UI.pspeed ? '열흘 재생: ' + SPEEDS[UI.pspeed][0] : '열흘 재생 끔 — 요약만', 2000); refreshDialog(); },
-      vid: function () { UI.video = UI.video === false; saveOpts(); toast(UI.video ? '영상 켬 — 제목 화면 · 새 판의 오프닝 · 끝' : '영상 끔', 2200); refreshDialog(); },
+      vid: function () { UI.video = UI.video === false; saveOpts(); toast(UI.video ? '영상 켬 — 제목 화면 · 첫 오프닝 · 시대의 영상 · 끝' : '영상 끔', 2200); refreshDialog(); },
       pct: function () { UI.pct = !UI.pct; saveOpts(); toast(UI.pct ? '확률을 숫자(%)로 보여 줍니다' : '확률을 말로 가늠해 보여 줍니다 — 높음 · 보통 · 낮음', 2400); refreshDialog(); refreshSheet(); },
       life: function () { var on = lifeSet(G.life !== 1); saveGame(); toast(on ? '수명 켬 — 무장이 제 수명에 세상을 떠나고 아이가 태어납니다' : '수명 끔 — 무장이 늙어 죽지 않습니다(아이도 태어나지 않습니다)', 2600); refreshDialog(); },
       help: function () { showHelp(); },
@@ -3710,13 +3716,13 @@ function loadOpts() {
     if (o.tback === true) UI.tback = true;                     // v0.18.1: 수송 창의 '짐을 내린 뒤 돌아온다'
   } catch (e) { /* */ }
 }
-/* 지금 틀 음악의 장면: 싸운 지 한 턴 안이거나 적이 내 성 코앞이면 전투, 적이 가까이 있으면 긴장, 아니면 평시 */
+/* 지금 틀 음악의 장면: 싸운 지 한 턴 안이면 그 싸움의 곡(성을 치고 막는 싸움은 공성, 들판은 전투), 적이 내 성 코앞이면 공성, 적이 가까이 있으면 긴장, 아니면 평시 */
 function bgmForState() {
   if (!G) return 'title';
-  if (G.turn - (UI.battleTurn === undefined ? -9 : UI.battleTurn) <= 1) return 'battle';
+  if (G.turn - (UI.battleTurn === undefined ? -9 : UI.battleTurn) <= 1) return UI.battleKind === 'siege' ? 'siege' : 'battle';
   var bs = facBases(G.player), us = facUnits(G.player), i, tense = false;
   for (i = 0; i < bs.length; i++) {
-    if (enemyUnitsNear(G.player, bs[i].c, bs[i].r, 2).length) return 'battle';
+    if (enemyUnitsNear(G.player, bs[i].c, bs[i].r, 2).length) return 'siege';                // v0.33(10): 성벽 아래까지 왔다
     if (!tense && enemyUnitsNear(G.player, bs[i].c, bs[i].r, 7).length) tense = true;
   }
   for (i = 0; i < us.length && !tense; i++) {
@@ -3727,6 +3733,8 @@ function bgmForState() {
 }
 /* 저장 칸(v0.10.1): 'auto' = 자동 저장(턴마다 · 화면을 떠날 때. 전부터 쓰던 SAVE_KEY 그대로) · 'prev' = 직전 판(새 게임이나 불러오기로 밀려난 판) · 's1'~ = 직접 저장.
    칸마다 요약(세력 · 날짜 · 거점 · 병력 · 저장한 때)을 SAVE_KEY + '_meta' 에 따로 적어 둔다 — 없거나 저장본과 길이가 다르면 저장본을 읽어 다시 만든다. */
+/* v0.33(10) 싸움이 벌어졌다 — 그 싸움의 곡을 튼다. siege = 성(거점)을 치거나 막는 싸움 */
+function battleBgm(siege) { UI.battleTurn = G.turn; UI.battleKind = siege ? 'siege' : 'battle'; playBgm(UI.battleKind); }
 function slotKey(id) { return id === 'auto' ? SAVE_KEY : SAVE_KEY + '_' + id; }
 function slotIds() { var a = ['auto', 'prev']; for (var i = 1; i <= SAVE_SLOTS; i++) a.push('s' + i); return a; }
 function slotName(id) { return id === 'auto' ? '자동' : (id === 'prev' ? '직전' : id.slice(1)); }
@@ -4120,7 +4128,10 @@ function presentEvent(e, cb) {
       pwait(1300 * k, cb);
     }));
   } else if (e.t === 'act') {
-    if ((e.f === G.player || e.tf === G.player) && UI.battleTurn !== G.turn) { UI.battleTurn = G.turn; playBgm('battle'); }   // 내가 얽힌 싸움이면 전투 음악으로
+    if (e.f === G.player || e.tf === G.player) {                                          // 내가 얽힌 싸움이면 전투 음악으로 · v0.33(10): 성을 치는 싸움이면 공성곡(같은 열흘 안에서는 전투 → 공성으로만 바뀐다)
+      var sg = !!(e.res && e.res.tbase >= 0);
+      if (UI.battleTurn !== G.turn || (sg && UI.battleKind !== 'siege')) battleBgm(sg);
+    }
     focusNear(e.tc, e.tr, pg(function () {
       var rec = e.res.duelRec, replay = !!(rec && e.res.duel && !P.skip && (e.f === G.player || e.tf === G.player));      // v0.24: 일기토를 다시 그려 보일 것이면 승패(말 · '일기토 패' 글씨)는 그 화면이 닫힌 뒤에
       var capCls = e.tf === G.player ? 'hit' : '';
@@ -4269,14 +4280,22 @@ function showGameOver() {
   if (UI.ending === G && (CINE.on || MODAL)) return;         // v0.19: 끝 화면은 한 번만 연다(영상이 도는 동안 다시 불려도)
   UI.ending = G;
   dropSave();
-  var win = G.over === 'win';
+  var win = G.over === 'win', ek = win ? endVid() : '';
   playBgm(win ? 'victory' : 'defeat', true);
-  cinePlay(win ? 'win' : 'lose', { cap: win ? '天下統一' : '敗亡', hold: true }, function () { showOverDialog(win); });      // 영상이 끝나면 그 마지막 장면 위에 창이 뜬다
+  cinePlay(ek || (win ? 'win' : 'lose'), { cap: win ? '天下統一' : '敗亡', hold: true, sound: !!ek, alt: ek ? 'win' : '' }, function () {      // 영상이 끝나면 그 마지막 장면 위에 창이 뜬다
+    if (CINE.was && UI.music) { stopBgm(); playBgm('victory', true); }           // v0.33: 영상의 소리에 묻혀 있던 승리의 곡을 처음부터 다시
+    showOverDialog(win);
+  });
 }
+function endOf() { return (G && ENDINGS[facHouse(G.player)]) || null; }          // v0.33(44): 이 집안의 끝(글 · 영상) — 없으면 공통
+function endVid() { var E = endOf(); return E && E.vid ? E.vid : ''; }
 function showOverDialog(win) {
   showDialog({
     render: function () {
-      return '<div class="dlg-h"><h2>' + (win ? '천하통일' : '패망') + '</h2></div><div class="dlg-b"><p>' + (win ? dateStr() + ', ' + josa(G.factions[G.player].name, '이가') + ' 천하를 하나로 만들었습니다.' : dateStr() + ', ' + G.factions[G.player].name + ' 세력은 역사 속으로 사라졌습니다.') + '</p></div>' +
+      var Fp = G.factions[G.player], Lp = off(Fp.lord), E = win ? endOf() : null;      // v0.33(44): 이긴 판은 군주의 장면 그림과 그 집안의 글
+      return '<div class="dlg-h"><h2>' + (win ? '천하통일' : '패망') + '</h2></div><div class="dlg-b">' +
+        (win ? '<div class="card endc">' + (Lp ? sceneTag(Lp) : '') + '<div><p>' + dateStr() + ', ' + josa(Fp.name, '이가') + ' 천하를 하나로 만들었습니다.</p><p class="endt">' + (E ? E.t : ENDING_COMMON.replace('{n}', Fp.name)) + '</p></div></div>'
+             : '<p>' + dateStr() + ', ' + Fp.name + ' 세력은 역사 속으로 사라졌습니다.</p>') + '</div>' +
         '<div class="dlg-f"><div class="pv">' + fmt(G.turn * 10) + '일째</div><button class="btn pri" type="button" data-a="t">처음으로</button></div>';
     },
     lock: true,                                                    // 바깥을 눌러도 닫히지 않는다(닫히면 끝난 판에 갇힌다)
@@ -4343,7 +4362,7 @@ function showFactionSelect() {
       life: function () { st.life = !st.life; UI.lifePick = st.life; sfx('ui'); refreshDialog(); },
       diff: function (el) { st.diff = el.getAttribute('data-v'); UI.diffPick = st.diff; sfx('ui'); refreshDialog(); },
       f: function (el) { st.f = +el.getAttribute('data-v'); refreshDialog(); },
-      go: function () { if (st.f < 0) return; closeDialog(); keepPrev(); newGame(st.f, undefined, st.scen, st.life, st.diff); saveGame(); startGame(true); sfx('gong'); cinePlay('opening', { cap: S.han, sub: S.year + '년 — ' + S.sub }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창)
+      go: function () { if (st.f < 0) return; closeDialog(); keepPrev(); newGame(st.f, undefined, st.scen, st.life, st.diff); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
     }
   });
 }
@@ -4414,7 +4433,7 @@ function boot(data) {
     if (G && !G.over && !UI.busy && !UI.play && SHEET && !SHEET.home) backSheet();
   });
   titleVideo(true);                                           // v0.19: 처음 뜬 제목 화면
-  $('tNew').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); showFactionSelect(); });
+  $('tNew').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); if (introDue()) introPlay(showFactionSelect); else showFactionSelect(); });      // v0.33(46): 처음이면 첫 오프닝부터
   $('tCont').addEventListener('click', function () { audioInit(); if (loadGame()) { startGame(); toast(dateStr() + ' — 이어서 합니다'); } else toast('저장된 게임이 없습니다'); });
   $('tLoad').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); showSaves('load'); });
   $('tHelp').addEventListener('click', function () { audioInit(); playBgm('title'); showHelp(); });
