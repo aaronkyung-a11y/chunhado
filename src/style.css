@@ -1136,5 +1136,4 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 #fallen p { font: 500 14.5px/1.55 var(--font-body); margin: 4px 0; }
 #fallen .fl-n { color: #6b655a; font-size: 13px; }
 #fallen .btn { margin-top: 14px; min-width: 124px; }
-.note.exb b { color: var(--seal); }
 @media (prefers-reduced-motion: reduce) { #fallen, .fl-seal { transition: none; } }

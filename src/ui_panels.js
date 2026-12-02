@@ -55,7 +55,6 @@ var SAY = {
   gold:     { W: ['묻혀 있던 재물을 찾았소!'], C: ['숨겨진 재물을 찾았습니다.'], L: ['뜻밖의 재물을 얻었다.'] },
   nothing:  { W: ['허탕이오…'], C: ['면목 없습니다. 아무도 찾지 못했습니다.'], L: ['이번에는 헛걸음이었다.'] },
   joined:   { W: ['이 한 몸, {x} 공께 맡기겠소.', '{x} 공을 따르겠소!', '이 칼, 오늘부터 {x} 공의 것이오.', '싸움터에서 이 은혜를 갚겠소!'], C: ['미력하나마 힘을 보태겠습니다.', '{x} 공을 모시겠습니다.', '부르심을 기다렸습니다. 힘을 다하겠습니다.', '{x} 공의 큰 뜻을 돕겠습니다.'], L: ['세상일은 알 수 없구려. 이 몸을 써 주시오.', '이제는 {x} 공의 깃발 아래 서겠소.'] },
-  back:     { W: ['주공! 다시 뵙게 되었소. 면목이 없소.', '몸은 저쪽에 있었으나 마음은 늘 이곳에 있었소!'], C: ['다시 뵙습니다, 주공. 면목이 없습니다.', '몸은 저쪽에 있었으나 마음은 늘 이곳에 있었습니다.'], L: ['…'] },      // v0.28: 포로로 잡혀 넘어갔던 옛 부하가 돌아왔을 때
   refused:  { W: ['두 주인을 섬길 수는 없소.', '돌아가시오.'], C: ['뜻은 고마우나 사양하겠습니다.', '아직은 때가 아닙니다.'], L: ['…'] },
   reward:   { W: ['이 은혜, 싸움으로 갚겠소!'], C: ['황공합니다. 더욱 힘쓰겠습니다.'], L: ['…'] },
   move:     { W: ['곧 떠나겠소.'], C: ['곧 떠나겠습니다.'], L: ['자리를 옮기겠다.'] },
@@ -321,8 +320,7 @@ function officerBody(o) {
     '<div class="stats">' + lifeCell(o) + '<div><span>소재</span><b>' + where + '</b></div>' + (o.f >= 0 ? '<div><span>충성</span><b>' + (isLord(o) ? '군주' : o.loy + (bondOf(o) ? ' <em class="bond">' + bondOf(o) + '</em>' : '')) + '</b></div><div><span>지휘</span><b>' + fmt(cmdCap(o)) + '</b></div><div><span>공적</span><b>' + fmt(o.merit) + '</b></div>' : '') + '</div>' +
     (un ? '<p class="note ocu">' + (uLeader(un) === o ? '주장' : '부장') + ' — ' + UNIT_TYPES[un.type].name + ' <b>' + fmt(un.troops) + '</b>명 · 기력 ' + un.morale + (APT_IDX[un.type] !== undefined ? ' · 부대 적성 ' + uApt(un) : '') + '</p>' : '') +
     famNote(o) + heirNote(o) +
-    (servedF(o).length ? '<p class="note">섬겼던 세력 — ' + servedTxt(o) + '</p>' : '') +
-    (o.exF === G.player && o.f === o.exTo && o.f !== G.player && o.st !== 'dead' ? '<p class="note exb"><b>옛 부하</b> — 포로로 잡혀 넘어갔습니다. 다시 사로잡으면 포로가 되지 않고 곧바로 돌아옵니다</p>' : '');
+    (servedF(o).length ? '<p class="note">섬겼던 세력 — ' + servedTxt(o) + '</p>' : '');
 }
 /* v0.23: 나이(세는나이) · 태어난 해. 사서에 없어 어림한 해에는 '추정'을 붙인다. 세상을 떠난 사람은 생몰년 */
 function lifeCell(o) {
@@ -564,19 +562,14 @@ function statusBanner(u) {
   return h;
 }
 function afterAction() { requestDraw(); refreshHud(); if (SHEET && SHEET.home) refreshSheet(); if (G.over) showGameOver(); else evAfter(); }
-/* v0.28: 내 차례에 내 손으로 일으킨 큰 사건(세력의 멸망 · 옛 부하의 복귀)을 그 자리에서 보여 준다. 적의 차례(재생)에서는 presentEv 가 한다.
+/* v0.28: 내 차례에 내 손으로 일으킨 큰 사건(세력의 멸망)을 그 자리에서 보여 준다(v0.28.1: 옛 부하의 복귀는 뺐다). 적의 차례(재생)에서는 presentEv 가 한다.
    사건은 EVQ 에 쌓여 있다가 턴을 넘길 때 비워진다 — 본 것은 seen 으로 적어 두 번 보이지 않게 한다. */
 function evAfter() {
   if (UI.play || !G || G.over || typeof EVQ === 'undefined') return;
   for (var i = 0; i < EVQ.length; i++) {
     var e = EVQ[i]; if (e.seen) continue;
-    if (e.t === 'back') { e.seen = 1; if (e.f === G.player) backTalk(e, 2300); }
-    else if (e.t === 'fallen') { e.seen = 1; if (e.f !== G.player) fallenSoon(e, 900); }
+    if (e.t === 'fallen') { e.seen = 1; if (e.f !== G.player) fallenSoon(e, 900); }
   }
-}
-function backTalk(e, wait) {                                   // 결과 알림(공격의 결과)이 먼저 읽히게 조금 뒤에
-  var g0 = G;
-  setTimeout(function () { if (G !== g0 || G.over || UI.play) return; var bo = off(e.o), hb = G.bases[e.b]; sfx('good'); talk(bo, sayLine(bo, 'back'), '옛 부하 ' + josa(bo.n, '이가') + ' 돌아왔습니다' + (hb ? ' — ' + hb.n : ''), 3800); refreshSheet(); }, wait || 0);
 }
 function fallenSoon(e, wait) { var g0 = G; setTimeout(function () { if (G === g0 && !G.over && !UI.play) showFallen(e, null, 0); }, wait || 0); }
 /* ---------- v0.28 세력 멸망 화면 ----------
@@ -2800,7 +2793,7 @@ var HELP_HTML = '<div class="help">' +
   '<p><b>견인</b>은 한 칸 물러서며 적을 내가 섰던 자리로 끌어당깁니다 — 숲 · 언덕에 버틴 적을 끌어내거나, 아군이 둘러쌀 자리로 데려올 때 씁니다. 내 뒤가 막혔거나(산 · 부대 · 거점) 불타고 있으면 끌지 못합니다(피해와 반격 없음은 그대로).</p>' +
   '<h3>계략과 상태 이상</h3><p>부대는 기력을 써서 <b>화계·교란·위보</b>를 겁니다(성공률은 양쪽 지력의 차이로 정해집니다). 걸린 부대는 지도에서 바로 알아볼 수 있습니다 — <b>머리 위에 색 딱지</b>가 뜨고(혼란은 쪽빛, 위보는 황토빛, 불길은 붉은빛) 딱지에 <b>남은 날수</b>가 적힙니다. 혼란·위보에 걸린 부대는 머리 위에 소용돌이가 돌고 빛이 바래며, 혼란이면 비틀거립니다.</p>' +
   '<ul><li><b>혼란</b>: 움직이지도 싸우지도 못합니다. 받는 피해가 25% 늘고 반격하지 못하며, 전법이 더 잘 통합니다. 교란으로 걸면 20일, 전법(난진 등)으로 걸면 10일입니다.</li><li><b>위보</b>: 20일 동안 명령을 듣지 않고 가까운 자기 거점 쪽으로 물러납니다. 반격하지 못합니다.</li><li><b>불길</b>: 불 위에 머무는 부대는 턴마다 병력 250~400명과 기력 5를 잃습니다. 불 밖으로 옮기거나 <b>소화</b>로 끕니다.</li><li>이미 혼란·위보에 걸린 부대에는 교란·위보를 다시 걸 수 없습니다.</li><li>부대를 누르면 창 맨 위에 걸린 상태·남은 날수·효과가 적혀 있습니다. 내 부대가 걸리면 <b>지금 할 일</b>과 <b>지난 열흘의 일</b>에도 나옵니다.</li></ul>' +
-  '<h3>인재</h3><p>탐색으로 재야의 인재를 찾아 등용합니다. 사로잡은 적장도 등용할 수 있습니다. 포로로 잡혀 적에게 넘어간 <b>옛 부하</b>는 다시 사로잡으면 포로가 되지 않고 곧바로 돌아옵니다(적도 마찬가지입니다). 해가 바뀌면 새 인물이 세상에 나옵니다.</p>' +
+  '<h3>인재</h3><p>탐색으로 재야의 인재를 찾아 등용합니다. 사로잡은 적장도 등용할 수 있습니다. 포로로 잡힌 내 무장은 그 성을 되찾으면 구출되고, 적의 등용에 응해 넘어간 무장은 적의 무장입니다(사로잡으면 포로가 됩니다). 해가 바뀌면 새 인물이 세상에 나옵니다.</p>' +
   '<p><b>옛 관계</b> — 등용은 누구를 보내느냐에 따라 달라집니다. 보내는 무장이 대상과 <b>직접 인연</b>(의형제·혈연·부부·인척·심복)이면 +' + TIES.bond + ', 대상의 <b>옛 주군</b>이면 +' + TIES.lord + ', 같은 주군과 인연으로 묶인 사이면 +' + TIES.kin + ', 옛 신하면 +' + TIES.vassal + ', <b>옛 동료</b>(같은 세력에 있던 적이 있다)면 +' + TIES.mate + '입니다(가장 큰 것 하나). 대상이 예전에 우리 세력을 섬겼다면 +' + TIES.home + '.</p>' +
   '<p><b>멸망한 세력 출신</b>은 돌아갈 곳이 없어 더 잘 응합니다 — 포로는 전보다 +' + (15 + TIES.fallen) + '(포로라서 깎이던 15가 없어지고 +' + TIES.fallen + '), 재야는 +' + TIES.fallen + '. 그 세력의 군주였던 사람은 그대로입니다. 반대로 <b>옛 군주를 참수하면</b> 그 신하였던 무장들은 우리에게 ' + TIES.grudge + ', 그 군주와 인연이 있던 무장은 ' + TIES.grudgeCap + '% 아래입니다. 등용 창의 대상 줄에 출신과 가장 잘 권할 무장이, 무장을 고르는 표에 그 사이가, 아래에 더해진 까닭이 적혀 있습니다.</p>' +
   '<p><b>다른 세력의 무장</b>도 등용할 수 있습니다 — 내 거점과 길로 바로 이어진 <b>이웃 거점에 머무는 무장</b>이 대상입니다(인재 → 등용). 응하면 그 자리에서 내 거점으로 넘어옵니다. 성공률은 보내는 무장의 매력·정치, 두 군주의 매력 차이, 그리고 <b>대상의 충성</b>으로 정해집니다(옛 관계는 ' + Math.round(TIES.poach * 100) + '%만 셉니다). 제 주군과 인연이 있거나 충성이 ' + POACH.wall + ' 이상이면 응하지 않고(대상과 직접 인연이 있는 무장을 보내면 충성이 높아도 권할 수 있습니다), 군주와 출진 중인 무장에게는 권할 수 없습니다. 성공률은 <b>그 달에 응할 확률</b>입니다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번 권할 수 있습니다. 거절한 무장은 충성이 ' + POACH.up + ' 오르고, 한 사람이 넘어가면 그 세력에 남은 무장들의 충성이 ' + POACH.tighten + '씩 오릅니다.</p>' +
@@ -3477,7 +3470,7 @@ function evClass(e) {
     if (e.old >= 0 && fb.kind === 'city') return 2;                 // 성의 주인이 바뀜: 어디서든 보여 준다
     return nearMine(fb.c, fb.r, 12) ? 1 : 0;                        // 빈 성을 차지했거나 관문: 가까울 때만 짧게
   }
-  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'back') return 2;
+  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask') return 2;
   if (e.t === 'act') return (e.tf === G.player || e.f === G.player) ? 2 : (nearMine(e.tc, e.tr, 7) ? 1 : 0);      // v0.10: 내 군단이 치는 싸움도 천천히
   if (e.t === 'move') return nearMine(e.c, e.r, 6) ? 1 : 0;
   if (e.t === 'deploy') return nearMine(e.c, e.r, 8) ? 1 : 0;
@@ -3673,14 +3666,6 @@ function presentEvent(e, cb) {
     setCaption(-1, '<b>' + facName(e.f) + '군 멸망</b>', 'big', e.f);
     if (e.f === G.player || G.over) { sfx('gong'); pwait(2200, cb); }      // 내가 무너졌거나 판이 끝났으면 끝 화면이 이어진다
     else showFallen(e, pg(cb), e.by === G.player ? 0 : 3400);              // v0.28: 멸망 화면 — 내 군단이 무너뜨렸으면 누를 때까지, 남의 일이면 잠깐
-  } else if (e.t === 'back') {                                             // v0.28: 옛 부하가 돌아왔다(또는 내게 넘어왔던 무장이 옛 주군에게 돌아갔다)
-    focus(e.c, e.r, pg(function () {
-      var bo = off(e.o), mineB = e.f === G.player;
-      setCaption(e.f, mineB ? '<b>옛 부하 ' + josa(bo.n, '이가') + ' 돌아왔습니다</b>' : '<b>' + josa(bo.n, '이가') + ' 옛 주군 ' + facName(e.f) + '군으로 돌아갔습니다</b>', mineB ? '' : 'hit');
-      flashHex(e.c, e.r, mineB ? '#3f6b4a' : '#b5332a'); sfx(mineB ? 'good' : 'drum');
-      if (mineB) talk(bo, sayLine(bo, 'back'), '', 2400);
-      requestDraw(); pwait(2200, cb);
-    }));
   } else cb();
 }
 function presentRound(cb) {

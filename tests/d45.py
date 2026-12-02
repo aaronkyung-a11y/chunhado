@@ -1,6 +1,6 @@
 # v0.28 — 그림과 지형 묶음(1B)을 화면으로 확인한다.          python3 tests/d45.py      찍은 그림은 tests/shots45/
 #   요청(CHANGELOG 의 v0.28 에 그대로 옮겨 적었다): 초상의 색(먹 + 포인트색 하나) · 다시 그린 초상 · 숲을 수묵 나무로 · 불길 · 길의 가장자리 · 가까이 볼 때의 조각 ·
-#   등용할 때 함성 대신 그 무장의 말 · 세력 멸망 화면 · 옛 부하의 복귀 · 긴 알림의 폭
+#   등용할 때 함성 대신 그 무장의 말 · 세력 멸망 화면 · (v0.28.1) 넘어간 옛 부하는 적의 무장 · 긴 알림의 폭
 import sys, os, re, io, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser as B
@@ -20,7 +20,7 @@ def settle(pg, ms=1100):
 
 print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
-ok('id="fallen"' in html and "var GAME_VERSION = 'v0.28'" in html, "판 번호 v0.28 · 멸망 화면의 자리(#fallen)가 있다")
+ok('id="fallen"' in html and ("var GAME_VERSION = '%s'" % B.VER) in html, "판 번호 %s · 멸망 화면의 자리(#fallen)가 있다" % B.VER)
 ok('ConeGeometry(0.21' not in html and 'function treeAtlas()' in html and 'function roadBrush()' in html, '원뿔 나무가 없고 붓으로 그린 나무 · 길의 그림이 있다')
 
 def steps(pg):
@@ -105,22 +105,23 @@ def steps(pg):
     ok(R['nJ'][0] >= 4 and R['nJ'][1] >= 4 and R['nJ'][2] >= 2 and R['key'] == 'join', '그 밖의 무장도 말투마다 여러 가지(무인 %d · 문관 %d · 군주였던 이 %d) · 음성은 등용의 한마디(join)' % tuple(R['nJ']))
     pg.evaluate('''() => { recruitRoll = window._rr; sfx = window._sfx0; talkHide(); if (MODAL) closeDialog(); }''')
 
-    # ---------- 5. 옛 부하의 복귀 ----------
-    print('5. 옛 부하의 복귀(47)')
-    Bk = pg.evaluate('''() => { var me = G.player, A = G.bases.filter(function (b) { return b.owner === me; })[0], en = G.factions.filter(function (f) { return f.alive && f.id !== me; })[0].id, eb = facCities(en)[0];
+    # ---------- 5. (v0.28.1) 넘어간 옛 부하는 적의 무장 ----------
+    print('5. 적의 등용에 응해 넘어간 옛 부하는 적의 무장이다(v0.28.1 — 0.28 의 복귀를 뺐다)')
+    Bk = pg.evaluate("""() => { var me = G.player, A = G.bases.filter(function (b) { return b.owner === me; })[0], en = G.factions.filter(function (f) { return f.alive && f.id !== me; })[0].id, eb = facCities(en)[0];
       var o = G.officers.filter(function (x) { return x.f === me && x.st === 'active' && !isLord(x) && x.unit === null && G.factions[me].adv !== x.id; })[0];
-      o.st = 'active'; o.f = en; o.loc = eb.id; o.exF = me; o.exTo = en; o.loy = 60; pastNote(o);
+      o.st = 'active'; o.f = en; o.loc = eb.id; o.loy = 60; pastNote(o);                      // 포로로 잡혀 적의 등용에 응한 것과 같은 상태
       ocardOpen(o); var card = $('ocard').textContent; ocardClose();
       var n0 = A.captives.length; EVQ.length = 0; var res = captureOfficer(o, me, A); UI.talk = true; afterAction();
-      return { o: o.id, n: o.n, card: card.indexOf('옛 부하') >= 0 && card.indexOf('곧바로 돌아옵니다') >= 0, res: res, f: o.f, st: o.st, cap: A.captives.length - n0, loy: o.loy, seen: EVQ.filter(function (e) { return e.t === 'back'; }).map(function (e) { return e.seen; }), base: A.n,
-        help: HELP_HTML.indexOf('옛 부하') >= 0 }; }''')
+      return { o: o.id, n: o.n, card: card.indexOf('옛 부하') >= 0 || card.indexOf('곧바로 돌아옵니다') >= 0, res: res, enemy: o.f === en, st: o.st, mine: o.capF === me, cap: A.captives.length - n0, back: EVQ.filter(function (e) { return e.t === 'back'; }).length,
+        help: [HELP_HTML.indexOf('곧바로 돌아옵니다') >= 0, HELP_HTML.indexOf('적의 등용에 응해 넘어간 무장은 적의 무장입니다') >= 0], fns: [typeof comesBack, typeof backTalk] }; }""")
     pg.wait_for_timeout(2700)
-    tk = pg.evaluate('''() => { var tk = $('talk'); return { on: tk.classList.contains('on'), who: (tk.querySelector('.tk-who b') || {}).textContent, say: (tk.querySelector('.tk-say') || {}).textContent, sub: (tk.querySelector('.tk-sub') || {}).textContent }; }''')
+    tk = pg.evaluate("""() => { var tk = $('talk'); return { on: tk.classList.contains('on'), sub: (tk.querySelector('.tk-sub') || {}).textContent }; }""")
     print('    ', Bk, tk); B.shot(pg, 'd1_back', 100)
-    ok(Bk['card'] and Bk['help'], '적에게 넘어간 옛 부하의 카드에 "옛 부하 — 다시 사로잡으면 … 곧바로 돌아옵니다"가 뜬다 · 도움말에도 있다')
-    ok(Bk['res'] == 'back' and Bk['f'] == 0 and Bk['st'] == 'active' and Bk['cap'] == 0 and Bk['loy'] >= 80, '다시 사로잡으면 포로 칸에 들지 않고 내 무장이 된다(충성 %d)' % Bk['loy'])
-    ok(Bk['seen'] == [1] and tk['on'] and tk['who'] == Bk['n'] and '돌아왔습니다' in (tk['sub'] or '') and Bk['base'] in (tk['sub'] or ''), '조금 뒤 그 무장이 대화창에 나온다: "%s" — %s' % (tk['say'], tk['sub']))
+    ok(not Bk['card'] and not Bk['help'][0] and Bk['help'][1], '무장 카드에 "옛 부하 … 곧바로 돌아옵니다"가 없다 · 도움말은 "적의 등용에 응해 넘어간 무장은 적의 무장입니다"라고 적는다')
+    ok(Bk['res'] == 'cap' and Bk['enemy'] and Bk['st'] == 'captive' and Bk['mine'] and Bk['cap'] == 1, '넘어간 옛 부하를 다시 사로잡으면 보통의 포로다(내 성의 포로 칸에 든다 · 여전히 적의 사람)')
+    ok(Bk['back'] == 0 and not (tk['on'] and '돌아왔습니다' in (tk['sub'] or '')) and Bk['fns'] == ['undefined', 'undefined'], "'돌아왔습니다' 대화창은 뜨지 않는다 · 0.28 의 복귀 셈(comesBack · backTalk)은 없다")
     pg.evaluate('talkHide()')
+    pg.evaluate('''(id) => { var o = off(id), me = G.player, A = G.bases.filter(function (b) { return b.owner === me; })[0], i = A.captives.indexOf(o.id); if (i >= 0) A.captives.splice(i, 1); o.st = 'active'; o.f = me; o.capF = -1; o.loc = A.id; }''', Bk['o'])      # 다음 걸음(그 세력의 멸망)의 셈에 섞이지 않게 제자리로
 
     # ---------- 6. 세력 멸망 화면 ----------
     print('6. 세력 멸망 화면(40)')
@@ -169,16 +170,9 @@ def steps(pg):
       return { shown: !$('fallen').hidden, cap: $('plMsg').textContent, name: fs[2].name }; }''')
     pg.wait_for_timeout(900)
     tapsel(pg, '#fallen'); pg.wait_for_timeout(500)
-    pe2 = pg.evaluate('''() => { var out = { pe: _pe.slice(), hidden: $('fallen').hidden };
-      var me = G.player, A = G.bases.filter(function (b) { return b.owner === me; })[0], o = G.officers.filter(function (x) { return x.f === me && x.st === 'active' && !isLord(x); })[0];
-      UI.talk = true; presentEvent({ t: 'back', cls: 2, o: o.id, f: me, from: 1, c: A.c, r: A.r, b: A.id }, function () { _pe.push('back'); }); out.o = o.n; return out; }''')
-    pg.wait_for_timeout(1200)
-    pe3 = pg.evaluate('''() => ({ cap: $('plMsg').textContent, talk: $('talk').classList.contains('on') ? ($('talk').querySelector('.tk-who b') || {}).textContent : '', say: ($('talk').querySelector('.tk-say') || {}).textContent })''')
-    pg.evaluate('''() => { if (UI.play.wake) UI.play.wake(); }'''); pg.wait_for_timeout(300)      # 기다림(재생 속도에 따라 2.2초 × 배율)을 건너뛴다 — 화면을 누른 것과 같다
-    pe4 = pg.evaluate('''() => { var out = _pe.slice(); UI.play = null; talkHide(); return out; }''')
-    print('    ', pe, pe2, pe3, pe4)
+    pe2 = pg.evaluate('''() => { var out = { pe: _pe.slice(), hidden: $('fallen').hidden }; UI.play = null; talkHide(); return out; }''')
+    print('    ', pe, pe2)
     ok(pe['shown'] and (pe['name'] + '군 멸망') in pe['cap'] and pe2['pe'] == ['fallen'] and pe2['hidden'], '재생 중의 멸망: 자막과 함께 멸망 화면이 뜨고, 누르면 닫히며 다음 장면으로 넘어간다')
-    ok(('옛 부하 ' + pe2['o']) in pe3['cap'] and '돌아왔습니다' in pe3['cap'] and pe3['talk'] == pe2['o'] and pe4 == ['fallen', 'back'], '재생 중의 복귀: 자막 "%s" · 그 무장의 한마디 "%s" → 다음 장면으로' % (pe3['cap'], pe3['say']))
 
 def small(pg):
     print('7. 작은 화면(360×640)')

@@ -37,6 +37,7 @@ build/v025/s1_ui.py build/v025/apply.sh build/v025/roster.log build/v025/audio.l
 build/v026/s1_map.py build/v026/apply.sh build/v026/pack.log tools/map4.py tools/por26_prompt.py art/por26_poses.tsv art/por26_faces.tsv art/por26_out/crops.tsv art/map4/jobs.tsv art/map4/tiles.json tests/d43.py
 build/v027/_p.py build/v027/s1_small.py build/v027/s2_sheet.py build/v027/s3_map.py build/v027/s4_panels.py build/v027/apply.sh tests/d44.py
 build/v028/_p.py build/v028/s1_rules.py build/v028/s2_ui.py build/v028/s3_map.py build/v028/apply.sh build/v028/por/make.sh tools/por28_fix.py tools/por28_build.py tools/por28_prompt.py tools/inkfix_trial.py art/por28_scan.tsv art/por28_refs.tsv art/por28_ids.tsv art/por28_faces.tsv art/por28_faces_main.tsv art/por28_faces_p253.tsv art/por28_faces_pool.tsv tests/v28.js tests/d45.py
+build/v0281/_p.py build/v0281/s1_back.py build/v0281/apply.sh
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py
