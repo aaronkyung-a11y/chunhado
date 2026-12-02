@@ -86,7 +86,7 @@ if not split:
     for _p in PACKS:
         _m = re.match(r'^var PACK_%s=(\{.*\});\s*$' % _p, rd('assets_%s.js' % _p), re.S); _o = json.loads(_m.group(1))
         pack_parts.append(('assets_%s.js' % _p, obj_chunks('PORTRAITS', _o['por']) + '\n' + obj_chunks('SCENES', _o['scn'])))
-parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', rd('sprites.js')), ('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', rd('voicedata.js'))] + [(n, rd(n)) for n in CODE]
+parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', rd('sprites.js'))] + ([('soldiers.js', rd('soldiers.js'))] if os.path.exists(os.path.join(root, 'src', 'soldiers.js')) else []) + [('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', rd('voicedata.js'))] + [(n, rd(n)) for n in CODE]
 js = '\n'.join('/* ==== file: ' + n + ' ==== */\n' + t for n, t in parts)
 # v0.27(49) 불러오는 막대: 그림 · 소리 자료(코드 앞의 토막들)는 저마다 <script> 하나로 나누고, 그 사이에 <script>LD(받은 %)</script> 를 끼운다 —
 #   페이지가 내려받아지는 대로 브라우저가 차례로 돌리므로 받은 만큼 막대가 찬다. 코드 파일들(CODE)은 전처럼 한 덩어리다(서로의 함수를 미리 쓰는 곳이 있다).

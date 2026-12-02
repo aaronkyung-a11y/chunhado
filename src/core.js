@@ -1061,21 +1061,10 @@ function releaseCaptive(o) {
   o.f = -1; o.st = 'free';
   if (hb.kind !== 'city') o.loc = nearestCity(hb.c, hb.r).id;
 }
-/* v0.28 옛 부하의 복귀: 포로로 잡혀 넘어갔던 사람(exF = 떠나온 세력, exTo = 넘어간 세력)을 옛 세력이 다시 사로잡으면 포로가 아니라 곧바로 그 세력의 무장이 된다.
-   넘어간 세력을 아직 섬기고 있을 때만이다(그 뒤 다른 세력으로 갔거나 재야가 됐으면 보통의 포로). 군주는 해당이 없다. 어느 세력에나 같은 규칙이다. */
-function comesBack(o, byF) { return o.exF !== undefined && o.exF === byF && o.f === o.exTo && byF >= 0 && !!G.factions[byF] && G.factions[byF].alive && !isLord(o); }
+/* v0.28.1: 0.28 의 '옛 부하의 복귀'(포로로 잡혀 적의 등용에 응해 넘어간 무장을 다시 사로잡으면 곧바로 돌아온다)를 뺐다.
+   (12-02 10:25) "… 적에게 등용된 옛 부하는 적의 장수라고 봐야 하니까" — 넘어간 사람은 그 세력의 무장이고, 사로잡으면 보통의 포로다.
+   등용에 응하지 않은 포로는 그 성을 되찾으면 구출되고(captureBase), 풀려나면 가까운 제 거점으로 돌아간다(releaseCaptive). */
 function captureOfficer(o, byF, holdBase) {
-  if (comesBack(o, byF)) {
-    var was = o.f;
-    if (was >= 0 && G.factions[was].adv === o.id) G.factions[was].adv = -1;
-    o.unit = null; o.job = null; o.st = 'active'; o.f = byF; o.capF = -1; o.loc = holdBase.id; o.acted = true; o.loy = Math.max(o.loy || 0, 80);
-    delete o.exF; delete o.exTo; delete o.ask;
-    if (bondOf(o)) o.loy = 100;
-    pastNote(o);
-    logMsg(josa(o.n, '이가') + ' 옛 주군 ' + facName(byF) + '군으로 돌아옴 (' + holdBase.n + ')', holdBase.c, holdBase.r, byF, (byF === G.player || was === G.player) ? 2 : 0);
-    if (!G.aiOnly && (byF === G.player || was === G.player)) ev({ t: 'back', o: o.id, f: byF, from: was, c: holdBase.c, r: holdBase.r, b: holdBase.id });
-    return 'back';
-  }
   o.unit = null; o.st = 'captive'; o.capF = byF; o.loc = holdBase.id; o.acted = true;
   holdBase.captives.push(o.id);
   return 'cap';
@@ -1716,8 +1705,6 @@ function cmdRecruit(b, id, tid, S) {
       t.job = null; t.loc = b.id; if (G.factions[from].adv === t.id) G.factions[from].adv = -1;
       for (var qi = 0; qi < G.officers.length; qi++) { var q = G.officers[qi]; if (q.f === from && q !== t && (q.st === 'active' || q.st === 'travel') && G.factions[from].lord !== q.id && q.loy < 100) q.loy = Math.min(100, q.loy + POACH.tighten); }   // 남은 무장들이 마음을 다잡는다(주군의 단속)
     }
-    if (t.st === 'captive' && t.f >= 0 && t.f !== b.owner && G.factions[t.f].alive) { t.exF = t.f; t.exTo = b.owner; }      // v0.28: 포로로 잡혀 넘어간다 — 떠나온 세력(exF)과 넘어간 세력(exTo)을 적어 둔다
-    else if (t.exTo !== undefined && t.exTo !== b.owner) { delete t.exF; delete t.exTo; }                                  //   그 뒤 또 다른 세력으로 가면 지운다
     t.st = 'active'; t.f = b.owner; t.capF = -1; t.unit = null; t.acted = true; t.loy = 70 + ri(0, 15); t.merit = Math.round(t.merit * 0.5); if (bondOf(t)) t.loy = 100;
     pastNote(t);                                                        // 섬겼던 세력을 적어 둔다(v0.11)
     o.merit += far ? 100 : 60;
@@ -3233,6 +3220,7 @@ function deserialize(s) {
     }
   }
   if (lifeNew) g.life = 1;
+  for (var xi = 0; xi < g.officers.length; xi++) { delete g.officers[xi].exF; delete g.officers[xi].exTo; }      // v0.28.1: 0.28 이 붙였던 '옛 부하' 표시(이제 쓰지 않는다)
   G = g; reindex(); REPORT = []; EVQ = []; JOT = null;
   if (grown) {
     var gj = 0, galive = 0; for (var gi = G.officers.length - grown; gi < G.officers.length; gi++) { var gn = G.officers[gi]; delete gn.grown; if (gn.st !== 'dead') galive++; if (gn.f >= 0) { gn.loy = loyNat(gn); if (gn.f === G.player) gj++; } }
