@@ -7,13 +7,15 @@
    창(가운데 색상 · 반폭 · 가장자리, 도): 영상을 2장/초로 뽑아 물든 화소의 색상을 잰 것(Higgsfield 상자의 hue.py)에 맞췄다."""
 import colorsys, os, sys
 ACC = {                     # 가운데, 반폭, 가장자리
-    'red':    (5, 27, 14),      # 주홍 · 붉은 불빛(345 ~ 20도가 대부분) — 불의 누런 속(45도 위)은 밝은 회색이 된다
+    'red':    (2, 16, 14),      # 주홍 옷(350 ~ 5도) · 붉은 불빛(0 ~ 18도). 그 옆의 주황(18 ~ 45도)은 아래 NEAR 의 법으로 붉은 쪽에 붙인다
     'yellow': (40, 16, 12),     # 누런 두건(30 ~ 50도)
     'blue':   (215, 36, 14),    # 쪽빛 · 별빛(180 ~ 250도)
     'green':  (140, 26, 14),    # 비취빛(115 ~ 165도)
     'purple': (282, 26, 14),    # 보라(270 ~ 300도)
 }
 S0, S1 = 0.10, 0.26
+NEAR = (8, 40, 56, 0.34, 0.58)   # 붉은 표에만: 창 밖 이웃 색(주황 · 자홍)을 창의 가장자리 색으로 돌려 붙인다 — 가장자리에서 8도에 걸쳐 법이 바뀌고, 40 ~ 56도에서 사라진다.
+                                 # 돌려 붙이는 것은 채도가 높은 것(불꽃 — 0.58 위는 다, 0.34 아래는 회색)뿐. 채도가 낮은 주황(살빛 · 불의 뿌연 빛 번짐)은 회색이 된다
 def smooth(a, b, x):
     t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def keep_w(h, c, hw, fo):
@@ -22,10 +24,19 @@ def keep_w(h, c, hw, fo):
 def fix(r, g, b, acc):
     c, hw, fo = ACC[acc]
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
-    k = (1.0 - keep_w(h * 360.0, c, hw, fo)) * smooth(S0, S1, s)
-    if k <= 0: return r, g, b
+    gate = smooth(S0, S1, s)
+    if gate <= 0: return r, g, b
     y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    return r + (y - r) * k, g + (y - g) * k, b + (y - b) * k
+    if acc != 'red':
+        k = (1.0 - keep_w(h * 360.0, c, hw, fo)) * gate
+        return r + (y - r) * k, g + (y - g) * k, b + (y - b) * k
+    d = (h * 360.0 - c + 180.0) % 360.0 - 180.0; ad = abs(d)
+    if ad <= hw: return r, g, b
+    ramp, n0, n1, s0, s1 = NEAR
+    kv = (1.0 - smooth(n0, n1, ad)) * (1.0 + (smooth(s0, s1, s) - 1.0) * smooth(hw, hw + ramp, ad))      # 남는 색의 몫
+    r2, g2, b2 = colorsys.hsv_to_rgb(((c + (hw if d > 0 else -hw)) % 360.0) / 360.0, s, v)                # 창의 가장자리 색으로 돌린 것
+    tr, tg, tb = y + (r2 - y) * kv, y + (g2 - y) * kv, y + (b2 - y) * kv
+    return r + (tr - r) * gate, g + (tg - g) * gate, b + (tb - b) * gate
 def cube(path, acc, n):
     with open(path, 'w') as f:
         f.write('TITLE "chunhado %s"\nLUT_3D_SIZE %d\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n' % (acc, n))
