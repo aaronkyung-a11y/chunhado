@@ -16,6 +16,8 @@ def keep(who, plural=False):
     return ("Keep %s exactly as in the reference image%s - the same face, hair and beard, headgear, armor and costume design, painted in the same brush style. " % (who, 's' if plural else ''))
 def snd(what, cmd=True):
     return " Sound: %s;%s no narration, no singing, no music with lyrics, no subtitles." % (what, ' short shouted battle commands in Mandarin Chinese;' if cmd else '')
+FIRE = " Fire is flat vermilion brushwork with ragged ink edges, without glow, bloom or bright cores."
+NIGHT = " Night is shown as gray and black ink wash on the light rice paper; never a pure black screen."
 def motion(accent):
     return ("Animated ink-wash painting in motion on off-white rice paper: brush strokes bleed, splatter and flow, dry-brush texture, large empty paper areas. Strictly monochrome black, gray and paper white plus ONE accent color only: %s. "
             "No other hue anywhere at any moment - no orange, no gold, no brown; fire and light are drawn in ink or in that single accent color. Keep every character exactly as in the first frame and the reference images (face, beard, headgear, armor, costume). "
@@ -34,12 +36,12 @@ V = [
            "Behind him the towers of the pass; far on the horizon a capital city burns, its flames drawn in vermilion red ink under black ink smoke.",
        vid="four shots. Shot 1 (0-7s): the plumed warrior rides out of the pass gate alone, halberd spinning, plumes and red sashes streaming. Shot 2 (7-15s): three riders drawn only as black ink silhouettes charge him at once - "
            "one with a long glaive, one with a serpent spear, one with twin swords - weapons clash, ink splashes like sparks, he holds all three. Shot 3 (15-22s): the fat tyrant in a fur-trimmed vermilion robe and beaded crown, exactly as in his reference image, stands on a palace terrace with a goblet, laughing, "
-           "while the capital burns behind him in vermilion flames. Shot 4 (22-30s): wide view, the coalition's ink banners on the plain facing the pass under smoke; the warrior rears his horse." + snd('hooves, clashing steel, a horse neighing, roaring fire, war drums')),
+           "while the capital burns behind him in vermilion flames. Shot 4 (22-30s): wide view, the coalition's ink banners on the plain facing the pass under smoke; the warrior rears his horse." + FIRE + snd('hooves, clashing steel, a horse neighing, roaring fire, war drums')),
   dict(k='era_194', ko='194 군웅할거', accent=RED, refs=['caocao', 'lubu'], kref=['caocao'],
        key="Night inside a burning walled city: a commander with a vermilion red cape gallops on a black ink horse down a street between blazing wooden gate towers, bent low over the horse's neck with both hands on the reins and looking back over his shoulder; he holds no cup and no weapon. " + keep('the commander') +
            "All flames are drawn in vermilion red ink, smoke in black ink. Deep in the smoke behind him, small cavalry silhouettes led by a rider with long pheasant plumes and a crescent halberd, far away.",
        vid="four shots. Shot 1 (0-8s): the red-caped commander gallops through the burning street, embers swirling, a flaming beam crashes behind him. Shot 2 (8-16s): the plumed warrior with the crescent halberd, exactly as in his reference image, bursts out of the smoke on horseback at the head of his cavalry. "
-           "Shot 3 (16-23s): the two forces clash in the gate square; the commander ducks under the halberd and breaks out through the collapsing gate. Shot 4 (23-30s): gray dawn outside the walls - he turns his horse and looks back at the burning city, grim, his cape the only color; ink banners gather around him."
+           "Shot 3 (16-23s): the two forces clash in the gate square; the commander ducks under the halberd and breaks out through the collapsing gate. Shot 4 (23-30s): gray dawn outside the walls - he turns his horse and looks back at the burning city, grim, his cape the only color; ink banners gather around him." + FIRE + NIGHT
            + snd('roaring fire, galloping hooves, collapsing timber, clashing steel')),
   dict(k='era_207', ko='207 삼고초려', accent=BLUE, refs=['zhugeliang'],
        key="A thatched cottage among snow-laden pines and bamboo on a hill. In the open doorway stands a tall young scholar with a tall cap, a white crane-feather fan in his hand, his pale robe trimmed with indigo blue. " + keep('him') +
@@ -71,7 +73,7 @@ V = [
            "Through the open tent flap, a black ink night sky with a few pale ice-blue stars above a sleeping army camp. Everything else is black ink and bare paper.",
        vid="four shots. Shot 1 (0-9s): autumn wind shakes the tent; the frail statesman tends the ring of seven small lamps with pale blue flames, shielding the central one with his hand. Shot 2 (9-16s): across a dark river a general in black robes, drawn only in ink, watches the sky from horseback. "
            "Shot 3 (16-24s): a great star streaks down across the night sky in pale ice blue and falls behind the camp; the central lamp gutters out; the feather fan slips from his hand. "
-           "Shot 4 (24-30s): dawn mist; the army withdraws in silence, a lone four-wheeled chariot with a seated figure at the rear; the enemy riders halt and do not follow." + snd('autumn wind, a flickering flame, a low distant horn, slow marching feet, silence at the end', False)),
+           "Shot 4 (24-30s): dawn mist; the army withdraws in silence, a lone four-wheeled chariot with a seated figure at the rear; the enemy riders halt and do not follow." + NIGHT + snd('autumn wind, a flickering flame, a low distant horn, slow marching feet, silence at the end', False)),
   # ───────── 엔딩 ─────────
   dict(k='end_cao', ko='엔딩 조조', accent=RED, refs=['caocao'],
        key="Dawn on a high stone terrace above a great river: a warlord in dark ink armor with a long vermilion red cape stands at the balustrade, raising a wine cup to the sky. " + keep('him') +
@@ -114,7 +116,7 @@ V = [
            "a long torn banner hangs from a pole in the foreground. No people in close view.",
        vid="four shots, no faces in close-up. Shot 1 (0-7s): the huge red sun sinks behind the palace roofs of the ancient capital; crows wheel; the torn banner stirs. Shot 2 (7-14s): a dark palace corridor; an imperial jade seal drawn in ink rests on a table as an armored hand reaches for it and the candles blow out. "
            "Shot 3 (14-22s): a great brush-drawn map of mountains and rivers; small red fires ignite across the provinces, ink banners rise, riders gallop out in four directions. "
-           "Shot 4 (22-30s): dawn; three great warlord silhouettes in black ink stand on three hills facing each other across two rivers, cloaks in the wind; hold." + snd('crows, wind through an empty palace, a candle blown out, distant war drums, galloping riders', False)),
+           "Shot 4 (22-30s): dawn; three great warlord silhouettes in black ink stand on three hills facing each other across two rivers, cloaks in the wind; hold." + FIRE + snd('crows, wind through an empty palace, a candle blown out, distant war drums, galloping riders', False)),
 ]
 KEYS = [v['k'] for v in V]
 
