@@ -151,7 +151,7 @@ def steps(pg):
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(300)
     s = pg.evaluate(d2.SETUP); pg.evaluate('(s) => { window.S = s; }', s); pg.wait_for_timeout(700)
     tx = pg.evaluate('''() => { var a = fxTex('arrow').image, t = fxTex('trail').image, e = fxTex('ember').image; return [a.width, a.height, t.width, e.width, VOLLEY]; }''')
-    ok(tx[0] == 192 and tx[1] == 40 and tx[2] == 192 and tx[3] == 64 and tx[4]['fly0'] >= 400 and tx[4]['w'] >= 1.8, '화살 그림 192 × 40(살대 · 살촉 · 깃) · 잔상 · 불티 그림이 있다 · 날아가는 시간 %d ms + 거리' % tx[4]['fly0'])
+    ok(tx[0] == 192 and tx[1] == 40 and tx[2] == 192 and tx[3] == 64 and tx[4]['fly0'] >= 400 and 0.4 <= tx[4]['w'] <= 0.6, '화살 그림 192 × 40(살대 · 살촉 · 깃) · 잔상 · 불티 그림이 있다 · 날아가는 시간 %d ms + 거리 · 화살의 길이 %.2f(v0.29: 병사 크기 — 0.28 까지 1.9)' % (tx[4]['fly0'], tx[4]['w']))
     COUNT = '''() => { var a = fxTex('arrow'), t = fxTex('trail'), e = fxTex('ember'), p = fxTex('puff'), n = { arrow: 0, trail: 0, flame: 0, ember: 0, puff: 0, top: 0, ord: 0 };
       FX.live.forEach(function (s) { var m = s.material.map; if (s.material.opacity < 0.05) return; if (m === a) { n.arrow++; n.ord = Math.max(n.ord, s.renderOrder); } else if (m === t) n.trail++; else if (m === R3.flame) n.flame++; else if (m === e) n.ember++; else if (m === p) n.puff++; }); return n; }'''
     def sample(js, times):

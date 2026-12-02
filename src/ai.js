@@ -55,6 +55,17 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
 }
 
 /* ---------- 부대 행동 ---------- */
+var CORPS_DO = { order: 75, morale: 85, search: 2, searchAp: 45 };      // v0.29(43) 군단의 내정: 치안이 이보다 낮으면 순찰 · 사기가 이보다 낮으면 훈련 · 한 도시에서 한 턴에 보내는 탐색의 수 · 탐색을 보낼 만한 행동력
+var AI_FIRE_STAY = 350, AI_TRANS_PATH = { zoc: 1, shy: 1 };      // v0.29: 불난 칸에 머물러 치는 수의 감점 · 수송대의 길(적 부대 옆과 남의 성 둘레를 피한다)
+/* v0.29(42) 불난 칸에 선 부대: 불 밖의 가장 가까운 칸으로 비키고, 비킬 데가 없으면 불을 끈다(소화 — 기력 10). 한 일이 있으면 true */
+function aiOutOfFire(u, rc) {
+  if (!alive(u) || u.done || u.status || !G.fires[K(u.c, u.r)] || uHas(u, '화신')) return false;
+  var eb = -1, ec = 1e9, k;
+  for (k in rc.stop) { k = +k; if (BAT[k] !== undefined || G.fires[k]) continue; if (rc.cost[k] < ec) { ec = rc.cost[k]; eb = k; } }
+  if (eb >= 0) { var c = eb % W, mv = unitMove(u, c, (eb - c) / W, rc); if (mv && mv.ok) { if (alive(u) && !u.done) unitWait(u); return true; } }
+  if (alive(u) && !u.done && u.morale >= PLOYS[3].cost) { var dz = unitPloy(u, PLOYS[3], { c: u.c, r: u.r }); if (dz && dz.ok) { jot('act', null, 0, 'ploy'); return true; } }
+  return false;
+}
 function aiUnitAct(u) {
   if (!alive(u) || u.done) return;
   var f = u.f, ai = u.ai || (u.ai = { mode: 'return' });
@@ -73,6 +84,7 @@ function aiUnitAct(u) {
   var rc = unitReach(u), k, c, r, i;
   var stops = [K(u.c, u.r)];
   for (k in rc.stop) { k = +k; if (BAT[k] === undefined && !G.fires[k]) stops.push(k); }
+  var onFire = !!G.fires[K(u.c, u.r)] && !uHas(u, '화신');      // v0.29(42): 지금 불 속에 서 있다
 
   // 1) 공격 기회
   var best = null, bv = 0, rg = uRange(u);
@@ -93,6 +105,7 @@ function aiUnitAct(u) {
         if (!ranged && e.status !== 'confuse') v -= estUU(e, u, 0.55, false) * 0.6;
         if (rg > 1 && ranged) v += 80;
         if (terr(c, r) === 'w') v -= 200;
+        if (onFire && s === 0) v -= AI_FIRE_STAY;                                           // v0.29(42): 불 속에 머물러 치는 것은 웬만하면 하지 않는다
         if (T && mode === 'attack') v -= hdist(c, r, T.c, T.r) * 4;
         if (v > bv) { bv = v; best = { kind: 'unit', u: e, k: k }; }
       }
@@ -103,7 +116,7 @@ function aiUnitAct(u) {
         var db = hdist(c, r, T.c, T.r);
         if (db < 1 || db > rg) continue;
         if (justOut(u)) continue;                                                          // 출진한 턴에는 거점을 칠 수 없다
-        var vb = 260 + durDmgUB(u) * 0.5 + (terr(c, r) === 'w' ? -150 : 0) + (db > 1 ? 60 : 0);
+        var vb = 260 + durDmgUB(u) * 0.5 + (terr(c, r) === 'w' ? -150 : 0) + (db > 1 ? 60 : 0) - (onFire && s === 0 ? AI_FIRE_STAY : 0);
         if (T.troops < 800) vb += 500;
         if (u.corps) vb += clamp((4500 - T.troops) / 2, 0, 1500);                           // 군단: 수비가 얇아진 성은 들판의 적보다 먼저 친다
         if (vb > bv) { bv = vb; best = { kind: 'base', b: T, k: k }; }
@@ -165,8 +178,8 @@ function aiUnitAct(u) {
     if (!gb) { unitWait(u); return; }
   }
   if (gb) { var gk = K(gb.c, gb.r); goalFn = function (kk) { return kk === gk; }; hint = [gb.c, gb.r, 0]; }
-  var path = longPath(u, goalFn, 0, hint);
-  if (!path) { ai.stuck = (ai.stuck || 0) + 1; if (ai.stuck > 3 && mode === 'attack') ai.mode = 'return'; unitWait(u); return; }
+  var path = longPath(u, goalFn, 0, hint, u.type === 'trans' ? AI_TRANS_PATH : null);      // v0.29(57): 수송대는 남의 성 둘레를 피해 간다
+  if (!path) { if (onFire && aiOutOfFire(u, rc)) return; ai.stuck = (ai.stuck || 0) + 1; if (ai.stuck > 3 && mode === 'attack') ai.mode = 'return'; unitWait(u); return; }
   var dest = -1;
   for (i = 0; i < path.length; i++) { k = path[i]; if (rc.stop[k] && (BAT[k] === undefined ? !G.fires[k] : i === path.length - 1)) dest = k; }      // v0.21: 지나가는 관문 칸에는 서지 않는다
   if (dest >= 0) {
@@ -175,7 +188,7 @@ function aiUnitAct(u) {
     if (!res.ok) { unitWait(u); return; }
     if (res.captured !== undefined || res.entered !== undefined) return;
     ai.stuck = 0;
-  } else ai.stuck = (ai.stuck || 0) + 1;
+  } else { if (onFire && aiOutOfFire(u, rc)) return; ai.stuck = (ai.stuck || 0) + 1; }      // v0.29(42): 갈 길로는 못 움직인다 — 불 밖으로 비키거나 끈다
   if (ai.stuck > 5 && mode === 'attack') ai.mode = 'return';
   if (alive(u)) unitWait(u);
 }
@@ -292,7 +305,7 @@ function aiInternal(f) {
     var fr = freeOfficers(b);
     for (i = 0; i < fr.length; i++) { os = idle(); if (!os.length || F.ap < AP.recruit) break; var frT = fr[i]; os.sort(function (a, c2) { return recruitChance(b, c2, frT) - recruitChance(b, a, frT) || c2.cha - a.cha || a.id - c2.id; }); cmdRecruit(b, os[0].id, frT.id); }
     // 순찰
-    if (b.order < 60 && b.gold >= COST.patrol + 40 && F.ap >= AP.patrol) { os = idle(); if (os.length) { os.sort(function (a, c2) { return Math.max(c2.war, c2.ldr) - Math.max(a.war, a.ldr); }); cmdPatrol(b, [os[0].id]); } }
+    if (b.order < (AISCOPE ? CORPS_DO.order : 60) && b.gold >= COST.patrol + 40 && F.ap >= AP.patrol) { os = idle(); if (os.length) { os.sort(function (a, c2) { return Math.max(c2.war, c2.ldr) - Math.max(a.war, a.ldr); }); cmdPatrol(b, [os[0].id]); } }
     // 개발 — 공사를 맡은 무장은 완공까지 묶이므로: 적이 가까우면 새로 짓지 않고, 싸움에 가장 쓸모 있는 둘은 남겨 두고, 한꺼번에 벌이는 공사 수를 줄인다
     var nOff = baseOfficers(b).length, building = b.plots.filter(function (p) { return p.fac && !p.fac.done; }).length;
     var keep = (nOff > 3 && DIR !== 'dev') ? baseOfficers(b).sort(function (a, c2) { return aiMilScore(c2) - aiMilScore(a); }).slice(0, 2) : [];
@@ -337,9 +350,14 @@ function aiInternal(f) {
       }
     }
     // 훈련
-    if (b.morale < 75 && b.troops >= 2000 && F.ap >= AP.train) { os = idle(); if (os.length) { os.sort(function (a, c2) { return c2.ldr - a.ldr; }); cmdTrain(b, [os[0].id]); } }
+    if (b.morale < (AISCOPE ? CORPS_DO.morale : 75) && b.troops >= 2000 && F.ap >= AP.train) { os = idle(); if (os.length) { os.sort(function (a, c2) { return c2.ldr - a.ldr; }); cmdTrain(b, [os[0].id]); } }
     // 탐색
-    if (F.ap >= 60 && chance(DIR === 'dev' ? 70 : 35)) { os = idle(); if (os.length >= 2) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdSearch(b, os[0].id); } }
+    if (!AISCOPE) { if (F.ap >= 60 && chance(35)) { os = idle(); if (os.length >= 2) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdSearch(b, os[0].id); } } }
+    else for (var sn = 0; sn < CORPS_DO.search; sn++) {                   // v0.29(43) 군단: 쉬는 무장이 둘 넘게 남았으면 탐색을 보낸다(한 명은 남긴다) — 0.28 까지 한 도시에 한 번, 행동력 60 이상일 때만
+      if (F.ap < CORPS_DO.searchAp || !chance(sn ? 60 : (DIR === 'dev' ? 100 : 70))) break;
+      os = idle(); if (os.length < 2) break;
+      os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdSearch(b, os[0].id);
+    }
     // 거래
     if (hasFac(b, 'market') && F.ap >= AP.trade) {
       if (b.food < b.troops * 0.35 && b.gold >= 600) cmdTrade(b, 'buy', Math.min(400, b.gold - 300));
@@ -613,6 +631,8 @@ function corpsSupply(cp) {
     if (troops < 2000 && !goods) continue;                                                // 보낼 것이 없다
     if (troops < 500) troops = Math.min(500, Math.floor(b.troops / 100) * 100);           // 물자만 보낼 때의 호위
     if (troops < 100) continue;
+    var plan = transPlan(b, idle[0].id, K(dest.c, dest.r), true);                          // v0.29(57): 안전한 길이 없으면 미루고 보고한다
+    if (plan && plan.near >= 0) { jot('shy', b, plan.near); continue; }
     var res = cmdDeploy(b, { type: 'trans', ids: [idle[0].id], troops: troops, food: Math.max(food, Math.min(b.food, Math.ceil(troops / 20) * 8)), gold: gold, cargo: cargo, toward: dest });
     if (res.ok) { res.unit.ai = { mode: 'supply', target: dest.id, home: b.id }; res.unit.corps = cp.id; }
   }
