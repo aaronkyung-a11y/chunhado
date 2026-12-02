@@ -165,11 +165,14 @@ def centre(b64):
     a = np.asarray(Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')).astype(np.float32); w = ink(a); d = np.where(w > 0.32, w, 0.0).sum(axis=0)
     c = np.cumsum(d); W = a.shape[1]; return float((d * np.arange(W)).sum() / d.sum()) / W, float(np.searchsorted(c, d.sum() * 0.03)) / W, 1 - float(np.searchsorted(c, d.sum() * 0.97)) / W
 new = json.load(open(os.path.join(DIST, 'artifact', 'data', 'scenes.json'), encoding='utf-8')); old = json.load(open(os.path.join(B.ROOT, '..', 'versions', 'chunhado-v0.18.scenes.json'), encoding='utf-8'))
-ch = sorted(k for k in new if new[k] != old.get(k)); cn = {k: centre(new[k]) for k in new}; co = {k: centre(old[k]) for k in ch}
+# v0.28: 초상의 색을 고쳐(84장) 지금 판의 그림은 0.18 과 견줄 수 없다 → '0.19 에서 다시 자른 것'은 0.19 의 그림(0.27 까지 그대로 썼다)으로 세고, 여백은 지금 판의 그림으로 잰다
+old19 = json.load(open(os.path.join(B.ROOT, '..', 'versions', 'chunhado-v0.19.scenes.json'), encoding='utf-8'))
+ch = sorted(k for k in old19 if old19[k] != old.get(k)); ch28 = sorted(k for k in new if new[k] != old19.get(k)); cn = {k: centre(new[k]) for k in new}; co = {k: centre(old[k]) for k in ch}
 far = lambda m, lo: sorted(k for k in m if m[k][0] >= lo)
-print('  다시 자른 장면 %d장:' % len(ch), ' '.join(ch)); print('  장합: %.2f(왼쪽 여백 %.2f · 오른쪽 %.2f) → %.2f(%.2f · %.2f)' % (co['zhanghe'] + cn['zhanghe']))
-ok(len(new) == 265 and sorted(new) == sorted(old) and len(ch) == 24 and 'zhanghe' in ch, '큰 그림 265장 가운데 24장을 다시 잘랐다(장합 포함) — 나머지 241장은 0.18과 글자까지 같다')
-ok(all(abs(cn[k][1] - cn[k][2]) < abs(co[k][1] - co[k][2]) - 0.03 for k in ch), '다시 자른 24장은 모두 좌우 여백의 차이가 줄었다')
+print('  다시 자른 장면 %d장:' % len(ch), ' '.join(ch)); print('  0.28 에서 색을 고치거나 다시 그린 장면 %d장' % len(ch28)); print('  장합: %.2f(왼쪽 여백 %.2f · 오른쪽 %.2f) → %.2f(%.2f · %.2f)' % (co['zhanghe'] + cn['zhanghe']))
+ok(len(new) == 265 and sorted(new) == sorted(old) and sorted(old19) == sorted(old) and len(ch) == 24 and 'zhanghe' in ch, '0.19: 큰 그림 265장 가운데 24장을 다시 잘랐다(장합 포함) — 나머지 241장은 0.18과 글자까지 같다')
+ok(60 <= len(ch28) <= 110 and all(k in ch28 for k in ('ganning', 'fengji', 'guanping', 'gongsunzan')) and not any(k in ch28 for k in ('caocao', 'zhaoyun', 'guanyu', 'zhangfei', 'lubu', 'zhugeliang')), '0.28: 색을 고치거나 다시 그린 %d장만 0.19 ~ 0.27 의 그림과 다르다(조조 · 조운 · 관우 · 장비 · 여포 · 제갈량은 그대로)' % len(ch28))
+ok(all(abs(cn[k][1] - cn[k][2]) < abs(co[k][1] - co[k][2]) - 0.03 for k in ch), '다시 자른 24장은 모두 좌우 여백의 차이가 줄었다(지금 판의 그림으로 잰다)')
 allold = {k: centre(old[k]) for k in old}
 ok(len(far(allold, 0.62)) == 6 and len(far(cn, 0.62)) == 0 and len(far(allold, 0.58)) == 22 and len(far(cn, 0.58)) == 5, '인물의 가로 중심이 0.62 넘는 그림 6 → 0장 · 0.58 넘는 그림 22 → 5장')
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]

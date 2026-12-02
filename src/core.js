@@ -1012,26 +1012,26 @@ function nearestCity(c, r) {
   for (var i = 0; i < G.bases.length; i++) { var b = G.bases[i]; if (b.kind !== 'city') continue; var d = hdist(c, r, b.c, b.r); if (d < bd) { bd = d; best = b; } }
   return best;
 }
-function checkFaction(f) {
+function checkFaction(f, byF, bid) {                  // v0.28: byF = 무너뜨린 세력(없으면 -1 — 뒤를 이을 사람이 없어 사라짐), bid = 마지막 거점
   if (f < 0) return;
   var F = G.factions[f];
   if (!F.alive) return;
   if (facBases(f).length > 0) return;
   F.alive = false;
-  var us = facUnits(f), i;
+  var us = facUnits(f), i, nFree = 0, nCap = 0, nCapBy = 0;
   for (i = 0; i < us.length; i++) {
     var u = us[i], nc = nearestCity(u.c, u.r);
-    for (var j = 0; j < u.off.length; j++) { var o = off(u.off[j]); o.unit = null; o.f = -1; o.st = 'free'; o.loc = nc.id; }
+    for (var j = 0; j < u.off.length; j++) { var o = off(u.off[j]); o.unit = null; o.f = -1; o.st = 'free'; o.loc = nc.id; nFree++; }
     removeUnit(u);
   }
   for (i = 0; i < G.officers.length; i++) {
     var p = G.officers[i];
-    if (p.f === f && (p.st === 'active' || p.st === 'travel')) { p.f = -1; p.st = 'free'; p.unit = null; p.loc = cityOf(p.loc); }
-    else if (p.f === f && p.st === 'captive') { p.f = -1; }
+    if (p.f === f && (p.st === 'active' || p.st === 'travel')) { p.f = -1; p.st = 'free'; p.unit = null; p.loc = cityOf(p.loc); nFree++; }
+    else if (p.f === f && p.st === 'captive') { p.f = -1; nCap++; if (byF !== undefined && byF >= 0 && p.capF === byF) nCapBy++; }
     if (p.st === 'captive' && p.capF === f) { releaseCaptive(p); }
   }
   logMsg(F.name + ' 세력이 멸망했다', undefined, undefined, f, 3);
-  ev({ t: 'fallen', f: f });
+  ev({ t: 'fallen', f: f, by: byF === undefined ? -1 : byF, b: bid === undefined ? -1 : bid, free: nFree, cap: nCap, capBy: nCapBy });      // free = 재야로 흩어진 무장 · cap = 사로잡힌 채 주인을 잃은 무장(그 가운데 capBy 명은 무너뜨린 세력이 잡고 있다)
   checkVictory();
 }
 function checkVictory() {
@@ -1061,9 +1061,24 @@ function releaseCaptive(o) {
   o.f = -1; o.st = 'free';
   if (hb.kind !== 'city') o.loc = nearestCity(hb.c, hb.r).id;
 }
+/* v0.28 옛 부하의 복귀: 포로로 잡혀 넘어갔던 사람(exF = 떠나온 세력, exTo = 넘어간 세력)을 옛 세력이 다시 사로잡으면 포로가 아니라 곧바로 그 세력의 무장이 된다.
+   넘어간 세력을 아직 섬기고 있을 때만이다(그 뒤 다른 세력으로 갔거나 재야가 됐으면 보통의 포로). 군주는 해당이 없다. 어느 세력에나 같은 규칙이다. */
+function comesBack(o, byF) { return o.exF !== undefined && o.exF === byF && o.f === o.exTo && byF >= 0 && !!G.factions[byF] && G.factions[byF].alive && !isLord(o); }
 function captureOfficer(o, byF, holdBase) {
+  if (comesBack(o, byF)) {
+    var was = o.f;
+    if (was >= 0 && G.factions[was].adv === o.id) G.factions[was].adv = -1;
+    o.unit = null; o.job = null; o.st = 'active'; o.f = byF; o.capF = -1; o.loc = holdBase.id; o.acted = true; o.loy = Math.max(o.loy || 0, 80);
+    delete o.exF; delete o.exTo; delete o.ask;
+    if (bondOf(o)) o.loy = 100;
+    pastNote(o);
+    logMsg(josa(o.n, '이가') + ' 옛 주군 ' + facName(byF) + '군으로 돌아옴 (' + holdBase.n + ')', holdBase.c, holdBase.r, byF, (byF === G.player || was === G.player) ? 2 : 0);
+    if (!G.aiOnly && (byF === G.player || was === G.player)) ev({ t: 'back', o: o.id, f: byF, from: was, c: holdBase.c, r: holdBase.r, b: holdBase.id });
+    return 'back';
+  }
   o.unit = null; o.st = 'captive'; o.capF = byF; o.loc = holdBase.id; o.acted = true;
   holdBase.captives.push(o.id);
+  return 'cap';
 }
 function fleeOfficer(o, c, r, exceptBase) {
   var nb = nearestOwnBase(o.f, c, r, exceptBase);
@@ -1089,15 +1104,14 @@ function destroyUnit(u, byF) {
   for (var i = 0; i < u.off.length; i++) {
     var o = off(u.off[i]);
     if (hold && !isLord(o) && chance(capP * (u._capMul || 1))) {
-      captureOfficer(o, byF, hold);
-      logMsg(o.n + ' 사로잡힘 (' + facName(byF) + ')', u.c, u.r, o.f, (u.f === G.player || byF === G.player) ? 2 : 0);
+      if (captureOfficer(o, byF, hold) === 'cap') logMsg(o.n + ' 사로잡힘 (' + facName(byF) + ')', u.c, u.r, o.f, (u.f === G.player || byF === G.player) ? 2 : 0);
     } else fleeOfficer(o, u.c, u.r);
   }
   logMsg(facName(u.f) + '의 ' + uName(u) + ' 궤멸', u.c, u.r, u.f, (u.f === G.player || byF === G.player) ? 2 : 0);
   ev({ t: 'dead', c: u.c, r: u.r });
   var f = u.f;
   removeUnit(u);
-  checkFaction(f);
+  checkFaction(f, byF, -1);
 }
 /* 병력 피해. 궤멸하면 true */
 function hurtUnit(u, dmg, byF, byUnit) {
@@ -1218,7 +1232,7 @@ function captureBase(b, u) {
   if (b.kind === 'city') b.order = Math.max(20, b.order - 25);
   addMerit(u, 300);
   enterBase(u, b);
-  checkFaction(old);
+  checkFaction(old, u.f, b.id);
   checkVictory();
   return lost;
 }
@@ -1702,6 +1716,8 @@ function cmdRecruit(b, id, tid, S) {
       t.job = null; t.loc = b.id; if (G.factions[from].adv === t.id) G.factions[from].adv = -1;
       for (var qi = 0; qi < G.officers.length; qi++) { var q = G.officers[qi]; if (q.f === from && q !== t && (q.st === 'active' || q.st === 'travel') && G.factions[from].lord !== q.id && q.loy < 100) q.loy = Math.min(100, q.loy + POACH.tighten); }   // 남은 무장들이 마음을 다잡는다(주군의 단속)
     }
+    if (t.st === 'captive' && t.f >= 0 && t.f !== b.owner && G.factions[t.f].alive) { t.exF = t.f; t.exTo = b.owner; }      // v0.28: 포로로 잡혀 넘어간다 — 떠나온 세력(exF)과 넘어간 세력(exTo)을 적어 둔다
+    else if (t.exTo !== undefined && t.exTo !== b.owner) { delete t.exF; delete t.exTo; }                                  //   그 뒤 또 다른 세력으로 가면 지운다
     t.st = 'active'; t.f = b.owner; t.capF = -1; t.unit = null; t.acted = true; t.loy = 70 + ri(0, 15); t.merit = Math.round(t.merit * 0.5); if (bondOf(t)) t.loy = 100;
     pastNote(t);                                                        // 섬겼던 세력을 적어 둔다(v0.11)
     o.merit += far ? 100 : 60;
@@ -2447,7 +2463,7 @@ function unitAttack0(u, t) {
         var held = b.captives.slice(); for (i = 0; i < held.length; i++) releaseCaptive(off(held[i]));
         logMsg(b.n + ' 수비대 궤멸 — 빈 거점이 되었다', b.c, b.r, old, 2);
         b.owner = -1; b.troops = 0; if (b.corps) b.corps = 0; b.dur = Math.max(b.dur, Math.round(b.maxDur * 0.3));
-        checkFaction(old);
+        checkFaction(old, u.f, b.id);
       }
       return res;
     }

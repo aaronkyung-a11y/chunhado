@@ -84,6 +84,8 @@ try:
         pg.locator('#tHelp').tap(); pg.wait_for_timeout(400); s0 = state(); back(); s1 = state()
         check("제목 화면에서 도움말을 연 채 '뒤로' → 도움말만 닫힘", s0['modal'] == '도움말' and s1['modal'] is None and s1['title'], [s0, s1])
         pg.locator('#tNew').tap(); pg.wait_for_timeout(350); pg.locator('#modal .row').nth(0).tap(); pg.wait_for_timeout(300); pg.locator('#modal [data-a=go]').tap(); pg.wait_for_timeout(900)
+        # v0.28: 첫 안내 창은 시작 영상(8초)이 걷힐 때 뜬다. 창이 막 바뀐 뒤 0.2초 안의 누름은 버리게 되어 있어(delegate 의 MPAINT), 뜨자마자 누르면 닫히지 않을 때가 있었다(회귀에서 한 번) → 뜬 지 0.3초 뒤에 누른다
+        pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=30000)
         pg.locator('#modal [data-a=close]').nth(0).tap(); pg.wait_for_timeout(800)
         pg.locator('#btnList').tap(); pg.wait_for_timeout(350); pg.locator('#modal .tabs button[data-v=off]').tap(); pg.wait_for_timeout(300); pg.locator('#modal .row[data-a=off]').nth(1).tap(); pg.wait_for_timeout(400)
         a = state(); back(); b = state(); back(); c = state()
@@ -105,6 +107,7 @@ try:
         check('인터넷이 없어도 음악(저장해 둔 title.mp3)과 효과음이 나옴', m['mode'] == 'file' and m['file'] == 'title' and m['paused'] is False and m['t'] > 0.5 and m['n'] == 30, m)
         pg.locator('#modal .dlg-h .x').tap(); pg.wait_for_timeout(300)
         pg.locator('#tNew').tap(); pg.wait_for_timeout(300); pg.locator('#modal .row').nth(0).tap(); pg.wait_for_timeout(300); pg.locator('#modal [data-a=go]').tap(); pg.wait_for_timeout(900)
+        pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=30000)      # v0.28: 위와 같은 까닭
         pg.locator('#modal [data-a=close]').nth(0).tap(); pg.wait_for_timeout(2500)
         m = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, paused: BGM.el ? BGM.el.paused : null, t: BGM.el ? BGM.el.currentTime : -1, date: dateStr() })')
         check('인터넷 없이 새 게임 시작 + 평시 음악', m['mode'] == 'file' and m['name'] == 'field' and m['paused'] is False and m['t'] > 0.3, m)
