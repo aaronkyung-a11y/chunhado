@@ -53,7 +53,8 @@ def play_out(pg, pick):
         name = pick(st); pg.locator('#duel .du-mv:has(b:text-is("%s"))' % name).first.tap()      # 이름이 꼭 같은 단추(풀이에 다른 수의 이름이 나온다)
     pg.wait_for_function('DU && DU.ended', timeout=15000); pg.wait_for_timeout(500)
 FIT = """(() => { var d = document.querySelector('#modal .dlg'), r = d ? d.getBoundingClientRect() : null; return r ? [Math.round(r.left) >= 0, Math.round(r.right) <= innerWidth, Math.round(r.bottom) <= innerHeight] : null; })()"""
-CMDS = """Array.prototype.map.call(document.querySelectorAll('#modal .cmds .cmd'), function (e) { return [e.getAttribute('data-a'), e.innerText.replace(/\\n+/g, ' | '), e.classList.contains('off'), e.scrollWidth <= e.clientWidth + 1]; })"""
+# v0.31: [항복 권고](도시가 하나 남은 세력의 창에 보인다 — 조건이 안 서면 꺼진 채 까닭을 적는다)는 tests/d48.py 가 본다. 여기서는 0.30 까지의 단추만 센다
+CMDS = """Array.prototype.filter.call(document.querySelectorAll('#modal .cmds .cmd'), function (e) { return e.getAttribute('data-a') !== 'yield'; }).map(function (e) { return [e.getAttribute('data-a'), e.innerText.replace(/\\n+/g, ' | '), e.classList.contains('off'), e.scrollWidth <= e.clientWidth + 1]; })"""
 ASKDLG = """(() => { var m = $('modal'); if (!MODAL) return null; var ks = m.querySelectorAll('.dk');
   return { head: m.querySelector('.dlg-h h2').textContent, say: (m.querySelector('.say') || {}).innerText || '', cards: Array.prototype.map.call(ks, function (e) { return [e.classList.contains('me'), e.innerText.replace(/\\n+/g, ' | '), e.scrollWidth <= e.clientWidth + 1]; }),
     btn: Array.prototype.map.call(m.querySelectorAll('.cmds .cmd'), function (e) { return [e.getAttribute('data-a'), e.innerText.replace(/\\n+/g, ' | ')]; }), text: m.querySelector('.dlg-b').innerText }; })()"""

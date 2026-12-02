@@ -511,5 +511,5 @@ var BIOS = {
 '손휴': '손권의 여섯째 아들로 오의 세 번째 황제. 손침을 없애고 학문을 일으켰다.',
 '손호': '오의 마지막 황제. 포악하여 나라를 잃었다.'
 };
-function kidBio(o) { return o.dad + '의 ' + (o.sex === 'f' ? '딸' : '아들') + '. ' + o.by + '년에 이 판에서 태어났다(사서에 없는 가상의 인물).'; }      // v0.23: 이 판에서 태어난 아이
+function kidBio(o) { return (o.mom ? josa(o.dad, '과와') + ' ' + o.mom : o.dad) + '의 ' + (o.sex === 'f' ? '딸' : '아들') + '. ' + o.by + '년에 이 판에서 태어났다(사서에 없는 가상의 인물).'; }      // v0.23: 이 판에서 태어난 아이
 function bioOf(o) { return (o && BIOS[o.n]) || (o && o.kid ? kidBio(o) : ''); }

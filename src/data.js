@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.30';
+var GAME_VERSION = 'v0.31';
 var SAVE_KEY = 'chunhado_save_v2';
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
 /* SHARE_URL 의 QR(33×33, 줄마다 16진수 · 왼쪽이 높은 자리). 주소를 바꾸면 다시 만들어야 한다(segno 로 만들고 OpenCV 로 읽어 확인) */
@@ -228,6 +228,73 @@ var PLOYS = [
    AI: 지력 aiInt 이상인 부대가 aiCalm% · aiAmbush% · aiDiscord% 로 쓴다(성공률이 aiMin% 이상일 때) */
 var PLOY_K = { calmBase: 50, calmInt: 1.5, ambush: 1.2, ambushConf: 30, discord: 0.8, discordMor: 8, aiInt: 70, aiCalm: 70, aiAmbush: 60, aiDiscord: 35, aiMin: 50 };
 var PLOY_FOE = [0, 1, 2, 5, 6];                                   // 적 부대를 고르는 계략(PLOYS 의 자리)
+
+/* v0.31 보물과 명마. k = 갈래(w 무기 · h 명마 · b 서책 · s 옥새) — 한 사람이 갈래마다 하나씩 가진다.
+   war · int · ldr · pol · cha = 가진 사람의 능력에 더하는 값(100 을 넘을 수 있다). 명마는 능력을 올리지 않는다 — 부대가 궤멸하거나 성이 떨어져도 사로잡히지 않는다(달아날 제 거점이 있을 때).
+   own = [[해, 이름], …]: 시대의 해 이하인 마지막 줄의 사람이 그 판에 살아 있으면 그가 쥐고 시작한다. 없으면 at 의 도시에 숨어 있다(탐색으로 찾는다). */
+var ITEMS = [
+  { id: 'w01', n: '방천화극',   k: 'w', war: 4, own: [[0, '여포']], at: '하비' },
+  { id: 'w02', n: '청룡언월도', k: 'w', war: 3, own: [[0, '관우']], at: '강릉' },
+  { id: 'w03', n: '장팔사모',   k: 'w', war: 3, own: [[0, '장비']], at: '강주' },
+  { id: 'w04', n: '자웅일대검', k: 'w', war: 2, own: [[0, '유비']], at: '성도' },
+  { id: 'w05', n: '의천검',     k: 'w', war: 3, own: [[0, '조조']], at: '허창' },
+  { id: 'w06', n: '청강검',     k: 'w', war: 3, own: [[208, '조운']], at: '양양' },
+  { id: 'w07', n: '고정도',     k: 'w', war: 2, own: [[0, '손견'], [192, '손책'], [200, '손권']], at: '오' },
+  { id: 'w08', n: '쌍철극',     k: 'w', war: 3, own: [[0, '전위']], at: '완' },
+  { id: 'w09', n: '철척사모',   k: 'w', war: 2, own: [[0, '정보']], at: '시상' },
+  { id: 'w10', n: '대부',       k: 'w', war: 2, own: [[0, '서황']], at: '홍농' },
+  { id: 'w11', n: '삼첨도',     k: 'w', war: 2, own: [[0, '기령']], at: '수춘' },
+  { id: 'w12', n: '유성추',     k: 'w', war: 2, own: [[0, '왕쌍']], at: '천수' },
+  { id: 'h01', n: '적토',       k: 'h', own: [[0, '여포'], [199, '관우']], at: '무위' },
+  { id: 'h02', n: '적로',       k: 'h', own: [[201, '유비']], at: '신야' },
+  { id: 'h03', n: '절영',       k: 'h', own: [[0, '조조']], at: '진류' },
+  { id: 'h04', n: '대완마',     k: 'h', own: [], at: '안정' },
+  { id: 'b01', n: '맹덕신서',   k: 'b', int: 2, own: [[196, '조조']], at: '업' },
+  { id: 'b02', n: '손자병법',   k: 'b', ldr: 3, own: [], at: '건업' },
+  { id: 'b03', n: '태평요술',   k: 'b', int: 3, own: [[0, '장각']], at: '남피' },
+  { id: 'b04', n: '병법이십사편', k: 'b', ldr: 3, own: [[207, '제갈량']], at: '한중' },
+  { id: 'b05', n: '춘추좌씨전', k: 'b', int: 2, own: [[0, '관우']], at: '평원' },
+  { id: 'b06', n: '둔갑천서',   k: 'b', int: 3, own: [[0, '좌자']], at: '여강' },
+  { id: 'b07', n: '육도삼략',   k: 'b', ldr: 2, own: [], at: '북해' },
+  { id: 'b08', n: '전국책',     k: 'b', pol: 3, own: [], at: '장안' },
+  { id: 's01', n: '옥새',       k: 's', cha: 5, own: [[191, '손견'], [193, '원술'], [199, '조조'], [220, '조비'], [226, '조예']], at: '낙양' }
+];
+var ITEM_KIND = { w: '무기', h: '명마', b: '서책', s: '옥새' };
+var ITEM_STATS = [['war', '무력'], ['int', '지력'], ['ldr', '통솔'], ['pol', '정치'], ['cha', '매력']];
+/* find = 숨은 보물이 있는 도시에서 탐색 한 번에 찾을 확률(%, 안력은 두 배 — 숨은 인재를 찾지 못했을 때 굴린다) · give = 하사하면 오르는 충성 · take = 회수하면 내리는 충성(인연이 있으면 내리지 않는다) */
+var ITEM_K = { find: 30, give: 12, take: 20 };
+
+/* v0.31 결혼과 의형제: gold · ap = 맺는 데 드는 금(두 사람이 있는 성) · 행동력 · merit = 의형제를 맺을 수 있는 공적(군주는 따지지 않는다) · age = 혼인할 수 있는 나이
+   sup = 곁에서 거들 때의 피해(그 부대 통상 공격의 배수) · wedP = 부부에게 한 해에 아이가 태어날 확률(%) · wifeMax = 그때 아내의 나이 · momSk = 어머니의 특기를 물려받을 확률(%p, 아버지의 것 다음)
+   aiP = AI 세력이 해가 바뀔 때 한 쌍을 맺어 줄 확률(%) · aiGold = 그때 성에 있어야 하는 금(gold 의 배수) */
+var TIE_K = { gold: 1000, ap: 20, merit: 1200, age: 15, sup: 0.25, wedP: 25, wifeMax: 45, momSk: 20, aiP: 30, aiGold: 3 };
+var TIE_NAME = { sworn: '의형제', wed: '부부' };
+
+/* v0.31 싸움터의 설전: ask 드는 기력 · refuse 응하지 않은 부대의 기력 손실 · 응할 확률 = accBase + (상대 지력 − 내 지력) × accK(5 ~ 95)
+   morLose · koMor 진 부대의 기력 손실(말문이 막혔을 때 koMor) · morWin 이긴 부대의 기력 · conf 진 부대가 혼란에 빠질 확률(%, 말문이 막혔으면 반드시) · confTurns 그 기간(턴) · merit · drawMerit 공적
+   AI: 지력이 aiMinInt 이상이고 상대보다 aiLead 넘게 높으며 기력이 ask + aiMorale 이상일 때 aiAsk% 로 건다
+   빼가기 막기: hold = 1 이면 켠다(0 이면 0.30 까지처럼 바로 떠난다 — 화면 시험이 끈다) · holdHp = 권하러 온 사람의 버티는 힘이 100 이 되는 등용 확률(높을수록 버틴다) · holdLoy = 붙잡힌 무장의 충성 · holdMerit = 붙잡은 사람의 공적 */
+var TALK_K = { ask: 10, refuse: 5, accBase: 50, accK: 3, morLose: 20, koMor: 30, morWin: 5, conf: 30, confTurns: 1, merit: 60, drawMerit: 20,
+  aiAsk: 25, aiLead: 5, aiMinInt: 80, aiMorale: 30, hold: 1, holdHp: 50, holdLoy: 10, holdMerit: 60 };
+/* v0.31 항복 권고: cities = 이만큼의 도시만 남은 세력에게 · ratio = 우리 병력이 저쪽의 몇 배 이상
+   받아들일 확률 = base + (힘의 비 − ratio) × perRatio(powHi 까지) + (사신의 매력 − 70) × envoyK, hi 까지 · talkMin 부터 설전으로 담판 · talkHp(등용 · 담판의 설전과 같은 꼴)
+   cool = 거절당한 뒤 다시 권할 때까지(턴) · refuse = 거절당하면 내리는 우호 · loy = 항복한 무장의 충성 · merit = 사신의 공적 */
+var YIELD_K = { cities: 1, ratio: 5, base: 10, perRatio: 2, powHi: 20, envoyK: 0.4, hi: 40, talkMin: 10, talkHp: 60, cool: 9, refuse: 15, loy: 70, merit: 300 };
+
+/* v0.31 기술 연구. type = 바뀌는 병종 · lv = 그 병종의 몇째 단계 · need = 먼저 마쳐야 하는 연구 · fac = 시작하는 도시에 있어야 하는 시설 · gold · turns = 드는 금 · 걸리는 턴 · unit = 마친 뒤의 병종 이름 · sol = 병사 그림(soldiers.js 의 열쇠) */
+var TECHS = [
+  { id: 'xbow',   n: '강노',   type: 'bow',     lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '강노병', sol: 'bow1',     desc: '노병의 피해 +10%' },
+  { id: 'rep',    n: '연노',   type: 'bow',     lv: 2, need: 'xbow', fac: 'smithy', gold: 3500, turns: 18, unit: '연노병', sol: 'bow2', desc: '노병이 쏜 뒤 35% 확률로 한 번 더 쏜다(0.5배)' },
+  { id: 'armor',  n: '기갑',   type: 'cav',     lv: 1, fac: 'stable',   gold: 2500, turns: 15, unit: '철기병', sol: 'cav1',     desc: '기병이 받는 피해 -10%' },
+  { id: 'pike',   n: '장창',   type: 'spear',   lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '장창병', sol: 'spear1',   desc: '창병이 기병에게 주는 피해 +10%, 기병에게 받는 피해 -10%' },
+  { id: 'shield', n: '큰방패', type: 'halberd', lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '대순병', sol: 'halberd1', desc: '극병이 노병에게 받는 피해 -25%' },
+  { id: 'treb',   n: '벽력거', type: 'ram',     lv: 1, fac: 'workshop', gold: 3500, turns: 18, unit: '벽력거', sol: 'ram1',     desc: '충차가 두 칸 밖에서 친다(반격을 받지 않는다). 두 칸 밖에서 칠 때 성의 내구 피해는 0.6배' }
+];
+/* 곱과 확률: xbow 노병의 피해 · rep 한 번 더 쏠 확률(%) · repMul 그 피해 · armor 기병이 받는 피해 · pikeAtk · pikeDef 창병 대 기병 · shield 극병이 노병에게 받는 피해 · trebRange 사거리 · trebMul 두 칸 밖에서 칠 때 내구 피해
+   AI: aiFrom 턴부터, 그 시설이 있는 도시의 금이 값의 aiGold 배 이상일 때 aiOrder 의 차례로 — 하나를 마치면 aiGap 턴을 쉰 뒤에 다음 것을 시작한다
+       (쉬지 않으면 모든 세력이 123턴에 여섯 가지를 다 마친다 — 재 본 값. 쉬면 가장 빠른 세력이 213턴) */
+var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 2, trebMul: 0.6,
+  aiFrom: 36, aiGold: 2, aiGap: 18, aiOrder: ['xbow', 'armor', 'pike', 'shield', 'rep', 'treb'] };
 
 /* 인연: 군주와 깊은 사이인 무장(군주 이름 → { 무장 이름: 사이 }). 그 군주를 모시는 동안 충성이 100 에서 내려가지 않는다.
    v0.23: 군주가 바뀌어도 새 군주가 선대와 한집안이면 선대의 인연이 이어진다(혈연 · 인척은 그대로, 의형제 · 심복은 '세신') — core.js 의 bondUnder

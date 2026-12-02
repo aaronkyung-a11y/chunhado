@@ -1024,7 +1024,7 @@ function solDrop(o) {
 /* 부대의 병사들을 세운다(병과 · 병사 수가 그대로면 아무것도 하지 않는다) */
 function solBuild(o, u) {
   if (typeof SOLDIERS === 'undefined') return;
-  var type = u.type, name = SOLDIERS[type] ? type : 'sword', n = solCount(type, u.troops), nv = SOLDIERS[name + '_v'] ? solVehicles(type, u.troops) : 0, key = name + '|' + n + '|' + nv, i;
+  var type = u.type, tkS = typeof techTop === 'function' ? techTop(u.f, type) : null /* v0.31: 기술 연구로 바뀐 병종의 그림 */, name = (tkS && SOLDIERS[tkS.sol]) ? tkS.sol : (SOLDIERS[type] ? type : 'sword'), n = solCount(type, u.troops), nv = SOLDIERS[name + '_v'] ? solVehicles(type, u.troops) : 0, key = name + '|' + n + '|' + nv, i;
   if (o.sol && o.sol.key === key) return;
   var old = o.sol, form = old ? old.form : 'march', dir = old ? old.dir : null, walk = old && !old.morphing ? old.mat.uniforms.uWalk.value : 0, frame = old ? old.mat.uniforms.uFrame.value : 0;      // 대형을 바꾸던 중이었으면(그 걸음은 옛 메시의 것) 새 메시는 곧바로 새 대형에 선다
   solDrop(o);
