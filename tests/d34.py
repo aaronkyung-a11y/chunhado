@@ -165,7 +165,7 @@ def steps(pg):
     fire = sample(d2.act(2, 0, 'fire'), (420, 620, 900))
     print('      화계:', fire)
     toast = pg.evaluate('$("toast").textContent')      # v0.26: 떨어졌을 때 까닭을 알 수 있게 그때의 알림 글도 남긴다(0.26 의 전체 회귀에서 한 번 불길 0으로 떨어졌고, 다시 돌리면 붙었다)
-    if '성공' in toast:
+    if '화계 성공' in toast:                          # v0.30: 실패한 판의 알림("화계 실패 (성공률 87%)")에도 '성공'이라는 글자가 들어 있어 실패한 판에서 불길을 세다 떨어졌다 — '화계 성공'으로 본다
         ok(max(f['flame'] for f in fire) >= 4 and max(f['ember'] for f in fire) >= 1 and max(f['puff'] for f in fire) >= 1, '화계: 불길 여럿 · 불티 · 연기 %s [알림: %s]' % (fire, toast[:60]))
     else: print('      (화계가 실패한 판 — 불길은 보지 않는다: %s)' % pg.evaluate('$("toast").textContent'))
     fz = pg.evaluate('''() => { var k = K(S.f[0] + 3, S.f[1] + 2); G.fires[k] = 3; UI.dirty = true; syncScene(); var g = R3.fires[k]; var r = g ? { n: g.children.length, smoke: g.children.filter(function (c) { return c.userData.smoke; }).length } : null; delete G.fires[k]; UI.dirty = true; syncScene(); return r; }''')

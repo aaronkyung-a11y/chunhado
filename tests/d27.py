@@ -79,7 +79,7 @@ def steps(pg):
     put(T['cv'], tf[0], T['d'], tf[1]); n = tnote()
     ok('숲의 적 −15%' in n and '기병 · 험한 땅 −15%' in n and '내 피해 −28%' in n, '기병이 숲의 적을: ' + n)
     acts = pg.evaluate('Array.prototype.map.call(document.querySelectorAll("#sheet .acts .act"), function (e) { return e.innerText.replace(/\\n+/g, " | "); })')
-    ok(any('숲에서는 불가' in a for a in acts), '숲의 적에게는 기병 전법을 쓸 수 없다(전과 같다) — %s' % [a for a in acts if '불가' in a][:1])
+    ok(not any('숲에서는 불가' in a for a in acts) and sum(1 for a in acts if any(n in a for n in ('축출', '관진', '유린')) and '불가' not in a) == 3, 'v0.30: 숲의 적에게도 기병 전법을 쓸 수 있다(덜 통할 뿐 — 0.29 까지는 "숲에서는 불가") — %s' % [a for a in acts if '축출' in a][:1])
     B.shot(pg, 'y3_cav_forest', 200)
     # (라) 노병: 두 칸 밖의 숲 속 적
     far = pg.evaluate('''(() => { for (var r = 60; r < 150; r++) for (var c = 100; c < 200; c++) { if (terr(c, r) !== 'f' || MC[0][K(c, r)] >= 99 || UAT[K(c, r)] || BAT[K(c, r)] !== undefined || PAT[K(c, r)]) continue; for (var dc = -2; dc <= 2; dc++) for (var dr = -2; dr <= 2; dr++) { var c2 = c + dc, r2 = r + dr; if (hdist(c, r, c2, r2) !== 2 || terr(c2, r2) !== 'p' || ELV[K(c2, r2)] !== ELV[K(c, r)] || UAT[K(c2, r2)] || BAT[K(c2, r2)] !== undefined || PAT[K(c2, r2)]) continue; return [[c2, r2], [c, r]]; } } return null; })()''')

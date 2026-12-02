@@ -50,7 +50,7 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, toward: toward });
   if (!res.ok) return null;
   res.unit.ai = ai;
-  if (AISCOPE) res.unit.corps = AISCOPE.id;
+  if (AISCOPE) { res.unit.corps = AISCOPE.id; if (type !== 'trans') res.unit.morale = Math.min(100, res.unit.morale + corpsLeadMor(corpsLead(AISCOPE))); }      // v0.30: 군단장의 통솔
   return res.unit;
 }
 
@@ -137,6 +137,17 @@ function aiUnitAct(u) {
     var tgt = { kind: 'unit', u: tg, c: tg.c, r: tg.r };
     // v0.16: 일기토를 건다(주장의 무력이 높고 상대와 겨룰 만할 때)
     if (DUEL_K.aiAsk > 0 && aiWantsDuel(u, tg) && chance(DUEL_K.aiAsk) && aiChallenge(u, tg)) return;
+    // v0.30 새 계략: 곁의 아군이 혼란 · 위보에 걸렸으면 진정 / 숲 · 구릉에 서 있고 대상이 곁이면 복병 / 대상 곁에 제 편이 있으면 이간
+    if (uInt(u) >= PLOY_K.aiInt && u.morale >= 30) {
+      var nw = [[PLOYS[4], PLOY_K.aiCalm, { c: u.c, r: u.r }], [PLOYS[5], PLOY_K.aiAmbush, null], [PLOYS[6], PLOY_K.aiDiscord, null]];
+      for (var ni = 0; ni < nw.length; ni++) {
+        var npl = nw[ni][0], nts = ployTargets(u, npl), nt = nw[ni][2];
+        if (!nts.length || u.morale < npl.cost + 15) continue;
+        if (!nt) { for (i = 0; i < nts.length; i++) if (nts[i].u === tg) nt = nts[i]; }
+        if (!nt || ployChance(u, npl, nt.u || null) < PLOY_K.aiMin || !chance(nw[ni][1])) continue;
+        aiReport(u, unitPloy(u, npl, nt), nt.u || u); return;
+      }
+    }
     // 계략
     if (uInt(u) >= 78 && u.morale >= 30 && hdist(u.c, u.r, tg.c, tg.r) <= ployRange(u) && chance(30)) {
       var pl = (!tg.status && chance(50)) ? PLOYS[1] : PLOYS[0];
@@ -329,6 +340,7 @@ function aiInternal(f) {
     }
     // 징병
     var cap = Math.min(45000, 10000 + baseOfficers(b).length * 3500);
+    if (!AISCOPE && diffAI(f)) cap = Math.round(cap * diffOf().draft);      // v0.30 난이도
     if (DIR === 'dev') { if (!threatened) cap = Math.min(cap, 8000); }            // 내정: 지킬 만큼만
     else if (!DIR && !threatened && !aiIsFront(f, b)) cap = Math.min(cap, 8000);      // 군비·공격·지원: 전선이 아니어도 한도까지 모은다
     if (hasFac(b, 'barracks') && b.gold >= COST.draft + 80 && b.order >= 55 && b.troops < cap && b.food >= Math.ceil((b.troops + 2500) / 60) * 10 && F.ap >= AP.draft) {
@@ -398,6 +410,8 @@ function aiTargets(f, b) {
   ADJ[b.id].forEach(function (e) { add(e.to, e.len); });
   return out;
 }
+/* AI 세력이 남의 거점을 치러 나설 때 바라는 병력: 수비 × mul + 2,500(관문 +1,500). v0.30: 난이도의 need 를 곱한다 — 대상이 누구든 같다 */
+function aiNeed(f, T, def, mul) { var n = def * mul + 2500 + (T.kind === 'gate' ? 1500 : 0); return diffAI(f) ? n * diffOf().need : n; }
 function aiOffense(f) {
   var F = G.factions[f], cities = aiCities(f);
   for (var ci = 0; ci < cities.length; ci++) {
@@ -421,7 +435,7 @@ function aiOffense(f) {
         if (ramp && othersOnPlayer(f)) continue;                     //   한 번에 한 세력만 플레이어를 치러 온다
         var def = T.troops, mul = aiNeedMul(f, T.owner);
         enemyUnitsNear(f, T.c, T.r, 3).forEach(function (e) { if (e.f === T.owner) def += e.troops; });
-        need = AISCOPE ? corpsNeed(corpsDef(T), len, T) : def * mul + 2500 + (T.kind === 'gate' ? 1500 : 0);
+        need = AISCOPE ? corpsNeed(corpsDef(T), len, T) : aiNeed(f, T, def, mul);
         if (!AISCOPE && avail >= 12000 && avail < need && aiFacTroops(f) >= def * 4 * mul / 1.25 && chance(50)) need = avail;   // 국력이 압도적이면 파상 공세(완충 기간에는 문턱도 함께 높다)
         sc = 50 - def / 400 - len * 0.5 + (T.kind === 'city' ? 15 : 0) + (T.sz === 'L' ? 8 : 0);      // v0.8.1: 플레이어의 성에 주던 가산점(+3)을 없앰
         if (!AISCOPE && dipAimOf(f) === T.owner) { sc += DIP_K.aimScore; need *= DIP_K.aimNeed; }      // v0.16: 동맹의 청을 받아 먼저 노리는 상대

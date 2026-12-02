@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.29';
+var GAME_VERSION = 'v0.30';
 var SAVE_KEY = 'chunhado_save_v2';
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
 /* SHARE_URL 의 QR(33×33, 줄마다 16진수 · 왼쪽이 높은 자리). 주소를 바꾸면 다시 만들어야 한다(segno 로 만들고 OpenCV 로 읽어 확인) */
@@ -36,15 +36,32 @@ var ROAD_COST = [2, 2, 2];      // 길의 칸값: 보병 · 기병 · 수레. v0
 var ZONE_R = 2;
 var TERRAIN_NAME = { p: '평지', f: '숲', h: '구릉', d: '황무지', w: '강', m: '산', s: '바다', x: '변경' };
 var TERRAIN_DESC = {
-  p: '이동이 쉽다. 기병이 평지의 적을 치면 +10%.', f: '이동이 느리다. 받는 피해 -15%(화살은 -15% 더). 기병은 -15%, 기병 전법 불가.', h: '이동이 느리다. 받는 피해 -15%. 기병은 -15%.',
-  d: '조금 느리다.', w: '건너는 데 이동력이 많이 든다. 물 위에서는 공격 -30%, 받는 피해 +20%.', m: '지나갈 수 없다.', s: '지나갈 수 없다.', x: '지나갈 수 없다.'
+  p: '이동이 쉽다. 기병이 평지의 적을 치면 +10%, 기병 전법은 10% 더 세고 잘 통한다(+5).', f: '이동이 느리다(기병은 더 느리다). 받는 피해 -15%(화살은 -15% 더). 기병은 -15%, 기병 전법은 덜 통한다(-10).', h: '이동이 느리다(기병은 더 느리다). 받는 피해 -15%. 기병은 -15%.',
+  d: '조금 느리다.', w: '건너는 데 이동력이 많이 든다. 물 위에서는 공격 -30%, 받는 피해 +20%. 기병 전법은 쓸 수 없다.', m: '지나갈 수 없다.', s: '지나갈 수 없다.', x: '지나갈 수 없다.'
 };
 /* 지형이 싸움에 미치는 값(v0.15)
    ELEV_K: 높이 한 단(지도 높이 0.1) 차이에 피해 ±step, max 단까지
    TERR_K: cover 숲 · 구릉의 적 / forestShot 숲 속의 적을 쏠 때 더 / riverDef 강 위의 적 / riverAtk 강 위에서 칠 때 / cavPlain 기병이 평지에서 평지의 적을 / cavRough 기병이 숲 · 구릉에서, 또는 숲 · 구릉의 적을 */
 var ELEV_K = { step: 0.06, max: 3 };
-var TERR_K = { cover: 0.85, forestShot: 0.85, riverDef: 1.2, riverAtk: 0.7, cavPlain: 1.10, cavRough: 0.85 };
+var TERR_K = { cover: 0.85, forestShot: 0.85, riverDef: 1.2, riverAtk: 0.7, cavPlain: 1.10, cavRough: 0.85,
+  cavTacPlain: 1.10, cavTacOpen: 5, cavTacForest: -10 };      // v0.30 기병 전법: 평지에서 평지의 적에게 피해 ×cavTacPlain · 성공률 +cavTacOpen / 내가 숲이거나 적이 숲이면 성공률 cavTacForest(쓸 수는 있다) / 강 위에서, 강 위의 적에게는 못 쓴다(noRiver)
 
+/* v0.30 관직: 공적 RANK_STEP 마다 한 품계, 품계마다 지휘 한도 +RANK_CAP(0.29 까지의 '공적 400마다 +500, 6000까지'와 같은 값). 군주는 관직이 아니라 작위(TITLES — [도시 수 이상, 이름], 표시뿐) */
+var RANKS = ['무관', '사마', '도위', '교위', '중랑장', '비장군', '편장군', '아문장군', '정로장군', '진군장군', '전장군', '거기장군', '대장군'];
+var RANK_STEP = 400, RANK_CAP = 500;
+var TITLES = [[20, '황제'], [12, '왕'], [7, '공'], [4, '주목'], [2, '자사'], [0, '태수']];
+/* v0.30 태수: 능력이 70 을 넘는 만큼 × k(lo ~ hi) — 정치 → 금 · 병량 수입, 통솔 → 성의 방어. 매력이 chaOrder 이상이면 징병으로 깎이는 치안이 orderCut 만큼 덜하다 */
+var GOV_K = { k: 0.004, lo: 0, hi: 0.12, chaOrder: 80, orderCut: 3 };      // lo 0: 깎이지는 않는다(능력이 70 아래인 태수는 덤이 없을 뿐)
+/* v0.30 군단장: 지력이 intFrom 을 넘는 만큼 ÷ intDiv 를 군단의 행동력에(매력 ÷ 5 에 더해) · 통솔이 ldrFrom 을 넘는 만큼 ÷ ldrDiv(morMax 까지)를 군단이 내는 부대의 기력에 */
+var CORPS_LEAD = { intFrom: 60, intDiv: 5, ldrFrom: 70, ldrDiv: 5, morMax: 6 };
+/* v0.30 난이도: 플레이어가 있는 판의 AI 세력에게만 건다. inc = 금 · 병량 수입의 곱 · draft = 징병 수의 곱 · need = 남의 거점을 치러 나설 때 바라는 병력의 곱(작을수록 일찍 나선다 — 대상이 플레이어든 아니든 같다)
+   recruit · ploy = 내(플레이어) 등용 · 계략의 성공률에 더하는 값(%p). 전투 피해의 셈은 난이도와 상관없다. G.diff 가 없으면(옛 저장) 보통 */
+var DIFF = {
+  easy:   { name: '쉬움',   inc: 0.85, draft: 0.85, need: 1.15, recruit: 5, ploy: 5 },
+  normal: { name: '보통',   inc: 1,    draft: 1,    need: 1,    recruit: 0, ploy: 0 },
+  hard:   { name: '어려움', inc: 1.2,  draft: 1.2,  need: 0.9,  recruit: 0, ploy: 0 }
+};
+var DIFF_ORDER = ['easy', 'normal', 'hard'];
 /* 다른 세력의 무장 등용(v0.9). 성공률 = base + (담당 매력−50)×cha + (담당 정치−50)×pol + (내 군주 매력 − 그쪽 군주 매력)×lord − (대상 충성−loy0)×loyK
    + 논객 talker + 대상이 내 군주와 인연이면 bond.  0~max%.  충성이 wall 이상이거나 제 주군과 인연이 있으면 0.
    이 성공률은 '그 달에 응할 확률'이다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번만 권할 수 있다.
@@ -155,9 +172,9 @@ var TACTICS = {
     { id: 'nansa',  name: '전우', han: '箭雨', tag: '주위의 적도 맞음', cost: 20, mult: 1.0, splash: true, need: 'A', great: { side: 0.8 }, fx: '주위의 적에게도 피해 60%', gfx: '주위의 적에게도 피해 80%', desc: '대상과 그 주위의 적을 함께 공격한다(주위 60%). 대성공이면 주위 80%.' }
   ],
   cav: [
-    { id: 'dolgyeok', name: '축출', han: '逐出', tag: '밀어내고 전진', cost: 10, mult: 1.25, push: 1, follow: true, need: 'C', noForest: true, great: { push: 2 }, fx: '적을 한 칸 밀어내고 그 자리로 전진', gfx: '두 칸 밀어내며 전진', desc: '적을 밀어내고 그 자리로 전진한다. 대성공이면 두 칸.' },
-    { id: 'dolpa',    name: '관진', han: '貫陣', tag: '뚫고 지나감 · 반격 없음', cost: 15, mult: 1.1, pass: true, noCounter: true, need: 'B', noForest: true, great: { moraleDmg: 15 }, fx: '적을 뚫고 반대편으로. 반격을 받지 않는다', gfx: '적 기력 -15', desc: '적을 뚫고 반대편으로 빠져나간다. 반격을 받지 않는다. 대성공이면 적 기력 -15.' },
-    { id: 'doljin',   name: '유린', han: '蹂躪', tag: '두 칸 밀고 혼란', cost: 20, mult: 1.5, push: 2, follow: true, confuse: 0.2, need: 'A', noForest: true, great: { confuse: 0.5 }, fx: '두 칸 밀어내며 전진. 혼란(기본 20%)', gfx: '혼란 확률이 기본 50%로', desc: '적을 두 칸 밀어내며 큰 피해. 혼란(기본 20%, 상대의 지력·통솔이 높으면 낮아진다). 대성공이면 기본 50%.' }
+    { id: 'dolgyeok', name: '축출', han: '逐出', tag: '밀어내고 전진', cost: 10, mult: 1.25, push: 1, follow: true, need: 'C', noRiver: true, great: { push: 2 }, fx: '적을 한 칸 밀어내고 그 자리로 전진', gfx: '두 칸 밀어내며 전진', desc: '적을 밀어내고 그 자리로 전진한다. 대성공이면 두 칸.' },
+    { id: 'dolpa',    name: '관진', han: '貫陣', tag: '뚫고 지나감 · 반격 없음', cost: 15, mult: 1.1, pass: true, noCounter: true, need: 'B', noRiver: true, great: { moraleDmg: 15 }, fx: '적을 뚫고 반대편으로. 반격을 받지 않는다', gfx: '적 기력 -15', desc: '적을 뚫고 반대편으로 빠져나간다. 반격을 받지 않는다. 대성공이면 적 기력 -15.' },
+    { id: 'doljin',   name: '유린', han: '蹂躪', tag: '두 칸 밀고 혼란', cost: 20, mult: 1.5, push: 2, follow: true, confuse: 0.2, need: 'A', noRiver: true, great: { confuse: 0.5 }, fx: '두 칸 밀어내며 전진. 혼란(기본 20%)', gfx: '혼란 확률이 기본 50%로', desc: '적을 두 칸 밀어내며 큰 피해. 혼란(기본 20%, 상대의 지력·통솔이 높으면 낮아진다). 대성공이면 기본 50%.' }
   ]
 };
 /* 옛 이름 → id (v0.17 까지의 저장에 남은 지난 열흘의 기록을 다시 보여 줄 때) */
@@ -201,8 +218,16 @@ var PLOYS = [
   { id: 'fire',    name: '화계', cost: 10, desc: '인접한 칸에 불을 지른다. 불 위의 부대는 매 턴 피해를 입는다.' },
   { id: 'confuse', name: '교란', cost: 15, desc: '적 부대를 혼란시켜 20일 동안 행동하지 못하게 한다.' },
   { id: 'rumor',   name: '위보', cost: 15, desc: '거짓 소식으로 적 부대를 20일 동안 본거지 쪽으로 물러나게 한다.' },
-  { id: 'douse',   name: '소화', cost: 10, desc: '자신과 주위 칸의 불을 끈다.' }
+  { id: 'douse',   name: '소화', cost: 10, desc: '자신과 주위 칸의 불을 끈다.' },
+  /* v0.30: base · mul 이 있으면 성공률 = base + (내 지력 − 상대 지력) × mul. foe = 적 부대를 고르는 계략(대상 창에 뜬다) */
+  { id: 'calm',    name: '진정', cost: 10, desc: '곁(한 칸)에 선 아군 부대들의 혼란 · 위보를 푼다.' },
+  { id: 'ambush',  name: '복병', cost: 15, base: 50, mul: 1.5, foe: true, desc: '숲 · 구릉에 숨어 있다가 곁의 적을 기습한다. 통하면 통상 공격의 1.2배를 반격 없이 주고, 적이 혼란에 빠지기도 한다.' },
+  { id: 'discord', name: '이간', cost: 20, base: 35, mul: 1.5, foe: true, desc: '적 부대를 속여 곁에 선 제 편을 치게 한다. 맞은 부대와 속은 부대 모두 기력이 떨어진다.' }
 ];
+/* v0.30 새 계략의 숫자: 진정의 성공률 = calmBase + (지력 − 60) × calmInt(20 ~ 95) · 복병의 피해 배수 ambush, 혼란 확률 ambushConf(%, 10일) · 이간으로 제 편을 칠 때의 피해 배수 discord, 두 부대가 잃는 기력 discordMor
+   AI: 지력 aiInt 이상인 부대가 aiCalm% · aiAmbush% · aiDiscord% 로 쓴다(성공률이 aiMin% 이상일 때) */
+var PLOY_K = { calmBase: 50, calmInt: 1.5, ambush: 1.2, ambushConf: 30, discord: 0.8, discordMor: 8, aiInt: 70, aiCalm: 70, aiAmbush: 60, aiDiscord: 35, aiMin: 50 };
+var PLOY_FOE = [0, 1, 2, 5, 6];                                   // 적 부대를 고르는 계략(PLOYS 의 자리)
 
 /* 인연: 군주와 깊은 사이인 무장(군주 이름 → { 무장 이름: 사이 }). 그 군주를 모시는 동안 충성이 100 에서 내려가지 않는다.
    v0.23: 군주가 바뀌어도 새 군주가 선대와 한집안이면 선대의 인연이 이어진다(혈연 · 인척은 그대로, 의형제 · 심복은 '세신') — core.js 의 bondUnder

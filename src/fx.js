@@ -243,12 +243,20 @@ function animAct(res, done, onImpact) {
     tracks.push({ a: 0, b: 0, on: function () { sfx('page'); } });
     hit = 300;
     if (res.ploy === '소화') { fxMark(tracks, 120, 700, 'puff', FX_INDIGO, pa, 1.2, 4.2, 0, { dy: 0.3, alpha: 0.9 }); }
+    else if (res.ploy === '진정') { if (res.success) fxMark(tracks, 120, 760, 'enso', FX_INDIGO, pa, 1.6, 4.4, 0, { dy: 0.3, fade: 1.2, alpha: 0.8 }); else fxMark(tracks, hit, 520, 'puff', FX_WASH, pa, 0.8, 1.7, 0, { dy: 0.7, rise: 0.4 }); }      // v0.30
     else if (res.success) {
       if (res.ploy === '화계') {
         fxMark(tracks, 160, hit - 100, 'trail', 0xf2a03c, fxLerp(pa, pt, 0.5), 2.2, 3.4, ang, { dy: 0.9, aspect: 0.16, fade: 1.2, alpha: 0.8 });      // v0.20: 불씨가 날아간다
         var blazeEnd = fxBlaze(tracks, hit, pt, 1.15, 7);
         tracks.push({ a: hit, b: hit, on: function () { sfx('fire'); } });
         fxHurt(tracks, hit + 60, T, pt, 0.14);
+      } else if (res.ploy === '복병') {                               // v0.30: 덤불에서 뛰쳐나와 친다
+        fxMark(tracks, hit - 90, 420, 'puff', FX_WASH, pa, 0.9, 2.0, 0, { dy: 0.5, rise: 0.3, alpha: 0.8 });
+        fxMark(tracks, hit - 20, 380, 'spark', FX_INK, pt, 0.8, 2.4, 0, { order: 9.3 });
+        fxHurt(tracks, hit + 40, T, pt, 0.16);
+      } else if (res.ploy === '이간') {                               // v0.30: 속은 부대에 소용돌이, 맞은 제 편에 타격
+        fxMark(tracks, hit - 60, 700, 'swirl', FX_INDIGO, pt, 2.2, 1.0, 0, { dy: 0.8, spin: -5, fade: 0.8 });
+        if (res.vc !== undefined) { var pv = hexPos(res.vc, res.vr); fxMark(tracks, hit + 180, 380, 'spark', FX_INK, pv, 0.8, 2.2, 0, { order: 9.3 }); }
       } else {
         fxMark(tracks, hit - 60, 900, 'swirl', FX_INDIGO, pt, 2.6, 1.1, 0, { dy: 0.8, spin: -5, fade: 0.8 });
         fxHurt(tracks, hit + 200, T, pt, 0.08);
