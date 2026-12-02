@@ -146,6 +146,8 @@ function fxFace(o, fromP, toP) {
   var f = toP[0] < fromP[0] ? -1 : 1;
   if (f !== o.face) { o.face = f; setSprite(o.sp, o.sp.userData.key, UNIT_W, f < 0); }
 }
+var FORM_MS = 190, FORM_BACK = 240;                             // v0.29: 대형을 갖추는 시간 · 싸움 뒤 행군 줄로 돌아가는 시간(ms)
+function fxDir(p, q) { var dx = q[0] - p[0], dz = q[2] - p[2], l = Math.sqrt(dx * dx + dz * dz) || 1; return [dx / l, dz / l]; }
 function fxLerp(p, q, t) { var x = p[0] + (q[0] - p[0]) * t, z = p[2] + (q[2] - p[2]) * t; return [x, groundY(x, z), z]; }
 /* 맞아서 떨리고 붉게 물드는 길 */
 function fxHurt(tracks, a, o, home, amp) {
@@ -171,13 +173,15 @@ function fxVanish(tracks, a, o, p) {
     off: function () { o.g.visible = false; if (o.ring) o.ring.visible = false; o.gone = true; } });
 }
 /* 화살 무리: n 발이 포물선으로 날아간다 */
-var VOLLEY = { fly0: 400, flyK: 30, gap: 260, w: 1.9, h: 0.40, stick: 620 };      // v0.20: 날아가는 시간(ms) = fly0 + flyK × 거리 · 쏘는 간격 · 화살 크기 · 꽂힌 화살이 남는 시간
-function fxVolley(tracks, a, from, to, n, color, spread) {
+var VOLLEY = { fly0: 400, flyK: 30, gap: 260, w: 0.52, h: 0.11, stick: 620, many: 2.4 };      // v0.29: 화살을 병사 크기로(0.28 까지 1.9 × 0.40 — 부대 폭이 2.0) · 그 대신 발 수를 2.4배      // v0.20: 날아가는 시간(ms) = fly0 + flyK × 거리 · 쏘는 간격 · 화살 크기 · 꽂힌 화살이 남는 시간
+function fxVolley(tracks, a, from, to, n, color, spread, src) {      // src(v0.29) = 쏘는 부대의 그림 — 병사들의 자리에서 쏜다
+  if (n > 1) n = Math.round(n * VOLLEY.many);
   var dist = Math.sqrt((to[0] - from[0]) * (to[0] - from[0]) + (to[2] - from[2]) * (to[2] - from[2])), h = 0.9 + 0.2 * dist, fly = VOLLEY.fly0 + VOLLEY.flyK * dist;
   var col = color === undefined ? FX_INK : color, hot = col === FX_FIRE;
   for (var i = 0; i < n; i++) (function (i) {
-    var sp = null, tr = null, ox = (Math.random() - 0.5) * (spread || 0.5), oz = (Math.random() - 0.5) * (spread || 0.5), sx = (Math.random() - 0.5) * 0.5, st = a + i * (VOLLEY.gap / n) + Math.random() * 30, hk = h * (0.85 + 0.3 * Math.random());
-    function at(t) { var x = from[0] + sx + (to[0] + ox - from[0] - sx) * t, z = from[2] + (to[2] + oz - from[2]) * t; return [x, groundY(x, z) + 0.7 + Math.sin(Math.PI * t) * hk, z]; }
+    var sp = null, tr = null, ox = (Math.random() - 0.5) * Math.max(spread || 0.5, 0.9), oz = (Math.random() - 0.5) * Math.max(spread || 0.5, 0.7), sx = (Math.random() - 0.5) * 0.5, sz = 0, st = a + i * (VOLLEY.gap / n) + Math.random() * 30, hk = h * (0.85 + 0.3 * Math.random());
+    if (src && src.sol && src.sol.pos && src.sol.n) { var sl = src.sol.pos[Math.floor(Math.random() * src.sol.n)]; if (sl) { sx = sl[0]; sz = sl[1]; } }
+    function at(t) { var x = from[0] + sx + (to[0] + ox - from[0] - sx) * t, z = from[2] + sz + (to[2] + oz - from[2] - sz) * t; return [x, groundY(x, z) + 0.45 + Math.sin(Math.PI * t) * hk, z]; }
     tracks.push({ a: st, b: st + fly,
       on: function () { sp = fxSprite('arrow', col, 9.6); sp.scale.set(VOLLEY.w, VOLLEY.h, 1); tr = fxSprite('trail', hot ? 0xf2a03c : col, 9.5); tr.center.set(1, 0.5); },
       step: function (u) {
@@ -185,9 +189,9 @@ function fxVolley(tracks, a, from, to, n, color, spread) {
         sp.position.set(p[0], p[1], p[2]); sp.material.rotation = ang; sp.material.opacity = u < 0.08 ? u * 12.5 : 1;
         tr.position.set(p[0], p[1], p[2]); tr.material.rotation = ang; tr.scale.set(VOLLEY.w * (1.1 + 1.3 * Math.sin(Math.PI * Math.min(1, u * 1.15))), VOLLEY.h * (hot ? 1.5 : 1.05), 1); tr.material.opacity = (hot ? 0.8 : 0.5) * Math.sin(Math.PI * Math.min(1, u * 1.08));
       },
-      off: function () { if (tr) fxKill(tr); if (!sp) return; var s0 = sp, p1 = at(1); s0.position.set(p1[0], p1[1] - 0.22, p1[2]); s0.scale.set(VOLLEY.w * 0.72, VOLLEY.h, 1);      // 꽂힌 채 잠깐 남는다
+      off: function () { if (tr) fxKill(tr); if (!sp) return; var s0 = sp, p1 = at(1); s0.position.set(p1[0], p1[1] - 0.30, p1[2]); s0.scale.set(VOLLEY.w * 0.72, VOLLEY.h, 1);      // 꽂힌 채 잠깐 남는다
         anim(VOLLEY.stick, function (t) { s0.material.opacity = t < 0.5 ? 0.9 : 0.9 * (1 - (t - 0.5) / 0.5); }, function () { fxKill(s0); }); } });
-    if (i % 2 === 0) fxMark(tracks, st + fly - 20, 300, 'puff', FX_WASH, [to[0] + ox, to[1], to[2] + oz], 0.35, 0.9, 0, { dy: 0.2, rise: 0.25, alpha: 0.7, order: 2.6 });      // 떨어진 자리의 먼지
+    if (i % 4 === 0) fxMark(tracks, st + fly - 20, 300, 'puff', FX_WASH, [to[0] + ox, to[1], to[2] + oz], 0.3, 0.7, 0, { dy: 0.2, rise: 0.25, alpha: 0.7, order: 2.6 });      // 떨어진 자리의 먼지
   })(i);
   fxMark(tracks, a - 10, 300, 'arc', col, from, 0.9, 1.5, fxAngle(from, to) + 1.57, { dy: 0.8, fade: 1.5, alpha: 0.85 });      // 시위를 놓는 붓 자국
   return a + VOLLEY.gap + fly;
@@ -263,7 +267,10 @@ function animAct(res, done, onImpact) {
       tracks.push({ a: 0, b: 0, on: function () { if (!voiced) sfx('shout'); } });      // 음성이 나가면 기합 효과음은 겹치지 않게 뺀다
       pre = 230;
     }
+    var formT = (A && A.sol && !A.sol.nv) ? FORM_MS : 0;                                              // v0.29: 치기 전에 대형을 갖춘다(충차 · 수송대는 그대로)
+    if (formT) { (function (p0) { tracks.push({ a: p0, b: p0, on: function () { solForm(A, 'atk', fxDir(pa, pt), formT - 30); } }); })(pre); pre += formT; }
     var bowLike = ranged || tac === 'hwasi' || tac === 'gwansi' || tac === 'nansa';
+    if (formT) tracks.push({ a: pre + (bowLike ? 0 : 20), b: pre + (bowLike ? 0 : 20), on: function () { solPose(A, 3); } });      // 공격하는 그림(끝날 때 서 있는 그림으로 돌린다)
     if (bowLike) {
       // 쏘는 공격: 몸을 젖혔다가 화살 무리
       if (A) tracks.push({ a: pre, b: pre + 260, step: function (u) { fxPut(A, fxLerp(pa, pt, -0.10 * Math.sin(Math.PI * u))); } });
@@ -273,7 +280,7 @@ function animAct(res, done, onImpact) {
         var far = fxLerp(pa, pt, 1.9);
         fxMark(tracks, pre + 120, 420, 'stroke', FX_SEAL, fxLerp(pa, far, 0.55), 4.2, 5.6, ang, { aspect: 0.11, fade: 1.4 });
         hit = pre + 200;
-      } else hit = fxVolley(tracks, pre + 60, pa, pt, n, colA, tac === 'nansa' ? 1.9 : 0.55) - 40;
+      } else hit = fxVolley(tracks, pre + 60, pa, pt, n, colA, tac === 'nansa' ? 1.9 : 0.55, A) - 40;
       fxMark(tracks, hit, 320, 'spark', tac === 'hwasi' ? FX_FIRE : FX_INK, TH, 0.6, 1.5, Math.random() * 6.28, {});
       if (tac === 'hwasi' && !res.fail) fxBlaze(tracks, hit, pt, 0.95, 5);                       // v0.20: 불화살이 꽂힌 자리에 불이 인다
     } else if (tac === 'seonpung' && !res.fail) {             // 주위를 한 바퀴 휩쓴다
@@ -341,7 +348,7 @@ function animAct(res, done, onImpact) {
     if (res.counter && !res.killed) {
       var c0 = Math.max(end - 60, hit + 380), ah = bowLike ? pa : pa1;
       if (T && !ranged) { lunge(T, pt1, ah, c0, 0.3); slashAt(c0 + 150, ah, FX_WASH, 1.5, ang + Math.PI - 1.0); }
-      else if (T) fxVolley(tracks, c0, pt1, ah, 4, FX_WASH, 0.5);
+      else if (T) fxVolley(tracks, c0, pt1, ah, 4, FX_WASH, 0.5, T);
       else if (B) { fxVolley(tracks, c0, TH, ah, 6, FX_WASH, 0.6); }
       fxHurt(tracks, c0 + (T && !ranged ? 170 : 330), A, ah, 0.11);
       (function (melee) { tracks.push({ a: c0 + (melee ? 150 : 0), b: c0 + (melee ? 150 : 0), on: function () { sfx(melee ? 'counter' : 'bow'); } }); })(!!(T && !ranged));
@@ -364,7 +371,7 @@ function animAct(res, done, onImpact) {
   tracks.push({ a: end, b: end, on: impact });
   return fxTimeline(end + 30, tracks, function () {
     if (typeof freeAct === 'function') freeAct(res);                  // v0.22: 붙잡아 둔 거점 · 불을 푼다(함락한 거점은 함락 장면이 푼다)
-    for (var q = 0; q < touched.length; q++) { var o = touched[q]; o.anim = false; o.keep = false; o.c = -1; o.sig = ''; if (o.sp && !o.gone) { o.sp.material.color.setRGB(1, 1, 1); o.sp.scale.set(o.sp.userData.w, o.sp.userData.h, 1); } }
+    for (var q = 0; q < touched.length; q++) { var o = touched[q]; o.anim = false; o.keep = false; o.c = -1; o.sig = ''; if (o.sp && !o.gone) { o.sp.material.color.setRGB(1, 1, 1); o.sp.scale.set(o.sp.userData.w, o.sp.userData.h, 1); } if (o.sol && !o.gone) { solPose(o, 0); if (o.sol.form !== 'march') solForm(o, 'march', null, FORM_BACK); } }
     cv.style.transform = ''; requestDraw(); fin();
   });
 }
@@ -385,12 +392,12 @@ function fxDeploy(u, b, done) {
   var o = R3 && R3.ready ? R3.units[u.id] : null;
   if (!o) { if (done) done(); return; }
   var p0 = hexPos(b.c, b.r), p1 = hexPos(u.c, u.r);
-  o.anim = true; fxFace(o, p0, p1);
+  o.anim = true; fxFace(o, p0, p1); solWalk(o, true);
   var step = function (t) {
     var e = easeOut(t), p = fxLerp(p0, p1, e), s = 0.55 + 0.45 * e;
     fxPut(o, [p[0], p[1] + Math.sin(Math.PI * t) * 0.18, p[2]]);
     o.sp.scale.set(o.sp.userData.w * s, o.sp.userData.h * s, 1); o.sp.material.opacity = Math.min(1, 0.2 + t * 1.6);
   };
   step(0);                                                    // v0.22.1: 첫 모습(성 안 · 작고 옅게)을 바로 입힌다 — 나갈 칸에 선 모습이 한 장이라도 먼저 그려지지 않게
-  anim(430, step, function () { o.sp.scale.set(o.sp.userData.w, o.sp.userData.h, 1); o.anim = false; o.c = -1; o.sig = ''; fxDust(p1[0], p1[1], p1[2], 1.2); requestDraw(); if (done) done(); });
+  anim(430, step, function () { o.sp.scale.set(o.sp.userData.w, o.sp.userData.h, 1); solWalk(o, false); o.anim = false; o.c = -1; o.sig = ''; fxDust(p1[0], p1[1], p1[2], 1.2); requestDraw(); if (done) done(); });
 }

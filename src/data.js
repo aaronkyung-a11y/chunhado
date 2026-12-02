@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.28.1';
+var GAME_VERSION = 'v0.29';
 var SAVE_KEY = 'chunhado_save_v2';
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
 /* SHARE_URL 의 QR(33×33, 줄마다 16진수 · 왼쪽이 높은 자리). 주소를 바꾸면 다시 만들어야 한다(segno 로 만들고 OpenCV 로 읽어 확인) */
@@ -68,7 +68,7 @@ var ADVISE = { k: 0.5, min: 50 };
 /* 군단(v0.10): 방침 넷, 군단 수의 한도, 군단의 행동력(턴마다 base + 도시 × city + 군단장 매력 ÷ 5, max 까지) */
 var CORPS_MAX = 6;
 var CORPS_DIR = { dev: '내정', arm: '군비', atk: '공격', sup: '지원' };
-var CORPS_AP = { base: 20, city: 8, max: 120, cap: 255 };
+var CORPS_AP = { base: 30, city: 12, max: 160, cap: 255 };      // v0.29(43): 턴마다 30 + 도시 × 12 + 군단장의 매력 ÷ 5(많아도 160). 0.28 까지 20 + 도시 × 8(많아도 120) — 군비 방침의 군단은 거의 모든 턴을 행동력이 바닥난 채로 끝냈다
 var CORPS_ATK = { mul: 2.0, add: 3000, grow: 1500 };      // 공격에 나서는 문턱: (수비 + grow × 가는 턴 수) × mul × (지키는 장수의 몫) + add
 
 /* 초반 보호(v0.8.1): 처음 PEACE_ALL 턴 동안은 어느 AI 세력도 남이 지키는 거점·시설을 먼저 치지 않는다(빈 성 차지·방어·부대끼리의 싸움은 한다).

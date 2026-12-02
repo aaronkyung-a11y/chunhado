@@ -634,13 +634,32 @@ function pathFromReach(rc, u, c, r) {
 }
 
 /* 장거리 경로 (AI·행군·위보용). goal(key)→bool. hint=[c, r, 여유] 를 주면 A*로 좁혀 찾는다. 적 부대는 비싼 통과로 본다. */
-var LP_COST = new Float32Array(NHEX), LP_PREV = new Int32Array(NHEX), LP_STAMP = new Uint32Array(NHEX), LP_GEN = 0;
-function longPath(u, goalFn, maxCost, hint) {
+var LP_COST = new Float32Array(NHEX), LP_PREV = new Int32Array(NHEX), LP_STAMP = new Uint32Array(NHEX), LP_GEN = 0, LP_ZOC = new Uint32Array(NHEX), LP_SHY = new Uint32Array(NHEX);
+/* v0.29 길의 값(opt 를 준 길 찾기에만 — 내 행군 · 공격 명령 · 수송대):
+     zoc  적 부대의 바로 옆 칸 +6 — 그 칸에 들어서면 그 턴의 이동이 끝나므로(ZOC), 조금 돌더라도 피하는 편이 빠르다. 0.28 까지는 이 값이 없어 적 옆을 스치는 길을 고집했다
+     shy  협정을 맺지 않은 다른 세력의 거점에서 2칸 안 +40 — 수송대만. 0.28 까지는 가장 짧은 길이면 남의 성 바로 옆으로도 지나갔다 */
+var PATH_K = { zoc: 6, shy: 40, shyR: 2 };
+function shyBase(f, b) { return b.owner >= 0 && b.owner !== f && !pactOn(f, b.owner); }
+/* 길이 협정 없는 다른 세력의 거점 둘레(2칸 안)를 지나는가 → 가장 먼저 만나는 그 거점, 없으면 null */
+function pathNear(f, path) {
+  for (var i = 0; i < path.length; i++) {
+    var k = path[i], pc0 = k % W, pr0 = (k - pc0) / W;
+    for (var j = 0; j < G.bases.length; j++) { var b = G.bases[j]; if (shyBase(f, b) && hdist(pc0, pr0, b.c, b.r) <= PATH_K.shyR) return b; }
+  }
+  return null;
+}
+function longPath(u, goalFn, maxCost, hint, opt) {
   var start = K(u.c, u.r), h = new Heap(), found = -1, ci = clsIdx(u), dapa = uHas(u, '답파'), mcT = MC[ci], pc = MOVE_COST.p[ci], minStep = ROAD_COST[ci];
   var hc = hint ? hint[0] : -1, hr = hint ? hint[1] : 0, slack = hint ? (hint[2] || 0) : 0;
   function heur(k) { if (hc < 0) return 0; var c = k % W, d = hdist(c, (k - c) / W, hc, hr) - slack; return d > 0 ? d * minStep : 0; }
   maxCost = maxCost || 900;
   LP_GEN++;
+  var zoc = !!(opt && opt.zoc) && !uHas(u, '비장'), shy = !!(opt && opt.shy), zi, zj;
+  if (zoc) for (zi = 0; zi < G.units.length; zi++) { var zu = G.units[zi]; if (zu.f === u.f) continue; var zk = K(zu.c, zu.r); for (zj = 0; zj < 6; zj++) { var zn = NBR[zk * 6 + zj]; if (zn >= 0) LP_ZOC[zn] = LP_GEN; } }
+  if (shy) for (zi = 0; zi < G.bases.length; zi++) {
+    var zb = G.bases[zi]; if (!shyBase(u.f, zb)) continue;
+    for (var zc = zb.c - PATH_K.shyR - 1; zc <= zb.c + PATH_K.shyR + 1; zc++) for (var zr = zb.r - PATH_K.shyR; zr <= zb.r + PATH_K.shyR; zr++) if (inMap(zc, zr) && hdist(zc, zr, zb.c, zb.r) <= PATH_K.shyR) LP_SHY[K(zc, zr)] = LP_GEN;
+  }
   LP_COST[start] = 0; LP_STAMP[start] = LP_GEN; LP_PREV[start] = -1; h.push(heur(start), start);
   while (h.a.length) {
     var top = h.pop(), k = top[1], d = LP_COST[k];
@@ -659,6 +678,8 @@ function longPath(u, goalFn, maxCost, hint) {
       var ou = UAT[nk];
       if (ou) mc += (ou.f === u.f ? 3 : 25);
       if (G.fires[nk]) mc += 6;
+      if (zoc && LP_ZOC[nk] === LP_GEN) mc += PATH_K.zoc;
+      if (shy && LP_SHY[nk] === LP_GEN) mc += PATH_K.shy;
       var nd = d + mc;
       if (LP_STAMP[nk] !== LP_GEN || nd < LP_COST[nk]) { LP_STAMP[nk] = LP_GEN; LP_COST[nk] = nd; LP_PREV[nk] = k; h.push(nd + heur(nk), nk); }
     }
@@ -1152,8 +1173,8 @@ function transPlan(b, offId, gk, best) {
     var fu = { c: sp[i][0], r: sp[i][1], f: b.owner, type: 'trans', off: [offId], done: false, mp: 0 }; fu.mp = uMaxMp(fu);
     var here = K(sp[i][0], sp[i][1]) === gk, path = here ? [] : marchPath(fu, gk);
     if (!path) continue;
-    var t = here ? 0 : marchTurns(fu, path), sc = t * 1000 + path.length;
-    if (!out || sc < out.sc) out = { spot: sp[i], turns: t, goal: gk, sc: sc };
+    var t = here ? 0 : marchTurns(fu, path), nb0 = here ? null : pathNear(b.owner, path), sc = t * 1000 + path.length + (nb0 ? 100000 : 0);      // v0.29: 남의 성 둘레를 지나지 않는 쪽이 먼저
+    if (!out || sc < out.sc) out = { spot: sp[i], turns: t, goal: gk, sc: sc, near: nb0 ? nb0.id : -1 };
   }
   return out;
 }
@@ -1381,7 +1402,7 @@ function corpsStart(cp) {
   return true;
 }
 function corpsNoteText(J) {
-  var d = { draft: 0, patrol: 0, train: 0, search: 0, reward: 0, trade: 0, fights: 0, sieges: 0 }, prod = {}, built = [], merged = [], joined = [], out = [], sent = 0, sentN = 0, sup = 0, supN = 0, moved = 0, i;
+  var d = { draft: 0, patrol: 0, train: 0, search: 0, reward: 0, trade: 0, fights: 0, sieges: 0 }, prod = {}, built = [], merged = [], joined = [], out = [], sent = 0, sentN = 0, sup = 0, supN = 0, moved = 0, shyAt = '', i;
   for (i = 0; i < J.length; i++) {
     var e = J[i];
     if (e.k === 'draft') d.draft += e.n;
@@ -1398,7 +1419,9 @@ function corpsNoteText(J) {
     else if (e.k === 'deploy') { if (e.x === 'trans') { sup++; supN += e.n; } else { sent++; sentN += e.n; } }
     else if (e.k === 'act') d.fights++;
     else if (e.k === 'siege') d.sieges++;
+    else if (e.k === 'shy') shyAt = G.bases[e.n] ? G.bases[e.n].n : '남의 성';
   }
+  if (shyAt) out.push('수송 미룸 — ' + shyAt + ' 옆을 지나야 합니다');      // v0.29(57)
   if (sent) out.push(sent + '부대 출진(' + nf(sentN) + '명)');
   if (d.sieges) out.push('성 공격 ' + d.sieges + '회');
   if (d.fights) out.push('싸움 ' + d.fights + '회');
@@ -1900,7 +1923,7 @@ function autoRetreat(u) {
 }
 
 /* ---------- 행군(목적지 지정 이동) ---------- */
-function marchPath(u, gk) { var gc = gk % W; return longPath(u, function (k) { return k === gk; }, 3000, [gc, (gk - gc) / W, 0]); }
+function marchPath(u, gk) { var gc = gk % W; return longPath(u, function (k) { return k === gk; }, 3000, [gc, (gk - gc) / W, 0], { zoc: 1, shy: u.type === 'trans' }); }      // v0.29: 적 부대 옆을 피하고, 수송대는 남의 성 둘레도 피한다
 function marchTurns(u, path) {
   var full = uMaxMp(u), left = u.done ? 0 : u.mp, turns = 1;
   for (var i = 0; i < path.length; i++) {
@@ -1991,6 +2014,26 @@ function aimApproach(u) {
   var m = unitMarch(u);                                    // 한 구간. 적 거점 앞에 닿으면 dest 가 풀린다(명령은 남는다)
   return m && m.ok ? m : null;
 }
+/* v0.29 길을 막는 적: 공격 명령의 대상에 닿지 못했을 때 칠 적 부대.
+   막혔다고 보는 때: 갈 길(앞으로 여덟 칸)에 다른 세력의 부대가 서 있거나, 적 부대 바로 옆에 서 있어 더 나아가지 못한다(ZOC). 멀어서 못 닿은 것뿐이면 아무도 치지 않는다.
+   고르는 법: 사거리 안의 적 가운데 길 위에 선 것이 먼저, 그다음 바로 옆의 것 — 여럿이면 병력이 적은 쪽. 협정을 맺은 세력은 치지 않는다.
+   무리한 싸움은 걸지 않는다(aimReckless) — 받을 피해가 내 병력의 1/3 이상이거나, 줄 피해의 두 배를 넘으면서 내 병력의 2할을 넘을 때(그런 싸움은 직접 명령한다). */
+var AIM_RISK = { lose: 1 / 3, trade: 2, tradeLose: 0.2 };
+function aimReckless(u, d) { var N = attackExpect(u, d); return N.recv >= u.troops * AIM_RISK.lose || (N.recv > N.dealt * AIM_RISK.trade && N.recv > u.troops * AIM_RISK.tradeLose); }
+function aimBlocker(u) {
+  var rg = uRange(u), path = u.dest >= 0 ? marchPath(u, u.dest) : null, onPath = {}, blocked = false, i, best = null, bs = 0;
+  if (path) for (i = 0; i < Math.min(path.length, 8); i++) { onPath[path[i]] = 1; var pu = UAT[path[i]]; if (pu && pu.f !== u.f) blocked = true; }
+  if (!blocked && !(!uHas(u, '비장') && enemyAdjacent(u.f, u.c, u.r))) return null;
+  for (i = 0; i < G.units.length; i++) {
+    var d = G.units[i]; if (d.f === u.f || pactOn(u.f, d.f)) continue;
+    var dist = hdist(u.c, u.r, d.c, d.r); if (dist < 1 || dist > rg) continue;
+    var on = onPath[K(d.c, d.r)] ? 1 : 0; if (!on && dist > 1) continue;
+    if (aimReckless(u, d)) continue;
+    var sc = on * 1000000 + 500000 - d.troops;
+    if (best === null || sc > bs) { best = d; bs = sc; }
+  }
+  return best;
+}
 /* 한 부대의 공격 명령을 한 번 수행한다: 다가가고, 닿으면 친다. { moved(unitMove 의 결과), res(친 결과), end('gone' = 대상이 없어짐 · 'done' = 해냄) } */
 function aimStep(u) {
   if (!alive(u) || !u.aim) return null;
@@ -1998,7 +2041,16 @@ function aimStep(u) {
   if (!t) { aimClear(u); out.end = 'gone'; logMsg(me + ' — ' + (nm ? josa(nm, '을를') : '대상을') + ' 칠 수 없게 되어 공격 명령을 거둠', u.c, u.r, u.f, 1); return out; }
   if (u.done || u.status) return out;
   if (!aimInRange(u, t)) { var mv = aimApproach(u); if (mv) out.moved = mv; if (!alive(u)) return out; t = aimTarget(u); if (!t) { aimClear(u); out.end = 'gone'; return out; } }
-  if (!aimInRange(u, t) || u.done) return out;
+  if (!aimInRange(u, t)) {                                 // v0.29(15): 닿지 못했다 — 길을 막는 적이 있으면 그 부대를 친다(명령은 남는다. 뚫리면 다음 턴에 다시 대상으로 간다)
+    var bl = (!u.done && !u.status) ? aimBlocker(u) : null;
+    if (bl) {
+      var bs0 = bestStrike(u, bl), tg0 = { kind: 'unit', u: bl, c: bl.c, r: bl.r }, bn = uName(bl);
+      logMsg(me + ' — 길을 막는 ' + josa(bn, '을를') + ' 침', u.c, u.r, u.f, 1);
+      out.res = bs0.tac ? unitTactic(u, bs0.tac, tg0) : unitAttack(u, tg0); out.blocker = bn;
+    }
+    return out;
+  }
+  if (u.done) return out;
   if (t.kind === 'base') { if (justOut(u)) return out; out.res = unitAttack(u, { kind: 'base', b: t.b, c: t.c, r: t.r }); }
   else { var bs = bestStrike(u, t.u), tg = { kind: 'unit', u: t.u, c: t.c, r: t.r }; out.res = bs.tac ? unitTactic(u, bs.tac, tg) : unitAttack(u, tg); }
   if (alive(u) && u.aim && !aimTarget(u)) { aimClear(u); out.end = 'done'; logMsg(me + ' — ' + (nm ? josa(nm, '을를') : '대상을') + ' 쳐서 공격 명령을 마침', u.c, u.r, u.f, 1); }

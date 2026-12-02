@@ -77,7 +77,7 @@ part('2. 군단장', `
   var L1 = cands[cands.length - 1];
   chk('군단장을 바꾼다', corpsSetLead(cp, L1.id).ok && corpsLead(cp) === L1);
   var reg1 = corpsRegen(cp);
-  chk('행동력 회복 = 20 + 도시 × 8 + 군단장 매력 ÷ 5', reg1 === Math.min(CORPS_AP.max, CORPS_AP.base + CORPS_AP.city * 2 + Math.floor(L1.cha / 5)), reg1);
+  chk('행동력 회복 = 기본 + 도시 × 몫 + 군단장 매력 ÷ 5(CORPS_AP — v0.29 부터 30 · 12, 많아도 160)', reg1 === Math.min(CORPS_AP.max, CORPS_AP.base + CORPS_AP.city * 2 + Math.floor(L1.cha / 5)), reg1);
   // 군단장이 자리를 비운다: 직할 거점으로 옮김
   L1.loc = lb.id; REPORT = [];
   corpsFix();
@@ -166,7 +166,7 @@ part('5. 방침 — 공격', `
   chk('기다리는 동안 내정은 한다', cp.note.n > 0, cp.note.s);
   // 수비를 줄인다 → 병력은 차지만 행동력이 모자라면 아낀다
   T.troops = 500; others.forEach(function (b) { b.troops = 16000; }); baseOfficers(others[0]).concat(baseOfficers(others[1])).forEach(function (x) { if (!jobOf(x)) x.acted = false; });
-  cp.ap = 0; var ap0 = corpsRegen(cp);
+  cp.ap = 55 - corpsRegen(cp); var ap0 = 55;      // v0.29: 회복이 늘어(도시 둘이면 67쯤) 0 에서 채우면 60 을 넘는다 — 채운 뒤가 55 가 되게 맞춘다
   corpsOnly();
   chk('병력은 찼어도 행동력이 60 아래면 나서지 않고 그 턴의 내정도 쉰다(모은다)', corpsUnits(cp).length === 0 && cp.wait && cp.wait.ap === 1 && cp.ap === ap0 && cp.note.n === 0, [cp.wait, cp.ap, ap0, cp.note.s]);
   baseOfficers(others[0]).concat(baseOfficers(others[1])).forEach(function (x) { if (!jobOf(x)) x.acted = false; });

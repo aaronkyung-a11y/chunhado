@@ -1137,3 +1137,10 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 #fallen .fl-n { color: #6b655a; font-size: 13px; }
 #fallen .btn { margin-top: 14px; min-width: 124px; }
 @media (prefers-reduced-motion: reduce) { #fallen, .fl-seal { transition: none; } }
+/* v0.29 */
+.note.dq { margin: 0 0 9px; padding: 6px 9px; border-left: 4px solid var(--ochre); background: var(--paper-2); color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
+.dlg-f.dp2 { flex-wrap: wrap; row-gap: 7px; }
+.dlg-f.dp2 .pv { flex: 1 0 100%; order: -1; }
+.dlg-f.dp2 .btn.more { flex: 1 1 auto; white-space: nowrap; }
+.dlg-f.dp2 .btn.more.off { opacity: .45; }
+.row .rt small.bad { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; }
