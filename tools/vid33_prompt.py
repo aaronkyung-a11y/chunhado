@@ -18,10 +18,11 @@ def snd(what, cmd=True):
     return " Sound: %s;%s no narration, no singing, no music with lyrics, no subtitles." % (what, ' short shouted battle commands in Mandarin Chinese;' if cmd else '')
 FIRE = " Fire is flat vermilion brushwork with ragged ink edges, without glow, bloom or bright cores."
 NIGHT = " Night is shown as gray and black ink wash on the light rice paper; never a pure black screen."
-def motion(accent):
+def motion(accent, secs=30):
     return ("Animated ink-wash painting in motion on off-white rice paper: brush strokes bleed, splatter and flow, dry-brush texture, large empty paper areas. Strictly monochrome black, gray and paper white plus ONE accent color only: %s. "
             "No other hue anywhere at any moment - no orange, no gold, no brown; fire and light are drawn in ink or in that single accent color. Keep every character exactly as in the first frame and the reference images (face, beard, headgear, armor, costume). "
-            "No text, no letters, no captions, no logo, no watermark. Vertical 9:16. Smooth cinematic camera, 30 seconds, " % accent)
+            "No text, no letters, no captions, no logo, no watermark. Vertical 9:16. Smooth cinematic camera, %d seconds, " % (accent, secs))
+NOGLYPH = " Every banner, flag, map and scroll is blank: no Chinese characters, no letters, no symbols, no emblems, no seals anywhere at any moment." 
 
 V = [
   # ───────── 시대 오프닝 ─────────
@@ -120,8 +121,23 @@ V = [
 ]
 KEYS = [v['k'] for v in V]
 
+# ───────── 고쳐 찍기(12-02): 15편을 본 뒤 — 글자 비슷한 무늬가 크게 나온 세 장면만 짧게 다시 만들어 갈아 끼운다 ─────────
+#   intro 의 셋째 장면(지도에 고을 이름 같은 글자 · 깃발의 글자) · 219 의 둘째 장면(잘려 떨어지는 깃발의 큰 글자) · 227 의 첫 장면(두루마리에 빛나는 글자 — 내 문구 'brush lines glow' 탓)
+FIX = dict(
+  intro_s3_key=("A great hand-painted map of ancient China seen from above at a slight angle, filling the frame: ink-wash mountain ranges, winding rivers and open plains on off-white rice paper, province borders as thin ink lines. "
+                "The map is completely blank of writing: no labels, no Chinese characters, no letters, no symbols, no seals. No flags, no fire and no people yet. "
+                "Traditional East Asian ink-wash painting (sumi-e): bold black brush strokes, dry-brush texture, gray wash, large areas of empty paper. Strictly monochrome black, gray and paper white - no color at all in this picture. Vertical 9:16 composition. No text, no watermark, no frame."),
+  intro_s3=motion(RED, 8) + "one continuous shot: the camera slowly descends over the painted map; small vermilion fires ignite one after another across the provinces; plain vermilion pennants rise on the hilltops; tiny ink riders gallop out along the roads in four directions."
+           + FIRE + NOGLYPH + snd('fires igniting one after another, distant war drums, galloping riders', False),
+  era_219_s2=motion(GREEN, 6) + "one continuous shot: the white-bearded old general gallops straight on with his pale horse and swings his broad saber in one decisive slash, the camera whip-panning with the blade; a tall enemy banner pole is cut in two and its plain dark ink banner falls to the ground as his riders sweep past into the camp; ink mist rises and covers the frame."
+           + NOGLYPH + snd('hooves, one blade stroke, wood cracking, a shout'),
+  era_227_s1=motion(BLUE, 8) + "one continuous shot: in the dim hall the statesman offers the long memorial scroll with both hands and bows deeply, holding the bow; the paper of the scroll is plain and unlit, with no visible writing and no glow; incense smoke drifts between the pillars; far behind, the young emperor on the throne leans forward. The camera pushes in slowly."
+           + NOGLYPH + snd('a quiet great hall, cloth rustling, one slow deep drum', False),
+)
+
 if __name__ == '__main__':
     out = os.path.join(ROOT, 'art', 'vid33'); os.makedirs(out, exist_ok=True)
-    P = dict(key={v['k']: v['key'] + ' ' + style(v['accent']) for v in V}, vid={v['k']: motion(v['accent']) + v['vid'] for v in V})
+    P = dict(key={v['k']: v['key'] + ' ' + style(v['accent']) for v in V}, vid={v['k']: motion(v['accent']) + v['vid'] for v in V}, fix=FIX)
     json.dump(P, open(os.path.join(out, 'prompts.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    for k in FIX: print('fix', k, len(FIX[k]))
     for i, v in enumerate(V): print(i, v['k'], v['ko'], '|', v['accent'], '| 그림 참조', ','.join(v.get('kref', v['refs'])) or '-', '| 영상 참조', ','.join(v['refs']) or '-', '|', len(P['key'][v['k']]), len(P['vid'][v['k']]))
