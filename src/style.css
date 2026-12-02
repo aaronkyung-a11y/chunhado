@@ -76,7 +76,7 @@ button:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
 #bar #btnNext:active .n { color: var(--paper); }
 
 /* ---------- 알림 ---------- */
-#toast { position: absolute; left: 50%; top: 194px; transform: translateX(-50%); max-width: 92%; padding: 8px 14px; background-color: #1b1a18f2; background-image: none; border-radius: 2px; color: var(--paper); font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; box-shadow: 0 4px 14px #1b1a1840; }
+#toast { position: absolute; left: 50%; top: 194px; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 8px 14px; background-color: #1b1a18f2; background-image: none; border-radius: 2px; color: var(--paper); font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; box-shadow: 0 4px 14px #1b1a1840; }
 #toast.on { opacity: 1; }
 #veil { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #f4efe3cc; z-index: 40; font-family: var(--font-display); font-size: 19px; font-weight: 900; letter-spacing: .12em; color: var(--ink); }
 #veil.on { display: flex; }
@@ -1121,3 +1121,20 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 .dg b small { font-weight: 700; color: var(--dim); }
 .dg.bad b { color: var(--seal); }
 .dgu { font-size: 10.5px; word-break: break-all; opacity: .8; }
+
+/* ---------- v0.28 세력 멸망 화면 ---------- */
+#fallen { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; background-color: #f4efe3f5; background-image: var(--hanji); background-size: 240px 240px; opacity: 0; transition: opacity .42s; }
+#fallen[hidden] { display: none; }
+#fallen.on { opacity: 1; }
+.fl-in { width: min(86%, 340px); text-align: center; }
+.fl-date { font: 700 13px var(--font-body); color: #6b655a; letter-spacing: .08em; }
+.fl-pic { position: relative; width: min(54vw, 200px, 30vh); aspect-ratio: 3 / 4; margin: 10px auto 12px; }
+.fl-pic i { position: absolute; inset: 0; background: center / cover no-repeat; filter: grayscale(1) contrast(.9) brightness(1.1); opacity: .5; -webkit-mask-image: radial-gradient(ellipse at 50% 44%, #000 44%, transparent 73%); mask-image: radial-gradient(ellipse at 50% 44%, #000 44%, transparent 73%); }
+.fl-seal { position: absolute; right: -4%; bottom: 7%; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; font: 900 46px/1 var(--font-display); color: #f4efe3; background: var(--seal); border-radius: 6px; transform: rotate(-7deg) scale(1.7); opacity: 0; transition: transform .26s cubic-bezier(.2, .9, .3, 1.25) .42s, opacity .16s .42s; box-shadow: 0 2px 9px #b5332a55; }
+#fallen.on .fl-seal { transform: rotate(-7deg) scale(1); opacity: .93; }
+#fallen h2 { font: 900 28px var(--font-display); letter-spacing: .06em; margin: 0 0 8px; }
+#fallen p { font: 500 14.5px/1.55 var(--font-body); margin: 4px 0; }
+#fallen .fl-n { color: #6b655a; font-size: 13px; }
+#fallen .btn { margin-top: 14px; min-width: 124px; }
+.note.exb b { color: var(--seal); }
+@media (prefers-reduced-motion: reduce) { #fallen, .fl-seal { transition: none; } }

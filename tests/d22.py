@@ -194,7 +194,7 @@ def steps(pg):
     G6 = pg.evaluate('''(() => {
       var me = G.player, foe = 1, cap = facCities(me)[0], fb = facBases(foe)[0];
       var r = cmdDeploy(cap, { type: 'sword', ids: idleOfficers(cap).filter(function (o) { return !isLord(o); }).slice(0, 3).map(function (o) { return o.id; }), troops: 3000, food: 1500 });
-      captureBase(fb, r.unit);
+      captureBase(fb, r.unit); EVQ.forEach(function (e) { e.seen = 1; });      // v0.28: 멸망 화면(d45 가 본다)이 뒤의 누름을 가리지 않게, 이 사건은 본 것으로 적어 둔다
       G.officers.forEach(function (o) { if (o.f === me) o.acted = false; });
       G.factions[me].ap = 250; fb.gold = 900; reindex(); syncScene(); selectBase(fb, false, 'men'); UI.dirty = true; requestDraw();
       window._rr = recruitRoll;

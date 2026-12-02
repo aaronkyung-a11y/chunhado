@@ -78,7 +78,7 @@ def steps(pg):
         fold(pg, st)
         for z in (0.5, 1.2, 2.3):
             for c, r in spots:
-                pg.evaluate('([c, r, z]) => { jumpTo(c, r, z, 0, 1); }', [c, r, z]); pg.wait_for_timeout(40)
+                pg.evaluate('([c, r, z]) => { jumpTo(c, r, z, 0, 1); }', [c, r, z]); pg.wait_for_timeout(40); pg.wait_for_function('() => UI.anims.length === 0', timeout=8000)      # v0.28: 기계가 바쁘면 40ms 안에 한 장도 그려지지 않아 시점이 아직 안 옮겨졌을 수 있다 — 옮겨진 뒤에 본다
                 pg.evaluate('() => { applyCam(); }')
                 if not pg.evaluate('([c, r]) => onScreen(c, r, 0)', [c, r]): bad.append((c, r, z, st))
     out['edge_hex_bad'] = bad

@@ -63,13 +63,27 @@ def steps(pg):
     print('      선의 또렷함(바탕 그림이 바뀐 자리 %.1f%% 에서 밝기 기울기의 평균): 조각 %.2f · 본래 그림 %.2f  /  큰 얼룩의 밝기 차이 %.2f' % (share * 100, e_on, e_off, dl))
     ok(share > 0.02 and e_on > e_off * 1.3, '조각을 겹친 화면의 선이 더 또렷하다(%.2f > %.2f × 1.3)' % (e_on, e_off))
     ok(dl < 6.0, '겹쳐도 밝기와 빛깔의 큰 흐름은 그대로다(8점 평균의 차이 %.2f / 255)' % dl)
-    print('3. 옮겨 다녀도 받아 둔 조각은 여섯까지')
+    print('3. 옮겨 다녀도 받아 둔 조각은 정한 수까지')
     for c, r in ((60, 60), (180, 150), (40, 170), (200, 40), (110, 110), (150, 60)):
         pg.evaluate('jumpTo(%d, %d, 2.0)' % (c, r)); pg.wait_for_timeout(250)
         pg.wait_for_function('HT.busy === 0', timeout=30000); pg.wait_for_timeout(450)
     pg.wait_for_function('HT.busy === 0 && HT.slot.filter(function (s) { return s.key && s.k >= 1; }).length >= 1', timeout=30000)
     s = pg.evaluate(STATE); print('     ', s, len(reqs))
-    ok(s['n'] <= 6 and s['loaded'] >= l0 + 6 and max(s['k']) == 1, '여섯 곳을 옮겨 다닌 뒤: 새로 받은 조각 %d장 · 쥐고 있는 것은 %d장' % (s['loaded'] - l0, s['n']))
+    KEEP = pg.evaluate('HI_KEEP')                                                      # v0.28: 조각 8장을 쓰는 기기에서는 열 장까지 쥔다(0.27 까지 여섯)
+    ok(s['n'] <= KEEP and s['loaded'] >= l0 + 6 and max(s['k']) == 1, '여섯 곳을 옮겨 다닌 뒤: 새로 받은 조각 %d장 · 쥐고 있는 것은 %d장(%d장까지)' % (s['loaded'] - l0, s['n'], KEEP))
+    print('3b. 조각 8장(v0.28 — WebGL2 · 텍스처 자리 16 이상)')
+    h8 = pg.evaluate('''() => ({ hi8: !!R3.hi8, slots: HI_SLOTS, keep: HI_KEEP, z: HI_Z, def8: !!(R3.tmat.defines && R3.tmat.defines.HITILE8), units: R3.renderer.getContext().getParameter(R3.renderer.getContext().MAX_TEXTURE_IMAGE_UNITS), gl2: R3.renderer.capabilities.isWebGL2, u: !!R3.tmat.uniforms.hiT7 && !!R3.tmat.uniforms.hiK2 })''')
+    print('     ', h8)
+    ok(h8['u'] and ((h8['hi8'] and h8['slots'] == 8 and h8['keep'] == 10 and h8['z'] == 0.65 and h8['def8']) if (h8['gl2'] and h8['units'] >= 16) else (not h8['hi8'] and h8['slots'] == 4 and h8['z'] == 0.8)), '넉넉한 기기면 8장 · 확대 0.65 부터, 아니면 전처럼 4장 · 0.8 부터 — 이 기기: %d장' % h8['slots'])
+    if h8['hi8']:
+        best = None
+        for c, r, z in ((126, 96, 0.7), (118, 104, 0.7), (131, 112, 0.75), (100, 80, 0.7), (150, 120, 0.7), (112, 122, 0.68)):
+            pg.evaluate('jumpTo(%d, %d, %s)' % (c, r, z)); pg.wait_for_timeout(500)
+            pg.wait_for_function('''() => { var w = hiWant(); return HT.busy === 0 && w.length > 0 && w.every(function (k) { return HT.slot.some(function (s) { return s.key === k && s.k >= 1; }); }); }''', timeout=40000)      # 한 번에 둘씩 받는다 — 화면에 걸친 것을 다 받아 겹칠 때까지
+            v = pg.evaluate('''() => { var n0 = HI_SLOTS; HI_SLOTS = 99; var all = hiWant(); HI_SLOTS = n0; var want = hiWant(), on = HT.slot.filter(function (s) { return s.key && s.k >= 1; }).map(function (s) { return s.key; }); return { all: all.length, want: want.length, on: on.length, miss: want.filter(function (k) { return on.indexOf(k) < 0; }), k2: R3.tmat.uniforms.hiK2.value.toArray() }; }''')
+            if best is None or v['all'] > best['all']: best = v
+        print('     ', best)
+        ok(best['all'] > 4 and best['on'] == best['want'] and not best['miss'] and max(best['k2']) == 1, '멀찍이(확대 0.7 안팎) 보면 화면에 걸친 조각이 %d장 — 4장으로는 모자랐다. 이제 %d장을 모두 겹친다' % (best['all'], best['on']))
     print('4. 멀어지면 내려놓는다')
     pg.evaluate('jumpTo(126, 96, 0.4)'); pg.wait_for_timeout(1000)
     s = pg.evaluate(STATE)
