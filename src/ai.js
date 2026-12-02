@@ -137,6 +137,7 @@ function aiUnitAct(u) {
     var tgt = { kind: 'unit', u: tg, c: tg.c, r: tg.r };
     // v0.16: 일기토를 건다(주장의 무력이 높고 상대와 겨룰 만할 때)
     if (DUEL_K.aiAsk > 0 && aiWantsDuel(u, tg) && chance(DUEL_K.aiAsk) && aiChallenge(u, tg)) return;
+    if (TALK_K.aiAsk > 0 && aiWantsTalk(u, tg) && chance(TALK_K.aiAsk) && aiDebate(u, tg)) return;      // v0.31: 설전을 건다(지력이 높고 상대보다 나을 때)
     // v0.30 새 계략: 곁의 아군이 혼란 · 위보에 걸렸으면 진정 / 숲 · 구릉에 서 있고 대상이 곁이면 복병 / 대상 곁에 제 편이 있으면 이간
     if (uInt(u) >= PLOY_K.aiInt && u.morale >= 30) {
       var nw = [[PLOYS[4], PLOY_K.aiCalm, { c: u.c, r: u.r }], [PLOYS[5], PLOY_K.aiAmbush, null], [PLOYS[6], PLOY_K.aiDiscord, null]];
@@ -278,6 +279,45 @@ function aiCaptives(f) {
   }
 }
 /* ---------- 다른 세력 무장 등용(v0.9) ---------- */
+/* v0.31: 보물고의 것을 알맞은 사람에게 준다(턴마다 하나, 행동력을 쓰지 않는다) */
+function aiItems(f) {
+  var L = itemsOfFac(f);
+  for (var i = 0; i < L.length; i++) {
+    var o = itemBestFor(f, L[i]); if (!o) continue;
+    itemPut(L[i], o); if (!isLord(o)) o.loy = Math.min(100, o.loy + ITEM_K.give);
+    return 1;
+  }
+  return 0;
+}
+/* v0.31: 해가 바뀔 때 aiP% 로, 금이 넉넉한 성에 함께 있는 두 사람을 맺어 준다(혼인 먼저) */
+function aiTies(f) {
+  if (!(G.xun === 0 && G.month === 1) || omenRoll('tie|' + f + '|' + G.year) >= TIE_K.aiP) return 0;
+  if (G.factions[f].ap < TIE_K.ap + 20) return 0;
+  var bs = aiCities(f);
+  for (var bi = 0; bi < bs.length; bi++) {
+    var b = bs[bi]; if (b.gold < TIE_K.gold * TIE_K.aiGold) continue;
+    var os = baseOfficers(b);
+    for (var i = 0; i < os.length; i++) for (var j = i + 1; j < os.length; j++) {
+      var kind = !tieErr(f, os[i], os[j], 'wed') ? 'wed' : (!tieErr(f, os[i], os[j], 'sworn') ? 'sworn' : '');
+      if (kind) return cmdTie(f, os[i].id, os[j].id, kind).ok ? 1 : 0;
+    }
+  }
+  return 0;
+}
+/* v0.31: 기술 연구 — aiFrom 턴부터, 정해진 차례로, 그 시설이 있는 도시의 금이 값의 aiGold 배 이상일 때. 하나를 마치면 aiGap 턴을 쉰다 */
+function aiTech(f) {
+  var T = techOf(f); if (T.cur || G.turn < TECH_K.aiFrom || G.factions[f].ap < AP.develop + 20) return 0;
+  var last = 0, k; for (k in T.done) if (T.done[k] > last) last = T.done[k];
+  if (last && G.turn < last + TECH_K.aiGap) return 0;
+  for (var i = 0; i < TECH_K.aiOrder.length; i++) {
+    var t = techDef(TECH_K.aiOrder[i]); if (T.done[t.id] || (t.need && !T.done[t.need])) continue;
+    var bs = aiCities(f).filter(function (b) { return hasFac(b, t.fac) && b.gold >= t.gold * TECH_K.aiGold; });
+    if (!bs.length) continue;
+    bs.sort(function (x, y) { return y.gold - x.gold || x.id - y.id; });
+    return cmdResearch(bs[0], t.id).ok ? 1 : 0;
+  }
+  return 0;
+}
 function aiPoachScore(o) { return o.cha * POACH.cha + o.pol * POACH.pol + (o.sk === '논객' ? POACH.talker : 0); }
 function aiPoach(f) {
   var F = G.factions[f];
@@ -550,6 +590,7 @@ function aiPhaseStepper(f) {
     if (stage === 0) { list = facUnits(f); list.sort(function (a, b) { return a.id - b.id; }); i = 0; stage = 1; }
     if (stage === 1) { if (oneUnit()) return true; stage = 2; }
     if (stage === 2) {
+      aiItems(f); aiTies(f); aiTech(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구
       aiDefense(f); aiCaptives(f); aiPoach(f); aiInternal(f); aiOffense(f); aiLogistics(f);
       list = facUnits(f).filter(function (u) { return !u.done; }); i = 0; stage = 3;
       return true;

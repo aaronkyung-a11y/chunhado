@@ -25,7 +25,8 @@ def open_dip(pg):
     tapsel(pg, '#sheet [data-a=dip]'); pg.wait_for_timeout(400)
 def open_fac(pg, f):
     open_dip(pg); pg.locator('#modal .row[data-a=f][data-v="%d"]' % f).tap(); pg.wait_for_timeout(400)
-CMDS = '''Array.prototype.map.call(document.querySelectorAll('#modal .cmds .cmd'), function (e) { return [e.getAttribute('data-a'), e.innerText.replace(/\\n+/g, ' | '), e.classList.contains('off'), e.scrollWidth <= e.clientWidth + 1]; })'''
+# v0.31: [항복 권고](도시가 하나 남은 세력의 창에 보인다 — 조건이 안 서면 꺼진 채 까닭을 적는다)는 tests/d48.py 가 본다. 여기서는 0.30 까지의 단추만 센다
+CMDS = '''Array.prototype.filter.call(document.querySelectorAll('#modal .cmds .cmd'), function (e) { return e.getAttribute('data-a') !== 'yield'; }).map(function (e) { return [e.getAttribute('data-a'), e.innerText.replace(/\\n+/g, ' | '), e.classList.contains('off'), e.scrollWidth <= e.clientWidth + 1]; })'''
 FIT = '''(() => { var d = document.querySelector('#modal .dlg'), r = d ? d.getBoundingClientRect() : null; return r ? [Math.round(r.left) >= 0, Math.round(r.right) <= innerWidth, Math.round(r.bottom) <= innerHeight] : null; })()'''
 def steps(pg):
     fresh(pg, 0, 1)

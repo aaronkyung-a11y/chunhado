@@ -135,7 +135,8 @@ def steps(pg):
     # --- 탐색
     reset(pg, bid)
     cmd(pg, 'search'); who = pick_auto_ok(pg); t = tk(pg)
-    key = 'found' if '찾았습니다' in t['sub'] and '금 ' not in t['sub'] else ('gold' if t['sub'].startswith('금 ') else 'nothing')
+    item = '보물고로' in t['sub']      # v0.31: 숨은 보물을 찾은 판 — 무장의 말은 재물을 찾았을 때의 것('gold')을 쓴다
+    key = 'gold' if item else ('found' if '찾았습니다' in t['sub'] and '금 ' not in t['sub'] else ('gold' if t['sub'].startswith('금 ') else 'nothing'))
     x = t['sub'].split('을 찾았')[0].split('를 찾았')[0] if key == 'found' else None
     ls = lines(pg, t['who'], key, x)
     print('  탐색:', who, key, x, t['say'], '|', t['sub'])
