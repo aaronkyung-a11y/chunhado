@@ -141,9 +141,9 @@ def steps(pg):
     tapsel(pg, '#sheet [data-a=direct]'); pg.wait_for_timeout(400)
     c3 = cp(pg); t = tk(pg)
     ok(c3 and c3['bases'] == [info['others'][1][1]] and pg.evaluate('(id) => !G.bases[id].corps', bid) and '직할로 되돌렸습니다' in t['toast'] and pg.evaluate('document.querySelectorAll("#sheet .tabs button").length') == 5, '[직할로] → 바로 직할(명령 탭이 돌아온다: 다섯째는 군단) [%s]' % t['toast'])
-    # 직할 거점의 '군단' 탭 → 다시 맡기기
+    # 직할 거점의 '군단' 탭 → 다시 맡기기        (v0.30: 거점 창의 첫 안내 줄이 태수 줄이 되었다 — 안내 줄을 모두 읽는다)
     tapsel(pg, '#sheet .tabs button[data-v=corps]'); pg.wait_for_timeout(300)
-    ct = pg.evaluate('''(() => { var s = document.getElementById("sheet"); return { rows: Array.prototype.map.call(s.querySelectorAll(".rows .row"), function (e) { return e.innerText.replace(/\\n+/g, " / "); }), nw: !!s.querySelector("[data-a=cnew]"), note: s.querySelector(".note").textContent }; })()''')
+    ct = pg.evaluate('''(() => { var s = document.getElementById("sheet"); return { rows: Array.prototype.map.call(s.querySelectorAll(".rows .row"), function (e) { return e.innerText.replace(/\\n+/g, " / "); }), nw: !!s.querySelector("[data-a=cnew]"), note: Array.prototype.map.call(s.querySelectorAll(".note"), function (e) { return e.textContent; }).join(" | ") }; })()''')
     ok(len(ct['rows']) == 1 and '제1군단' in ct['rows'][0] and '맡기기' in ct['rows'][0] and ct['nw'] and '직할 거점' in ct['note'], "직할 거점의 '군단' 탭: 있는 군단마다 [맡기기] + [새 군단] %s" % ct['rows'])
     B.shot(pg, 'c08_tab', 200)
     tapsel(pg, '#sheet [data-a=cjoin]'); pg.wait_for_timeout(450)

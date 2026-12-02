@@ -258,7 +258,7 @@ def steps(pg):
     s0 = pg.evaluate(SLOTS)
     ok(s0['auto'] is not None and s0['auto'].startswith('왕랑|') and all(s0[k] is None for k in ('s1', 's2', 's3', 's4', 's5', 's6')) and len(s0) == 8, '칸은 자동 · 직전 · 1~6 — 처음에는 자동 저장만 %s' % s0['auto'])
     tapsel(pg, '#btnMenu'); pg.wait_for_timeout(300)
-    note = txt(pg, '#modal .note')
+    note = pg.evaluate('''() => [].map.call(document.querySelectorAll('#modal .note'), function (e) { return e.textContent; }).join(' | ')''')      # v0.30: 메뉴의 첫 안내 줄이 난이도 줄이 되었다 — 안내 줄을 모두 읽는다
     tapsel(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     rs = pg.evaluate(SROWS); v = view(pg)
     ok(v['title'] == '저장 · 불러오기' and v['depth'] == 1 and '저장 칸 6개' in note, '메뉴 → 저장: 칸을 고르는 창(메뉴 위에 겹쳐 뜬다)')

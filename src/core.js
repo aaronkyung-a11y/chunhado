@@ -493,11 +493,33 @@ function anyHas(os, sk) { for (var i = 0; i < os.length; i++) if (os[i].sk === s
 function bestOf(os, stat) { var m = 0; for (var i = 0; i < os.length; i++) if (os[i][stat] > m) m = os[i][stat]; return m; }
 function sumOthers(os, stat) { var s = 0, m = 0; for (var i = 0; i < os.length; i++) { s += os[i][stat]; if (os[i][stat] > m) m = os[i][stat]; } return s - m; }
 
+/* v0.30 관직(공적으로 오른다) · 작위(군주 — 도시 수) */
+function rankOf(o) { return Math.min(RANKS.length - 1, Math.max(0, Math.floor((o.merit || 0) / RANK_STEP))); }
+function rankName(o) { return RANKS[rankOf(o)]; }
+function rankNext(o) { var r = rankOf(o); return r >= RANKS.length - 1 ? null : { name: RANKS[r + 1], need: (r + 1) * RANK_STEP - (o.merit || 0) }; }
+function titleOf(f) { var n = facCities(f).length; for (var i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) return TITLES[i][1]; return TITLES[TITLES.length - 1][1]; }
 function cmdCap(o) {
   var v = 4000 + (o.ldr >= 90 ? 2000 : o.ldr >= 80 ? 1000 : o.ldr >= 70 ? 500 : 0);
   if (isLord(o)) v += 3000;
-  v += Math.min(6000, Math.floor(o.merit / 400) * 500);
+  v += rankOf(o) * RANK_CAP;                                         // v0.30: 관직의 품계 × 500(0.29 까지 min(6000, floor(공적 ÷ 400) × 500) — 같은 값)
   return v;
+}
+/* v0.30 태수: 군주가 그 성에 있으면 군주가 다스린다. 임명한 사람(b.gov)이 그 성에 있으면 그 사람, 아니면 그 성에서 통솔 + 정치가 가장 높은 사람(0.29 까지의 표시와 같다). 아무도 없으면 null */
+function govAuto(b) { var g = null; baseOfficers(b).forEach(function (o) { if (!g || (isLord(o) ? 1000 : 0) + o.ldr + o.pol > (isLord(g) ? 1000 : 0) + g.ldr + g.pol) g = o; }); return g; }
+function baseGov(b) {
+  var a = govAuto(b); if (!a || isLord(a)) return a;
+  if (b.gov !== undefined && b.gov !== null && b.gov >= 0) { var o = off(b.gov); if (o && o.f === b.owner && o.st === 'active' && o.unit === null && o.loc === b.id) return o; }
+  return a;
+}
+function govPicked(b) { var g = baseGov(b); return !!g && !isLord(g) && b.gov === g.id; }      // 임명한 태수가 지금 다스리고 있는가(아니면 자동)
+function govK(b, stat) { var g = b.owner >= 0 ? baseGov(b) : null; return g ? 1 + clamp((g[stat] - 70) * GOV_K.k, GOV_K.lo, GOV_K.hi) : 1; }
+function cmdGov(b, id) {
+  if (b.owner !== G.player) return ERR('내 거점이 아닙니다');
+  if (id < 0) { delete b.gov; return { ok: true, auto: true }; }
+  var o = off(id);
+  if (!o || o.f !== b.owner || o.st !== 'active' || o.unit !== null || o.loc !== b.id) return ERR('그 성에 있는 무장을 고르세요');
+  if (baseOfficers(b).some(isLord)) return ERR('군주가 머무는 성은 군주가 다스립니다');
+  b.gov = id; return { ok: true };
 }
 
 /* ---------- 부대 능력 ---------- */
@@ -721,13 +743,22 @@ function facHouse(f) { var F = G.factions[f]; return F ? (F.house || houseName(F
 function offByName(n) { for (var i = 0; i < G.officers.length; i++) if (G.officers[i].n === n) return G.officers[i]; return null; }
 function lifeInit(o, so) { o.by = so.by; o.dy = so.dy; o.dm = so.dm || 6; if (so.e) o.e = so.e; if (so.fa) o.dad = so.fa; }      // 생몰년(태어난 해 · 수명이 다하는 해와 달 · 추정 표시) · 아버지
 /* ---------- 게임 생성 ---------- */
-function newGame(playerFaction, seed, scen, life) {      // v0.23: scen = 시대(없으면 194년 군웅할거) · life = false 면 수명을 끈 판
+function diffOf() { return (G && DIFF[G.diff]) || DIFF.normal; }
+function diffAI(f) { return !!G && !G.aiOnly && f >= 0 && f !== G.player; }      // 난이도가 걸리는 세력: 플레이어가 있는 판의 다른 세력
+function diffText(k) {                                           // 고르는 화면 · 메뉴에 적는 숫자
+  var D = DIFF[k] || DIFF.normal, pc = function (x) { return (x >= 1 ? '+' : '−') + Math.round(Math.abs(x - 1) * 100) + '%'; };
+  if (D.inc === 1 && D.draft === 1 && D.need === 1 && !D.recruit && !D.ploy) return '지금까지의 판과 같습니다.';
+  return '상대 세력의 수입 ' + pc(D.inc) + ' · 징병 ' + pc(D.draft) + ' · ' + (D.need > 1 ? '병력을 ' + Math.round((D.need - 1) * 100) + '% 더 모아야 치러 나섭니다' : '병력을 ' + Math.round((1 - D.need) * 100) + '% 덜 모으고도 치러 나섭니다') +
+    (D.recruit || D.ploy ? ' · 내 등용 +' + D.recruit + '%p · 계략 +' + D.ploy + '%p' : '') + '. 전투의 셈은 같고, 나만 따로 노리지는 않습니다.';
+}
+function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 시대(없으면 194년 군웅할거) · life = false 면 수명을 끈 판 · v0.30: diff = 난이도(없으면 보통)
   var i, j;
   scenarioUse(scen);
   G = {
     ver: 2, scen: SCENARIO.id, life: (life === false || life === 0) ? 0 : 1, year: SCENARIO.year, month: SCENARIO.month || 1, xun: 0, turn: 1, seed: (seed === undefined ? (Date.now() & 0x7fffffff) : seed) | 0,
     player: playerFaction, factions: [], officers: [], bases: [], units: [], fires: {}, nextUnit: 1, log: [], over: null, aiOnly: false, corps: [], nextCorps: 1
   };
+  G.diff = DIFF[diff] ? diff : 'normal';
   G.seed0 = G.seed;                                                // 판마다 고정된 씨앗(G.seed 는 난수를 뽑을 때마다 바뀐다) — 미리 정해 두는 결과(omenRoll)에 쓴다
   for (i = 0; i < SCENARIO.factions.length; i++) {
     var sf = SCENARIO.factions[i];
@@ -793,6 +824,8 @@ function goldIncome(b) {
   for (var i = 0; i < b.plots.length; i++) { var f = b.plots[i].fac; if (f && f.done && f.t === 'market') v += MARKET_INC[f.lv] * (1 + 0.5 * Math.min(2, adjFacCount(b, i, 'mint'))); }
   v *= 0.5 + 0.5 * b.order / 100;
   if (baseHasSkill(b, '부호')) v *= 1.2;
+  v *= govK(b, 'pol');                                               // v0.30 태수의 정치
+  if (diffAI(b.owner)) v *= diffOf().inc;                           // v0.30 난이도
   return Math.round(v);
 }
 function foodIncome(b) {
@@ -801,6 +834,8 @@ function foodIncome(b) {
   for (var i = 0; i < b.plots.length; i++) { var f = b.plots[i].fac; if (f && f.done && f.t === 'farm') v += FARM_INC[f.lv] * (1 + 0.5 * Math.min(2, adjFacCount(b, i, 'granary'))); }
   v *= 0.5 + 0.5 * b.order / 100;
   if (baseHasSkill(b, '미도')) v *= 1.2;
+  v *= govK(b, 'pol');                                               // v0.30 태수의 정치
+  if (diffAI(b.owner)) v *= diffOf().inc;                           // v0.30 난이도
   return Math.round(v);
 }
 function apRegen(f) {
@@ -1280,7 +1315,9 @@ function corpsLeadOk(cp, o) {
 function corpsLead(cp) { var o = (cp.lead !== undefined && cp.lead >= 0) ? off(cp.lead) : null; return corpsLeadOk(cp, o) ? o : null; }
 function corpsLeadScore(o) { return o.ldr + o.int * 0.6 + o.cha * 0.6 + o.war * 0.3; }
 function corpsLeadCands(cp) { return G.officers.filter(function (o) { return corpsLeadOk(cp, o); }).sort(function (a, b) { return corpsLeadScore(b) - corpsLeadScore(a) || a.id - b.id; }); }
-function corpsRegen(cp) { var L = corpsLead(cp); return Math.min(CORPS_AP.max, CORPS_AP.base + CORPS_AP.city * corpsCities(cp).length + (L ? Math.floor(L.cha / 5) : 0)); }
+function corpsLeadAp(L) { return L ? Math.floor(L.cha / 5) + Math.floor(Math.max(0, L.int - CORPS_LEAD.intFrom) / CORPS_LEAD.intDiv) : 0; }      // v0.30: 매력 ÷ 5 + (지력 − 60) ÷ 5
+function corpsLeadMor(L) { return L ? clamp(Math.floor((L.ldr - CORPS_LEAD.ldrFrom) / CORPS_LEAD.ldrDiv), 0, CORPS_LEAD.morMax) : 0; }            // v0.30: 군단이 내는 부대의 기력 +(통솔 − 70) ÷ 5, 6 까지
+function corpsRegen(cp) { var L = corpsLead(cp); return Math.min(CORPS_AP.max, CORPS_AP.base + CORPS_AP.city * corpsCities(cp).length + corpsLeadAp(L)); }
 /* 방침을 말로: "공격 → 여남" */
 function corpsDirText(cp) {
   var T = (cp.target !== undefined && cp.target >= 0) ? G.bases[cp.target] : null;
@@ -1511,6 +1548,7 @@ function draftAmount(b, os) {
   var lv = bestFacLv(b, 'barracks');
   var v = (1200 + bestOf(os, 'cha') * 18 + sumOthers(os, 'cha') * 4) * LV_MUL[lv] * (0.4 + 0.6 * b.order / 100);
   if (anyHas(os, '명성')) v *= 1.5;
+  if (diffAI(b.owner)) v *= diffOf().draft;                         // v0.30 난이도
   return Math.round(v / 10) * 10;
 }
 function cmdDraft(b, ids) {
@@ -1524,7 +1562,8 @@ function cmdDraft(b, ids) {
   b.gold -= COST.draft; useAP(b.owner, AP.draft); jot('draft', b, n);
   b.morale = Math.round((b.troops * b.morale + n * 35) / Math.max(1, b.troops + n));
   b.troops += n;
-  b.order = Math.max(0, b.order - (anyHas(os, '인덕') ? 5 : 10));
+  var gv0 = baseGov(b);
+  b.order = Math.max(0, b.order - Math.max(0, (anyHas(os, '인덕') ? 5 : 10) - (gv0 && gv0.cha >= GOV_K.chaOrder ? GOV_K.orderCut : 0)));      // v0.30 태수의 매력
   markActed(os, 30);
   return { ok: true, n: n };
 }
@@ -1686,6 +1725,7 @@ function recruitTerms(b, o, t) {
     if (tie) { k = Math.round(tie.v * TIES.poach); q += k; why.push([tie.label, k]); }
     if (home) { k = Math.round(TIES.home * TIES.poach); q += k; why.push(['예전에 섬긴 세력', k]); }
     if (gr) { q += TIES.grudge; why.push([gr.lord.n + ' 참수의 원한', TIES.grudge]); }
+    if (b.owner === G.player && !G.aiOnly && diffOf().recruit) { q += diffOf().recruit; why.push(['난이도 ' + diffOf().name, diffOf().recruit]); }      // v0.30
     q = clamp(Math.round(q), 0, POACH.max);
     if (gr && gr.bond) q = Math.min(q, TIES.grudgeCap);
     return { p: q, why: why, tie: tie };
@@ -1703,6 +1743,7 @@ function recruitTerms(b, o, t) {
   if (tie) { p += tie.v; why.push([tie.label, tie.v]); }
   if (home) { p += TIES.home; why.push(['예전에 섬긴 세력', TIES.home]); }
   if (gr) { p += TIES.grudge; why.push([gr.lord.n + ' 참수의 원한', TIES.grudge]); }
+  if (b.owner === G.player && !G.aiOnly && diffOf().recruit) { p += diffOf().recruit; why.push(['난이도 ' + diffOf().name, diffOf().recruit]); }      // v0.30
   p = clamp(Math.round(p), RECRUIT.min, RECRUIT.max);
   if (t.st === 'captive' && t.f >= 0 && G.factions[t.f].alive && bondOf(t)) p = Math.min(p, 5);   // 주군과 인연이 있는 포로는 주군의 세력이 살아 있는 한 거의 응하지 않는다
   if (gr && gr.bond) p = Math.min(p, TIES.grudgeCap);                    // 인연이 있던 주군을 벤 세력에는 거의 응하지 않는다
@@ -2185,7 +2226,7 @@ function dmgUU(a, d, mult, ranged) {
 }
 function baseDefVal(b) {
   var os = baseOfficers(b), l = Math.max(50, bestOf(os, 'ldr'));
-  return l * (b.kind === 'gate' ? 1.6 : 1.3) * (0.7 + 0.3 * b.dur / b.maxDur);
+  return l * (b.kind === 'gate' ? 1.6 : 1.3) * (0.7 + 0.3 * b.dur / b.maxDur) * govK(b, 'ldr');      // v0.30 태수의 통솔
 }
 function dmgUB(a, b) {
   var T = UNIT_TYPES[a.type];
@@ -2545,13 +2586,21 @@ function tacticCrit(u, d) {                    // 성공한 전법이 반드시 
    대성공 = 적성 + 무력 + (내 무력 − 상대 통솔). 맞는 특기가 있으면 성공한 전법은 모두 대성공 */
 var TACTIC_CRIT = { C: 4, B: 8, A: 12, S: 18 };
 function uLdr(u) { return bestOf(uMembers(u), 'ldr'); }
+/* v0.30 기병 전법과 땅: 피해에 곱하는 값(평지에서 평지의 적에게) · 성공률에 더하는 값(숲 −10, 평지끼리 +5) */
+function isHorse(u) { return UNIT_TYPES[u.type].cls === 'horse'; }
+function tacticTerrK(u, d) { return isHorse(u) && terr(u.c, u.r) === 'p' && terr(d.c, d.r) === 'p' ? TERR_K.cavTacPlain : 1; }
+function tacticTerrP(u, d) {
+  if (!isHorse(u)) return 0;
+  var ta = terr(u.c, u.r), td = terr(d.c, d.r);
+  return (ta === 'f' || td === 'f') ? TERR_K.cavTacForest : (ta === 'p' && td === 'p' ? TERR_K.cavTacOpen : 0);
+}
 function tacticParts(u, d) {
   var pow = uWar(u) * 0.6 + uLeader(u).ldr * 0.4, td = terr(d.c, d.r);
   return { apt: TACTIC_RATE[uApt(u)],
     stat: Math.round(clamp((pow - uLdr(d)) * TACTIC_K.stat, TACTIC_K.statLo, TACTIC_K.statHi)),
     troops: Math.round(clamp(Math.log(Math.max(1, u.troops) / Math.max(1, d.troops)) / Math.LN2 * 8, -16, 8)),
     dapt: -3 * (APT_RANK[uApt(d)] - 1),
-    terr: (td === 'f' || td === 'h') ? -5 : (td === 'w' ? 5 : 0),
+    terr: ((td === 'f' || td === 'h') ? -5 : (td === 'w' ? 5 : 0)) + tacticTerrP(u, d),
     conf: d.status === 'confuse' ? 10 : 0,
     skill: tacticCrit(u, d) ? 5 : 0 };
 }
@@ -2581,8 +2630,8 @@ function confuseOdds(e, d) {
 }
 function tacticTargets(u, tac) {
   if (u.morale < tac.cost) return [];
-  if (tac.noForest && terr(u.c, u.r) === 'f') return [];
-  return attackTargets(u).filter(function (t) { return t.kind === 'unit' && !(tac.noForest && terr(t.c, t.r) === 'f'); });
+  if (tac.noRiver && terr(u.c, u.r) === 'w') return [];      // v0.30: 기병 전법은 강 위에서, 강 위의 적에게는 못 쓴다(0.29 까지는 숲에서 못 썼다 — 이제 숲에서는 덜 통할 뿐이다)
+  return attackTargets(u).filter(function (t) { return t.kind === 'unit' && !(tac.noRiver && terr(t.c, t.r) === 'w'); });
 }
 function canPushInto(c, r, u) {
   if (!inMap(c, r)) return false;
@@ -2638,11 +2687,11 @@ function tacticExpect(u, d, tac) {
   var room = (n0 || n1) ? pushRoom(u, d, Math.max(n0, n1)) : 0;
   var s0 = n0 && room < n0 ? 1.2 : 1, s1 = n1 && room < n1 ? 1.2 : 1;                          // 뒤가 막혀 있으면 +20%
   var AD = dmgBase(u, d, 1, ranged);
-  var dealt = AD * (p * tac.mult * tacticSizeK(u, d) * kT * ((1 - g) * s0 + g * od.mult * s1) + (1 - p) * TACTIC_K.failDmg * kN);
+  var dealt = AD * (p * tac.mult * tacticSizeK(u, d) * tacticTerrK(u, d) * kT * ((1 - g) * s0 + g * od.mult * s1) + (1 - p) * TACTIC_K.failDmg * kN);
   var os0 = tacticOthers(u, d, tac, tac), os1 = tacticOthers(u, d, tac, e1), extra = 0, i;
   for (i = 0; i < os0.length; i++) {
     var o = os0[i][0];
-    extra += dmgBase(u, o, 1, hdist(u.c, u.r, o.c, o.r) > 1) * tac.mult * tacticSizeK(u, o) * (uHas(o, '철벽') ? 0.7 : 1) * ((1 - g) * os0[i][1] + g * od.mult * os1[i][1]);
+    extra += dmgBase(u, o, 1, hdist(u.c, u.r, o.c, o.r) > 1) * tac.mult * tacticSizeK(u, o) * tacticTerrK(u, o) * (uHas(o, '철벽') ? 0.7 : 1) * ((1 - g) * os0[i][1] + g * od.mult * os1[i][1]);
   }
   extra *= p;
   var away = n0 > 0 && !tac.follow && room >= 1;                                               // 밀려나 한 칸 떨어진 적은 반격하지 못한다
@@ -2673,7 +2722,7 @@ function unitTactic0(u, tac, t) {
   var crit = roll < od.crit ? od.mult : 0, e = tacticEff(tac, !!crit);      // e = 이번에 적용되는 효과(대성공이면 강화된 것)
   res.crit = !!crit;
   var cm = crit || 1;
-  var dmg = defMods(d, dmgUU(u, d, tac.mult * cm * tacticSizeK(u, d), ranged), 'tactic');
+  var dmg = defMods(d, dmgUU(u, d, tac.mult * cm * tacticSizeK(u, d) * tacticTerrK(u, d), ranged), 'tactic');
   var oc = d.c, or_ = d.r, dx = cubeX(d.c, d.r) - cubeX(u.c, u.r), dz = d.r - u.r;
   // 부가 대상(먼저 목록을 잡아 둔다)
   var others = tacticOthers(u, d, tac, e), i;
@@ -2712,7 +2761,7 @@ function unitTactic0(u, tac, t) {
   for (i = 0; i < others.length; i++) {
     var o2 = others[i][0];
     if (!alive(o2) || !alive(u)) continue;
-    var od = defMods(o2, dmgUU(u, o2, tac.mult * cm * others[i][1] * tacticSizeK(u, o2), hdist(u.c, u.r, o2.c, o2.r) > 1), 'tactic');
+    var od = defMods(o2, dmgUU(u, o2, tac.mult * cm * others[i][1] * tacticSizeK(u, o2) * tacticTerrK(u, o2), hdist(u.c, u.r, o2.c, o2.r) > 1), 'tactic');
     var ex = { c: o2.c, r: o2.r, dmg: od, id: o2.id };       // v0.22: id · dead — 화면이 그 부대의 그림을 붙잡아 두었다가 맞는 모습 · 흩어지는 모습을 보인다
     res.extra.push(ex);
     var dead2 = hurtUnit(o2, od, u.f, u); afterHit(u, o2, od);
@@ -2735,6 +2784,12 @@ function ployTargets(u, ploy) {
   var out = [], rg = ployRange(u), c, r;
   if (u.morale < ploy.cost) return out;
   if (ploy.id === 'douse') { var any = G.fires[K(u.c, u.r)]; nbrs(u.c, u.r).forEach(function (n) { if (G.fires[K(n[0], n[1])]) any = true; }); return any ? [{ c: u.c, r: u.r }] : []; }
+  if (ploy.id === 'calm') return calmList(u).length ? [{ c: u.c, r: u.r }] : [];      // v0.30: 곁에 혼란 · 위보에 걸린 아군이 있을 때
+  if (ploy.id === 'ambush') {                                        // v0.30: 숲 · 구릉에 선 부대만, 곁(한 칸)의 적 부대
+    var ta0 = terr(u.c, u.r); if (ta0 !== 'f' && ta0 !== 'h') return out;
+    nbrs(u.c, u.r).forEach(function (n) { var q = UAT[K(n[0], n[1])]; if (q && q.f !== u.f && !pactOn(u.f, q.f)) out.push({ c: q.c, r: q.r, u: q }); });
+    return out;
+  }
   for (c = Math.max(0, u.c - rg - 1); c <= Math.min(W - 1, u.c + rg + 1); c++) for (r = Math.max(0, u.r - rg); r <= Math.min(H - 1, u.r + rg); r++) {
     var d = hdist(u.c, u.r, c, r);
     if (d < 1 || d > rg) continue;
@@ -2746,13 +2801,19 @@ function ployTargets(u, ploy) {
       var pf = PAT[k], enemyFac = pf && G.bases[pf.b].plots[pf.i].fac && G.bases[pf.b].owner !== u.f && !pactOn(u.f, G.bases[pf.b].owner);
       if (!ou && !enemyFac) continue;
       out.push({ c: c, r: r, u: ou || null });
-    } else if (ou && ou.f !== u.f && !ou.status && !pactOn(u.f, ou.f)) out.push({ c: c, r: r, u: ou });
+    } else if (ploy.id === 'discord') { if (ou && ou.f !== u.f && !ou.status && !pactOn(u.f, ou.f) && discordVictim(ou)) out.push({ c: c, r: r, u: ou }); }      // v0.30: 곁에 제 편이 선 적 부대
+    else if (ou && ou.f !== u.f && !ou.status && !pactOn(u.f, ou.f)) out.push({ c: c, r: r, u: ou });
   }
   return out;
 }
+/* v0.30 진정: 곁에 선, 혼란 · 위보에 걸린 아군 부대들 */
+function calmList(u) { var out = []; nbrs(u.c, u.r).forEach(function (n) { var q = UAT[K(n[0], n[1])]; if (q && q.f === u.f && q.status) out.push(q); }); return out; }
+/* v0.30 이간: 속은 부대 tu 가 칠 제 편 — 곁에 선 같은 세력의 부대 가운데 병력이 가장 많은 쪽(없으면 null) */
+function discordVictim(tu) { var best = null; nbrs(tu.c, tu.r).forEach(function (n) { var q = UAT[K(n[0], n[1])]; if (q && q !== tu && q.f === tu.f && (!best || q.troops > best.troops)) best = q; }); return best; }
 function ployChance(u, ploy, tu) {
-  var it = uInt(u), base = ploy.id === 'fire' ? 55 : (ploy.id === 'confuse' ? 45 : 40), mul = ploy.id === 'fire' ? 1.2 : 1.5;
+  var it = uInt(u), base = ploy.base || (ploy.id === 'fire' ? 55 : (ploy.id === 'confuse' ? 45 : 40)), mul = ploy.mul || (ploy.id === 'fire' ? 1.2 : 1.5);
   if (ploy.id === 'douse') return 100;
+  if (ploy.id === 'calm') return clamp(Math.round(PLOY_K.calmBase + (it - 60) * PLOY_K.calmInt), 20, 95);      // v0.30: 상대가 없는 계략 — 내 지력만 본다
   if (!tu) return 92;
   var ti = uInt(tu);
   if (uHas(tu, '통찰')) return 0;
@@ -2761,6 +2822,7 @@ function ployChance(u, ploy, tu) {
   if (ploy.id === 'fire' && uHas(u, '화신')) return 100;
   if (uHas(u, '신산') && it > ti) return 100;
   var p = base + (it - ti) * mul;
+  if (u.f === G.player && !G.aiOnly) p += diffOf().ploy;             // v0.30 난이도(쉬움)
   if (uHas(u, '허실')) p += 20;
   if (ploy.id === 'fire' && uHas(u, '화공')) p += 20;
   return clamp(Math.round(p), 5, 95);
@@ -2778,6 +2840,18 @@ function applyPloy(u, ploy, c, r, tu, res) {
     setFire(c, r, 3 + ext);
     if (tu && alive(tu) && !uHas(tu, '화신')) { var fd = fireDamage(u); res.dmg = (res.dmg || 0) + fd; tu.morale = Math.max(0, tu.morale - 5); res.killed = hurtUnit(tu, fd, u.f, u) || res.killed; }
     var pf = PAT[K(c, r)]; if (pf) { var fc = G.bases[pf.b].plots[pf.i].fac; if (fc) { fc.hp -= 300; if (fc.hp <= 0) G.bases[pf.b].plots[pf.i].fac = null; } }
+  } else if (ploy.id === 'ambush') {                                  // v0.30 복병: 통상 공격의 ambush 배, 반격 없음, ambushConf% 로 혼란(10일)
+    if (tu && alive(tu)) {
+      var ad = defMods(tu, dmgUU(u, tu, PLOY_K.ambush, false), 'normal'); res.dmg = (res.dmg || 0) + ad; res.killed = hurtUnit(tu, ad, u.f, u) || res.killed;
+      if (!res.killed && !tu.status && !uHas(tu, '통찰') && !uHas(tu, '명경') && chance(PLOY_K.ambushConf)) { setStatus(tu, 'confuse', 1); res.st = 'confuse'; res.stN = 1; }
+    }
+  } else if (ploy.id === 'discord') {                                 // v0.30 이간: 속은 부대가 곁의 제 편을 친다(통상 공격의 discord 배, 반격 없음). 둘 다 기력을 잃는다
+    var vq = tu && alive(tu) ? discordVictim(tu) : null;
+    if (vq) {
+      var dd = defMods(vq, dmgUU(tu, vq, PLOY_K.discord, false), 'normal'); res.dmg = (res.dmg || 0) + dd; res.victim = uName(vq); res.vc = vq.c; res.vr = vq.r;
+      tu.morale = Math.max(0, tu.morale - PLOY_K.discordMor); vq.morale = Math.max(0, vq.morale - PLOY_K.discordMor);
+      res.killed = hurtUnit(vq, dd, u.f, u) || res.killed;
+    }
   } else if (tu && alive(tu)) { setStatus(tu, ploy.id, 2 + ext); res.st = ploy.id; res.stN = 2 + ext; }
 }
 function unitPloy0(u, ploy, t) {
@@ -2786,13 +2860,19 @@ function unitPloy0(u, ploy, t) {
   u.done = true; u.ox = -1; u.morale -= ploy.cost;
   var res = { ok: true, kind: 'ploy', ploy: ploy.name, c: t.c, r: t.r, ac: u.c, ar: u.r };
   if (ploy.id === 'douse') { delete G.fires[K(u.c, u.r)]; nbrs(u.c, u.r).forEach(function (n) { delete G.fires[K(n[0], n[1])]; }); res.success = true; return res; }
+  if (ploy.id === 'calm') {                                          // v0.30 진정: 한 번의 판정으로 곁의 아군을 모두 푼다
+    res.p = ployChance(u, ploy, null); res.calmed = [];
+    if (ployRoll(ploy, t) < res.p) { res.success = true; calmList(u).forEach(function (q) { res.calmed.push(uName(q)); q.status = null; q.stT = 0; }); addMerit(u, 20); }
+    else res.success = false;
+    return res;
+  }
   var tu = t.u || null, p = ployChance(u, ploy, tu);
   res.p = p;
   if (ployRoll(ploy, t) < p) {                                          // v0.9: 미리 정해 둔 결과(같은 턴·같은 계략·같은 대상이면 같다)
     res.success = true;
     applyPloy(u, ploy, t.c, t.r, tu, res);
     addMerit(u, 30);
-    if (uHas(u, '연환') && alive(u)) {
+    if (uHas(u, '연환') && alive(u) && !ploy.foe) {                 // v0.30: 복병 · 이간은 번지지 않는다
       var ns = nbrs(t.c, t.r);
       for (var i = 0; i < ns.length; i++) { var q = UAT[K(ns[i][0], ns[i][1])]; if (q && q.f !== u.f && !q.status) { applyPloy(u, ploy, q.c, q.r, q, res); res.chain = true; break; } }
     }
@@ -2801,7 +2881,7 @@ function unitPloy0(u, ploy, t) {
     if (tu && uHas(tu, '반계') && alive(u)) {
       res.reflected = true;
       if (ploy.id === 'fire') { setFire(u.c, u.r, 2); if (!uHas(u, '화신')) { var rd = fireDamage(tu); res.selfDmg = rd; if (hurtUnit(u, rd, tu.f, tu)) res.selfDead = true; } }
-      else if (!uHas(u, '통찰') && !uHas(u, '명경')) { setStatus(u, ploy.id, 2); res.selfSt = ploy.id; res.selfStN = 2; }
+      else if (!uHas(u, '통찰') && !uHas(u, '명경')) { var rs = ploy.id === 'rumor' ? 'rumor' : 'confuse'; setStatus(u, rs, 2); res.selfSt = rs; res.selfStN = 2; }      // v0.30: 복병 · 이간이 되돌아오면 혼란
     }
   }
   return res;
