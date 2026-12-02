@@ -881,6 +881,9 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 #cine .cn-skip { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); padding: 9px 14px; font: 700 13px var(--font-body); color: #f4efe3; background: #1b1a18b3; border: 1px solid #f4efe366; border-radius: 3px; }
 #cine.held .cn-skip { display: none; }
 #cine.held .cn-tx { top: 7%; }
+#cine.capout .cn-tx { opacity: 0; transition: opacity 1.2s ease; }      /* v0.33: 긴 영상 — 큰 글은 조금 보이고 걷힌다 */
+.endc .endt { margin-top: 8px; color: var(--ink-2); }                  /* v0.33(44): 끝 화면 — 그 집안의 글 */
+#cine.held.capout .cn-tx { opacity: 1; }                               /* 끝 화면에서는 다시 보인다 */
 
 /* ── v0.20 붓으로 두른 틀: 곧은 네모 대신 흔들리고 마른 먹선 ── */
 :root { --rad-a: 3px 2px 4px 2px; --rad-b: 2px 4px 2px 3px; --rad-s: 5px 3px 6px 3px / 3px 6px 3px 5px;

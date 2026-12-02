@@ -187,7 +187,7 @@ def steps(pg):
     check('근접 공격: 발 구르기 → 베는 소리', 'stomp' in s and 'slash' in s, s)
     # ---------- 7. 음악 장면: 전투 → (턴이 지나면) 긴장 → 평시 ----------
     st = pg.evaluate('() => ({ want: BGM.want, name: BGM.name, file: BGM.file, mode: BGM.mode, state: bgmForState() })')
-    check('싸운 뒤에는 전투 음악', st['want'] == 'battle' and st['state'] == 'battle' and (not HAS_BGM or st['file'] in ('battle1', 'battle2')), st)
+    check('싸운 뒤에는 전투 음악', st['want'] == 'battle' and st['state'] == 'battle' and (not HAS_BGM or st['file'] in ('battle1', 'battle2', 'battle3', 'battle4')), st)
     t1 = pg.evaluate('''() => { UI.battleTurn = undefined; var a = bgmForState();        // 남의 부대가 내 부대 바로 옆 → 긴장
       S.foe.forEach(function (id) { var u = UMAP[id]; if (u) removeUnit(u); }); syncScene(); var b = bgmForState();
       return [a, b]; }''')
@@ -197,7 +197,19 @@ def steps(pg):
         try: pg.wait_for_function("BGM.mode === 'file'", timeout=6000)      # 곡을 처음 읽는 데 걸리는 시간은 기기 사정에 달렸다(v0.12: 정해진 1.8초 대신 읽힐 때까지)
         except Exception: pass
     m = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, loop: BGM.el && BGM.el.loop, paused: BGM.el && BGM.el.paused })')
-    if HAS_BGM: check('긴장 음악: tense.mp3 한 곡을 되풀이', m['mode'] == 'file' and m['file'] == 'tense' and m['loop'] is True and m['paused'] is False, m)
+    if HAS_BGM:
+        # v0.33: 긴장은 두 곡(tense · tense2)이 번갈아 나온다 — 한 곡 되풀이(loop)는 곡이 하나뿐인 갈래에서만 켠다
+        check('긴장 음악: tense.mp3 부터 — 두 곡이 번갈아 나오므로 한 곡 되풀이가 아니다(v0.33)', m['mode'] == 'file' and m['file'] == 'tense' and m['loop'] is False and m['paused'] is False, m)
+        pg.evaluate("() => { playBgm('duel'); }")
+        try: pg.wait_for_function("BGM.mode === 'file' && BGM.file === 'duel'", timeout=8000)
+        except Exception: pass
+        m2 = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, loop: BGM.el && BGM.el.loop, paused: BGM.el && BGM.el.paused })')
+        check('일기토의 곡: duel.mp3 한 곡을 되풀이(v0.33)', m2['mode'] == 'file' and m2['file'] == 'duel' and m2['loop'] is True and m2['paused'] is False, m2)
+        pg.evaluate("() => { playBgm('tense'); }")
+        try: pg.wait_for_function("BGM.mode === 'file' && BGM.file === 'tense2'", timeout=8000)
+        except Exception: pass
+        m3 = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, loop: BGM.el && BGM.el.loop, paused: BGM.el && BGM.el.paused })')
+        check('긴장으로 다시 들면 다음 곡(tense2 — v0.33)', m3['mode'] == 'file' and m3['file'] == 'tense2' and m3['paused'] is False, m3)
     else: check('긴장 음악: 파일이 없으면 만든 음악', m['mode'] == 'syn', m)
     # 음악 끄기·켜기
     pg.evaluate('() => { UI.music = false; stopBgm(); }'); pg.wait_for_timeout(300)

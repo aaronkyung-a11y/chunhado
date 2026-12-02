@@ -50,6 +50,7 @@ function duelOpen(S, human, opt, done) {
     '<div class="du-log" id="duLog"><div class="du-logh"><span>' + off(S.a.id).n + '</span><b>합별 기록</b><span>' + off(S.d.id).n + '</span></div><ol id="duLogL"></ol><i class="du-wm" aria-hidden="true">' + (S.kind === 'duel' ? '一騎討' : '舌戰') + '</i></div>' +
     '<div class="du-res" id="duRes"></div></div>';
   UI.busy = true;
+  playBgm('duel');                                                 // v0.33(10): 일기토 · 설전의 곡
   sfx(S.kind === 'duel' ? 'duel' : 'gong');
   voiceSay(off(S.a.id), 'duel', { delay: 420, cap: function (ko) { if (DU) duFloat('a', '「' + ko + '」', 'vsay'); } });      // 건 쪽이 먼저 한마디(중국어 음성)
   setTimeout(duRound, DU.auto ? 500 : 350);
@@ -178,5 +179,6 @@ function duClose() {
   var d = DU, e = $('duel'); DU = null;
   if (e) { e.className = ''; e.innerHTML = ''; }
   UI.busy = !!d.busy0 && !!d.rec; if (!d.rec) sfx('ui');                  // 다시 보기는 열흘 재생 도중이다 — 그때의 상태로 되돌린다
+  if (G && !G.over) playBgm(bgmForState());                               // v0.33(10): 일기토의 곡을 걷고 그때의 장면으로
   if (d.done) d.done(d.S);
 }

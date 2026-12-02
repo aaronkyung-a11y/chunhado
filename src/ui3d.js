@@ -1833,8 +1833,9 @@ function sfxMove(type, ms) {
 /* ---------- 배경 음악 ----------
    1) 같이 놓인 bgm/<곡>.mp3 를 튼다. 장면(제목·평시·긴장·전투·승리·패배)마다 곡이 정해져 있고, 여러 곡이면 차례로 돌아간다.
    2) 파일이 없거나 틀 수 없으면 코드로 만든 음악을 튼다: 뜯는 현(Karplus–Strong), 피리, 북, 낮게 깔리는 현. 오음 음계. */
-var BGM_TRACKS = { title: ['title'], field: ['field1', 'field2'], tense: ['tense'], battle: ['battle1', 'battle2'], victory: ['victory'], defeat: ['defeat'] };
-var BGM = { el: null, name: '', want: '', vol: 0.5, dead: {}, tok: 0, mode: '', idx: {}, file: '' };
+var BGM_TRACKS = { title: ['title'], field: ['field1', 'field2', 'field3', 'field4', 'field5'], tense: ['tense', 'tense2'], battle: ['battle1', 'battle2', 'battle3', 'battle4'],
+  duel: ['duel'], siege: ['siege'], victory: ['victory'], defeat: ['defeat'] };      // v0.33(10): 평시 +3 · 긴장 +1 · 전투 +2 · 일기토 · 공성
+var BGM = { el: null, name: '', want: '', vol: 0.5, dead: {}, tok: 0, mode: '', idx: {}, file: '', duck: 1, dk: 0 };      // duck = 영상의 소리에 자리를 내주는 몫(0 ~ 1)
 var SYN = { g: null, timer: 0, t: 0, step: 0, style: null, name: '', bufs: {}, pad: null, last: 5, hold: 0 };
 var SCALE_MAJ = [0, 2, 4, 7, 9], SCALE_MIN = [0, 3, 5, 7, 10];
 var SYN_STYLE = {
@@ -1944,7 +1945,7 @@ function synStart(name) {
   synStop();
   if (!SYN.g) SYN.g = synBus(AC);
   SYN.style = SYN_STYLE[name] || SYN_STYLE.field;
-  var t = AC.currentTime; SYN.g.gain.cancelScheduledValues(t); SYN.g.gain.setValueAtTime(0.0001, t + 0.05); SYN.g.gain.exponentialRampToValueAtTime(BGM.vol * SYN.style.gain, t + 1.6); SYN.name = name; SYN.step = 0; SYN.hold = 0; SYN.t = t + 0.2; SYN.last = 5;
+  var t = AC.currentTime; SYN.g.gain.cancelScheduledValues(t); SYN.g.gain.setValueAtTime(0.0001, t + 0.05); SYN.g.gain.exponentialRampToValueAtTime(Math.max(0.0001, BGM.vol * BGM.duck * SYN.style.gain), t + 1.6); SYN.name = name; SYN.step = 0; SYN.hold = 0; SYN.t = t + 0.2; SYN.last = 5;
   SYN.pad = padOn(SYN.style.pad, name === 'battle' ? 0.07 : 0.05);
   SYN.timer = setInterval(synTick, 110);
   BGM.mode = 'syn';
@@ -1958,13 +1959,26 @@ function bgmEl() {
   if (!BGM.el) { BGM.el = new Audio(); BGM.el.preload = 'auto'; }
   return BGM.el;
 }
+function bgmSet(a, base) { a._b = base; try { a.volume = clamp(base * BGM.duck, 0, 1); } catch (e) { /* */ } }      // v0.33: 곡의 바탕 크기(_b) × 줄임(BGM.duck)
 function bgmFade(a, to, ms, end, tok) {
-  var from = a.volume, t0 = performance.now();
+  var from = a._b === undefined ? a.volume : a._b, t0 = performance.now();
   (function step() {
     if (tok !== BGM.tok) return;
     var t = clamp((performance.now() - t0) / ms, 0, 1);
-    try { a.volume = from + (to - from) * t; } catch (e) { /* */ }
+    bgmSet(a, from + (to - from) * t);
     if (t < 1) setTimeout(step, 40); else if (end) end();
+  })();
+}
+/* v0.33: 소리 있는 영상이 도는 동안 음악을 줄인다(k = 0) · 끝나면 되돌린다(k = 1). 곡을 바꾸는 흐름과는 따로 간다 */
+function bgmDuck(k, ms) {
+  var from = BGM.duck, t0 = performance.now(), id = ++BGM.dk;
+  (function step() {
+    if (id !== BGM.dk) return;
+    var t = clamp((performance.now() - t0) / (ms || 400), 0, 1), a = BGM.el;
+    BGM.duck = from + (k - from) * t;
+    if (a && a._b !== undefined) bgmSet(a, a._b);
+    if (SYN.g && AC && SYN.style) { try { SYN.g.gain.setTargetAtTime(Math.max(0.0001, BGM.vol * BGM.duck * SYN.style.gain), AC.currentTime, 0.05); } catch (e) { /* */ } }
+    if (t < 1) setTimeout(step, 40);
   })();
 }
 function playBgm(name, once) {
@@ -1981,7 +1995,7 @@ function playBgm(name, once) {
 function bgmTrack(name, once, fadeIn, tok) {
   if (tok !== BGM.tok) return;
   var list = (BGM_TRACKS[name] || [name]).filter(function (f) { return !BGM.dead[f]; });
-  if (!list.length) { synStart(SYN_STYLE[name] ? name : 'field'); return; }
+  if (!list.length) { synStart(SYN_STYLE[name] ? name : (name === 'duel' || name === 'siege' ? 'battle' : 'field')); return; }      // v0.33: 일기토 · 공성의 곡이 없으면 만든 전투 음악
   var i = (BGM.idx[name] || 0) % list.length, file = list[i], a = bgmEl();
   BGM.idx[name] = i + 1; BGM.file = file;
   var next = function () { if (tok === BGM.tok && !BGM.dead[file]) { BGM.dead[file] = 1; bgmTrack(name, once, fadeIn, tok); } };
@@ -1989,7 +2003,7 @@ function bgmTrack(name, once, fadeIn, tok) {
   a.onerror = next;                                         // 파일이 없다 → 다음 곡, 없으면 만든 음악
   a.onended = function () { if (tok === BGM.tok && !once) bgmTrack(name, once, false, tok); };
   a.src = 'bgm/' + file + '.mp3';
-  try { a.volume = fadeIn ? 0 : BGM.vol; } catch (e) { /* */ }
+  bgmSet(a, fadeIn ? 0 : BGM.vol);
   var p = a.play();
   if (p && p.then) p.then(function () { if (tok === BGM.tok) { BGM.mode = 'file'; if (fadeIn) bgmFade(a, BGM.vol, 900, null, tok); } })
     .catch(function (e) { if (tok !== BGM.tok) return; if (e && e.name === 'NotAllowedError') { BGM.name = ''; BGM.idx[name] = i; } else if (!e || e.name !== 'AbortError') next(); });
