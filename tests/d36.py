@@ -287,7 +287,7 @@ def steps3(pg):
     pg.wait_for_timeout(900)
     btn = pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('레벨 올리기') >= 0; })[0]; return m ? [m.className, m.textContent, m.getAttribute('data-a')] : null; }''')
     print('     ', r, btn); B.shot(pg, 'f1_merge', 100)
-    ok(r['cand'] == [pg.evaluate('T.ib')] and btn and 'off' not in btn[0] and btn[2] == 'up' and '금 3,000' in btn[1], '(113,97) · (114,98)의 두 농장: [레벨 올리기]가 켜져 있다(옆 시설이 없어도 된다 — v0.36) — %s' % (btn[1] if btn else btn))
+    ok(r['cand'] == [pg.evaluate('T.ib')] and btn and 'off' not in btn[0] and btn[2] == 'up' and '금 400' in btn[1], '(113,97) · (114,98)의 두 농장: [레벨 올리기]가 켜져 있다(옆 시설이 없어도 된다 — v0.36) — %s' % (btn[1] if btn else btn))
     if btn and btn[2]:
         pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('레벨 올리기') >= 0; })[0]; m.click(); }'''); pg.wait_for_timeout(600)
         st = pg.evaluate('''() => { return { modal: !!MODAL, rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal .dlg-h h2') ? document.querySelector('#modal .dlg-h h2').textContent : '' }; }''')

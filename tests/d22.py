@@ -97,7 +97,7 @@ def steps(pg):
     print('    ', f1)
     ok('시장 Lv2' in f1['head'] and f1['v'] == '금 +300/월 · Lv3 +440', '시설 창의 큰 글: ' + f1['v'])
     ok(f1['y'] == f1['real'] and ('+%s' % format(f1['y'], ',')) in f1['n'] and '옆 조폐 1곳 +50%' in f1['n'] and '치안 64 → 82%' in f1['n'], '그 아래: 지금 실제로 보태는 수입과 까닭 — ' + f1['n'])
-    ok('금 수입' in f1['note'] and '옆의 시설은 그대로' in f1['note'] and '금 8,000' in f1['note'] and '정치 70 · 85 이상' in f1['note'], '레벨을 올리면 달라지는 수입과 값(v0.36 — 0.35 까지 흡수합병): ' + f1['note'].replace('\n', ' / '))
+    ok('금 수입' in f1['note'] and '옆의 시설은 그대로' in f1['note'] and '금 800' in f1['note'] and '정치' not in f1['note'], '레벨을 올리면 달라지는 수입과 값(v0.36 — 0.35 까지 흡수합병): ' + f1['note'].replace('\n', ' / '))
     B.shot(pg, 'q2_market', 200)
     # 레벨 올리기(v0.36 — 0.35 까지 흡수합병): 미리보기의 금액 = 실제로 드는 금, 수입 변화 = 미리 본 값. 옆의 시설은 그대로 남는다
     pre = pg.evaluate('(([bid, pi, pj]) => { var b = G.bases[bid]; b.gold = Math.max(b.gold, 20000); var _io = idleOfficers(b).filter(function (o) { return !isLord(o); }); if (_io.length && !_io.some(function (o) { return o.pol >= 85; })) _io[0].pol = 88; return { gold: b.gold, inc: goldIncome(b), cost: upCost(b.plots[pi].fac.t, b.plots[pi].fac.lv) }; })', [S['id'], S['A'], S['m1']])
@@ -106,7 +106,7 @@ def steps(pg):
     ok(('금 %s' % format(pre['cost'], ',')) in pv and m36 is not None and 'Lv2 → Lv3' in pv.replace('\n', ' '), '올리기 미리보기: 금 %d, 수입 변화 — %s' % (pre['cost'], pv.replace('\n', ' / ')))
     tapsel(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
     post = pg.evaluate('(([bid, pi, pj]) => { var b = G.bases[bid], f = b.plots[pi].fac; return { gold: b.gold, inc: goldIncome(b), lv: f.lv, up: !!f.up, by: f.up ? f.up.by.length : 0, kept: !!b.plots[pj].fac }; })', [S['id'], S['A'], S['m1']])
-    ok(pre['gold'] - post['gold'] == pre['cost'] == 8000 and post['lv'] == 2 and post['up'] and post['by'] >= 1 and post['kept'] and post['inc'] == pre['inc'], '올리기: 금이 미리보기대로 %d 줄고 공사가 시작된다(그동안은 Lv2 그대로 · 옆의 시설도 그대로)' % (pre['gold'] - post['gold']))
+    ok(pre['gold'] - post['gold'] == pre['cost'] == 800 and post['lv'] == 2 and post['up'] and post['by'] >= 1 and post['kept'] and post['inc'] == pre['inc'], '올리기: 금이 미리보기대로 %d 줄고 공사가 시작된다(그동안은 Lv2 그대로 · 옆의 시설도 그대로)' % (pre['gold'] - post['gold']))
     fin = pg.evaluate('(([bid, pi]) => { var b = G.bases[bid], f = b.plots[pi].fac; freeBuilders(f, false); delete f.up; f.lv++; return { inc: goldIncome(b), lv: f.lv }; })', [S['id'], S['A']])      # 공사가 끝난 모습(규칙의 끝맺음과 같은 석 줄 — 실제 진행은 tests/v36.js 가 본다)
     ok(fin['lv'] == 3 and fin['inc'] - pre['inc'] == gain, '다 올린 뒤의 수입 변화가 미리 본 값과 같다(%+d)' % gain)
     pg.evaluate('talkHide(); closeDialog()'); pg.wait_for_timeout(300)

@@ -31,6 +31,8 @@ SCAN = '''(sel) => { var root = document.querySelector(sel), bad = []; if (!root
   return bad; }'''
 
 PREP = '''() => {
+  // v0.39(61): 레벨 올리기의 값은 0.37 의 것으로 돌아갔다 — 여기서는 0.38 의 값을 넣어, 갈래마다의 값 · 정치 조건을 보여 주는 화면의 틀이 살아 있는지를 본다(지금의 값은 tests/d56.py)
+  UP_K = { cost: { def: [0, 1500, 4000], market: [0, 3000, 8000], farm: [0, 3000, 8000] }, build: { def: [0, 1000, 2000], market: [0, 2000, 4000], farm: [0, 2000, 4000] }, pol: { def: [0, 0, 0], market: [0, 70, 85], farm: [0, 70, 85] }, aiKeep: 5000 };
   window.X = {}; X.A = facCities(G.player)[0]; var A = X.A;
   function fac(b, t, lv, at) { var p = b.plots[at]; p.fac = { t: t, lv: lv || 1, done: true, hp: FAC_HP }; return at; }
   A.plots.forEach(function (p) { p.fac = null; });
@@ -158,7 +160,7 @@ def steps(pg):
     ok(e3['tw'] == len(e3['works']), '지도에 그려진 진 · 망루의 수가 판의 것과 같다(%d)' % e3['tw'])
 
     print('도움말')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { up: t.indexOf('레벨 올리기(v0.38') >= 0 && t.indexOf('Lv2 금 3,000 · Lv3 금 8,000') >= 0 && t.indexOf('정치가 70 · 85 이상') >= 0 && t.indexOf('Lv2 금 1,500 · Lv3 금 4,000') >= 0, war: t.indexOf('다른 세력도 진과 망루를 씁니다') >= 0 && t.indexOf('내 군단은 진 · 망루를 짓지 않습니다') >= 0, ver: GAME_VERSION }; }''')
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { up: t.indexOf('레벨 올리기는 어느 시설이나 Lv2 금 400 · Lv3 금 800') >= 0 && t.indexOf('0.39 에서 전으로 되돌렸습니다') >= 0, war: t.indexOf('다른 세력도 진과 망루를 씁니다') >= 0 && t.indexOf('내 군단은 진 · 망루를 짓지 않습니다') >= 0, ver: GAME_VERSION }; }''')
     ok(hp['up'] and hp['war'], '도움말에 새 값 · 조건과 "다른 세력도 진과 망루를 씁니다"가 적혀 있다 %s' % hp)
     for wv in (360, 412):
         pg.set_viewport_size({'width': wv, 'height': 800}); pg.wait_for_timeout(250); close_all(pg)

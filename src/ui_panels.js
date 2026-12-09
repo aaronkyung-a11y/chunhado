@@ -974,7 +974,7 @@ function upNote(b, pi) {
   var fc = b.plots[pi].fac, g0 = goldIncome(b), f0 = foodIncome(b); fc.lv++; var g1 = goldIncome(b), f1 = foodIncome(b); fc.lv--;
   if (fc.t === 'market') return '금 수입 +' + fmt(g1 - g0) + '/월';
   if (fc.t === 'farm') return '병량 수확 +' + fmt(f1 - f0) + '/분기';
-  if (fc.t === 'barracks') return '징병량 ' + mulTxt(fc.lv) + ' → ' + mulTxt(fc.lv + 1) + ' · 병력 한도 ' + fmt(Math.round(TROOP_CAP[b.sz] * TROOP_CAP_LV[fc.lv])) + ' → ' + fmt(Math.round(TROOP_CAP[b.sz] * TROOP_CAP_LV[fc.lv + 1]));
+  if (fc.t === 'barracks') return '징병량 ' + mulTxt(fc.lv) + ' → ' + mulTxt(fc.lv + 1) + ' · 병력 한도 ' + fmt(draftCap(b)) + ' → ' + fmt(draftCapOf(b, Math.max(bestFacLv(b, 'barracks'), fc.lv + 1), facCount(b, 'barracks')));      // v0.39(58): 병영의 수까지 넣은 실제 한도
   return '생산량 ' + mulTxt(fc.lv) + ' → ' + mulTxt(fc.lv + 1);
 }
 function mergeNote(b, pi, pj) {
@@ -1000,6 +1000,7 @@ function lotEffect(b, pi, t) {
   }
   var lv = bestFacLv(b, t), use = { barracks: '징병', smithy: '창·극·노 생산', stable: '군마 생산', workshop: ramN(b.owner) + ' 생산' }[t];
   if (!lv) return b.plots.some(function (q) { return q.fac && q.fac.t === t; }) ? ['이미 짓는 중', 'warn'] : [use, ''];
+  if (t === 'barracks') return ['병력 한도 +' + fmt(draftCapOf(b, lv, facCount(b, t) + 1) - draftCap(b)), ''];      // v0.39(58): 병영은 하나 더 지으면 한도가 는다(징병량은 가장 높은 한 곳)
   return ['이미 있음' + (facHasLv(t) ? ' (Lv' + lv + ')' : ''), 'warn'];                                                  // 떨어진 자리에 하나 더 지어도 쓰이는 것은 레벨 높은 쪽 하나다
 }
 /* ---------- 군사의 헌책(v0.11): 후보(core.js 의 counsel)를 말로 옮긴다 ----------
@@ -2041,6 +2042,7 @@ function baseSheet(b0, tab0) {
     gov: function () {                                              // v0.30 태수 임명
       var b = B(); if (b.owner !== G.player) return;
       if (baseOfficers(b).some(isLord)) return toast('군주가 머무는 성은 군주가 다스립니다', 2200);
+      if (baseOfficers(b).length < 2) return toast(baseOfficers(b).length ? '태수를 맡길 다른 무장이 없습니다 — 이 성에는 ' + baseOfficers(b)[0].n + '뿐입니다' : '이 성에는 무장이 없습니다', 2400);      // v0.39(60)
       var pct = function (x) { var v = Math.round(clamp((x - 70) * GOV_K.k, GOV_K.lo, GOV_K.hi) * 100); return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v) + '%'; };
       pickOfficers({ push: true, title: b.n + ' — 태수 임명', list: baseOfficers(b), max: 1, hi: 'pol', ok: '임명', key: function (o) { return o.pol + o.ldr; }, rtHead: '수입 · 방어',
         rt: function (o) { return pct(o.pol) + ' · ' + pct(o.ldr); },
@@ -2078,7 +2080,7 @@ function baseSheet(b0, tab0) {
       if (gov && b.owner >= 0) {
         var gp = function (st) { var v = Math.round((govK(b, st) - 1) * 100); return (v > 0 ? '+' : (v < 0 ? '−' : '±')) + Math.abs(v) + '%'; };
         govLine = '<p class="note govn">' + (isLord(gov) ? '군주' : '태수') + ' <b>' + gov.n + '</b>' + (isLord(gov) ? '' : (govPicked(b) ? ' <small>임명</small>' : ' <small>자동</small>')) + ' — ' + (city ? '수입 <b>' + gp('pol') + '</b> · ' : '') + '성의 방어 <b>' + gp('ldr') + '</b>' +
-          (city && gov.cha >= GOV_K.chaOrder ? ' · 징병 때 치안 −' + (10 - GOV_K.orderCut) : '') + (mine && !baseCorps(b) && !isLord(gov) && baseOfficers(b).length > 1 ? '<button class="btn auto" type="button" data-a="gov">임명</button>' : '') + '</p>';
+          (city && gov.cha >= GOV_K.chaOrder ? ' · 징병 때 치안 −' + (10 - GOV_K.orderCut) : '') + '</p>';      // v0.39(60): [임명] 단추는 명령 줄의 [태수]로 옮겼다
       }
       var cpB = mine ? baseCorps(b) : null;
       if (cpB || !mine) h += govLine;
@@ -2117,9 +2119,11 @@ function baseSheet(b0, tab0) {
         if (mu.length) h += '<p class="note">이 거점에서 나간 부대 ' + mu.length + '개</p>';
       } else if (st.tab === 'men') {
         var fr = freeOfficers(b), cp = b.captives.length, nbO = poachTargets(b).length, cpN = captivesNear(b).length;      // cpN(v0.36): 옆 성에 가둔 포로
-        h += '<div class="cmds">' + (city ? cmd('search', '탐색', '행 ' + AP.search) : '') + cmd('recruit', '등용', (fr.length || cp || cpN || nbO) ? [fr.length ? '재야 ' + fr.length : '', cp + cpN ? '포로 ' + (cp + cpN) : '', nbO ? '이웃 ' + nbO : ''].filter(function (x) { return x; }).join(' · ') : '대상 없음', fr.length + cp + cpN > 0 || poachHints(b).length > 0, !(fr.length + cp + cpN + nbO)) + cmd('reward', '포상', '금 ' + COST.reward + ' · 행 ' + AP.reward) + cmd('items', '보물', itemsSub(), itemsOfFac(G.player).length > 0) +
-          cmd('move', '이동', '행 ' + AP.move) + cmd('summon', '소환', '다른 성에서', false, !summonList(b).length) + (cp ? cmd('captive', '포로', cp + '명') : '') + '</div>' + govLine +
-          '<div class="sec rks">무장<button class="btn auto" type="button" data-a="ranks">관직</button></div><div class="rows">';      // v0.36: 소환(38) · 관직(50)
+        h += '<div class="cmds c4">' + (city ? cmd('search', '탐색', '행 ' + AP.search) : '') + cmd('recruit', '등용', (fr.length || cp || cpN || nbO) ? [fr.length ? '재야 ' + fr.length : '', cp + cpN ? '포로 ' + (cp + cpN) : '', nbO ? '이웃 ' + nbO : ''].filter(function (x) { return x; }).join(' · ') : '대상 없음', fr.length + cp + cpN > 0 || poachHints(b).length > 0, !(fr.length + cp + cpN + nbO)) + cmd('reward', '포상', '금 ' + COST.reward + ' · 행 ' + AP.reward) + cmd('items', '보물', itemsSub(), itemsOfFac(G.player).length > 0) +
+          cmd('move', '이동', '행 ' + AP.move) + cmd('summon', '소환', '다른 성에서', false, !summonList(b).length) +
+          cmd('gov', '태수', !gov ? '무장 없음' : isLord(gov) ? '군주가 다스림' : gov.n + (govPicked(b) ? ' · 임명' : ' · 자동'), false, !gov || isLord(gov) || baseOfficers(b).length < 2) +      // v0.39(60): 태수 · 관직을 명령 줄로
+          cmd('ranks', '관직', courtOn() && rankCap(G.player) < RANKS.length - 1 ? RANKS[rankCap(G.player)] + '까지' : '무관 · 문관') + (cp ? cmd('captive', '포로', cp + '명') : '') + '</div>' + govLine +
+          '<div class="sec">무장</div><div class="rows">';      // v0.36: 소환(38) · 관직(50)
         var all = G.officers.filter(function (o) { return o.f === b.owner && ((o.st === 'active' && o.loc === b.id && o.unit === null) || (o.st === 'travel' && o.dest === b.id)); });
         all.sort(function (x, y) { return (isLord(y) ? 1000 : 0) + (y.ldr + y.war + y.int + y.pol) / 4 - (isLord(x) ? 1000 : 0) - (x.ldr + x.war + x.int + x.pol) / 4; });
         for (i = 0; i < all.length; i++) h += offRow(all[i], { badge: isLord(all[i]) ? '군주' : roleTag(all[i]), dim: all[i].acted || all[i].st === 'travel', rt: '<span class="' + (all[i].loy < 70 ? 'bad' : '') + '">충 ' + all[i].loy + '</span><br>' + offStatus(all[i]) });
@@ -2171,7 +2175,7 @@ function done(res, msg, snd, who, key, x) {
 function flowDraft(b) {
   if (!hasFac(b, 'barracks')) return toast('병영이 필요합니다');
   var capD = draftCap(b);                                          // v0.36(2): 성의 크기와 병영 단계로 정해지는 한도
-  if (b.troops >= capD) return toast('병력이 이 성의 한도(' + fmt(capD) + ')에 찼습니다 — 병영의 레벨을 올리면 한도가 늡니다', 3400);
+  if (b.troops >= capD) return toast('병력이 이 성의 한도(' + fmt(capD) + ')에 찼습니다 — 병영의 레벨을 올리거나 병영을 더 지으면 한도가 늡니다', 3400);
   pickOfficers({ title: '징병 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'cha', key: function (o) { return o.cha + (o.sk === '명성' ? 40 : 0); }, auto: function (n) { return autoPick('draft', b, null, n); },
     preview: function (os) { var dn = draftAmount(b, os), room = capD - b.troops; return '예상 <b>+' + fmt(Math.min(dn, room)) + '명</b>' + (dn > room ? ' <small class="nb">(한도 ' + fmt(capD) + ')</small>' : '') + ' · 치안 -' + (anyHas(os, '인덕') ? 5 : 10) + ' · 금 ' + COST.draft + '<br><small>병력 ' + fmt(b.troops) + ' / 한도 ' + fmt(capD) + '</small>'; } },
     function (os) { var r = cmdDraft(b, ids(os)); return done(r, r.ok ? '징병 +' + fmt(r.n) + '명' : '', 'drums', os[0], 'draft'); });
@@ -2741,13 +2745,15 @@ function flowRanks() {
   function elig(tr, r) { return rankPool(me).filter(function (o) { return rankMerit(o) >= r; }); }
   var D = {
     render: function () {
-      var F0 = G.factions[me], auto = F0.rankAuto !== 0, pool = rankPool(me), payAll = pool.reduce(function (s, o) { return s + payOf(o); }, 0), r;
+      var F0 = G.factions[me], auto = F0.rankAuto !== 0, pool = rankPool(me), payAll = pool.reduce(function (s, o) { return s + payOf(o); }, 0), r, capR = rankCap(me), court = courtOn();      // v0.39(59): capR = 지금 임명할 수 있는 가장 높은 품계
       var h = dlgHead('관직 — ' + F0.name + '군') + '<div class="dlg-b"><div class="tabs rkt"><button type="button" data-a="tab" data-v="m"' + (tab === 'm' ? ' class="on"' : '') + '>무관</button><button type="button" data-a="tab" data-v="c"' + (tab === 'c' ? ' class="on"' : '') + '>문관</button></div>' +
-        '<p class="note">' + (tab === 'm' ? '<b>무관</b> — 통솔 · 무력의 덤, 품계마다 지휘 한도 +' + RANK_CAP : '<b>문관</b> — 지력 · 정치의 덤(지휘 한도는 ' + rankTitle('c', RANK_FREE) + '의 몫까지)') + '. ' + rankTitle(tab, RANK_FREE) + '까지는 공적대로 저절로 오르고, 그 위는 <b>자리 수가 정해져 있어 임명합니다</b>. 달마다 보수 합계 <b>금 ' + fmt(payAll) + '</b>.</p><div class="rows rkl">';
+        '<p class="note">' + (tab === 'm' ? '<b>무관</b> — 통솔 · 무력의 덤, 품계마다 지휘 한도 +' + RANK_CAP : '<b>문관</b> — 지력 · 정치의 덤(지휘 한도는 ' + rankTitle('c', RANK_FREE) + '의 몫까지)') + '. ' + rankTitle(tab, RANK_FREE) + '까지는 공적대로 저절로 오르고, 그 위는 <b>자리 수가 정해져 있어 임명합니다</b>. 달마다 보수 합계 <b>금 ' + fmt(payAll) + '</b>.</p>' +
+        '<p class="note rkc">' + (court ? '군주의 작위 <b>' + titleOf(me) + '</b> — 조정이 있는 동안은 <b>' + rankTitle(tab, capR) + '</b>까지 임명할 수 있습니다' + (capR < RANKS.length - 1 ? '(작위가 오르면 더 위까지)' : '') + '.' : '조정이 없습니다 — 작위와 관계없이 끝까지 임명할 수 있습니다.') + '</p><div class="rows rkl">';
       for (r = RANKS.length - 1; r > RANK_FREE; r--) {
         var hs = rankHolders(me, tab, r), can = elig(tab, r).filter(function (o) { return !(o.rk === r && o.tr === tab); }).length;
-        h += '<button class="row rkr" type="button" data-a="rk" data-v="' + r + '"><span class="mid"><span class="nm">' + rankTitle(tab, r) + ' <small>' + hs.length + ' / ' + RANK_SEATS[r] + '자리</small></span><span class="ds">공적 ' + fmt(r * RANK_STEP) + ' · 덤 +' + RANK_BONUS[r] + (tab === 'm' ? ' · 지휘 +' + fmt(r * RANK_CAP) : '') + ' · 보수 ' + (PAY_K.base + PAY_K.per * r) + '</span>' +
-          '<span class="ds rkh">' + (hs.length ? hs.map(function (o) { return '<b>' + o.n + '</b>'; }).join(' · ') : '<i>비어 있음</i>') + '</span></span><span class="rt">' + (hs.length < RANK_SEATS[r] && can ? '<b class="hi">임명</b><br><small>후보 ' + can + '</small>' : (hs.length ? '바꾸기' : '<small>후보 없음</small>')) + '</span></button>';
+        var lock = r > capR;                                          // v0.39(59): 군주의 작위가 모자란 자리
+        h += '<button class="row rkr' + (lock ? ' dim lock' : '') + '" type="button" data-a="rk" data-v="' + r + '"><span class="mid"><span class="nm">' + rankTitle(tab, r) + ' <small>' + hs.length + ' / ' + RANK_SEATS[r] + '자리</small></span><span class="ds">공적 ' + fmt(r * RANK_STEP) + ' · 덤 +' + RANK_BONUS[r] + (tab === 'm' ? ' · 지휘 +' + fmt(r * RANK_CAP) : '') + ' · 보수 ' + (PAY_K.base + PAY_K.per * r) + '</span>' +
+          '<span class="ds rkh">' + (hs.length ? hs.map(function (o) { return '<b>' + o.n + '</b>'; }).join(' · ') : '<i>비어 있음</i>') + '</span></span><span class="rt">' + (lock ? '<small>군주가<br>' + rankNeedTitle(r) + '부터</small>' : hs.length < RANK_SEATS[r] && can ? '<b class="hi">임명</b><br><small>후보 ' + can + '</small>' : (hs.length ? '바꾸기' : '<small>후보 없음</small>')) + '</span></button>';
       }
       return h + '</div></div><div class="dlg-f"><div class="pv">' + (auto ? '달마다 빈 자리를 공적 순으로 채웁니다' : '빈 자리는 직접 임명할 때까지 비어 있습니다') + '</div><button class="btn" type="button" data-a="tog">달마다 자동 ' + (auto ? '켬' : '끔') + '</button><button class="btn pri" type="button" data-a="auto">자동 임명</button></div>';
     },
@@ -2757,6 +2763,7 @@ function flowRanks() {
       auto: function () { var n = rankAuto(me); sfx(n ? 'good' : 'ui'); toast(n ? n + '명을 빈 자리에 앉혔습니다(공적 순)' : '더 앉힐 사람이 없습니다 — 빈 자리에 맞는 공적의 무장이 없습니다', 2600); refreshDialog(); refreshSheet(); saveGame(); },
       rk: function (el) {
         var r = +el.getAttribute('data-v'), hs = rankHolders(me, tab, r), list = elig(tab, r);
+        if (r > rankCap(me) && !hs.length) return toast(josa(rankTitle(tab, r), '은는') + ' 군주가 ' + josa(rankNeedTitle(r), '이가') + ' 되어야 임명할 수 있습니다 (지금 ' + titleOf(me) + ')', 3000);      // v0.39(59) — 이미 앉은 사람이 있으면 열어서 내릴 수는 있다
         if (!list.length) return toast(rankTitle(tab, r) + ' — 공적 ' + fmt(r * RANK_STEP) + ' 이상인 무장이 없습니다', 2600);
         pickOfficers({ push: true, title: rankTitle(tab, r) + ' 임명 — ' + RANK_SEATS[r] + '자리', list: list, min: 0, max: RANK_SEATS[r], sel0: hs.map(function (o) { return o.id; }), hi: tab === 'm' ? 'ldr' : 'pol', key: function (o) { return o.merit || 0; }, ok: '임명', rtHead: '지금 관직',
           rt: function (o) { return rankName(o) + '<br><small>공적 ' + fmt(o.merit || 0) + '</small>'; },
@@ -3493,8 +3500,8 @@ var HELP_HTML = '<div class="help">' +
   '<h3>턴과 행동력</h3><p>한 턴은 10일입니다. 내정·출진 명령은 행동력을 씁니다. 행동력은 매 턴 돌아오고, 도시가 많고 군주의 매력이 높을수록 많이 돌아옵니다. 무장 한 사람은 한 턴에 한 가지 일만 합니다.</p>' +
   '<h3>자동</h3><p>무장을 고르는 창의 <b>자동</b> 버튼은 그 일을 가장 잘하는 무장을 골라 줍니다. 한 번 더 누르면 한 명만 쓰는 편성으로 바뀝니다. 열 제목(통·무·지·정·매)을 누르면 그 능력으로 정렬합니다.</p>' +
   '<h3>도시와 시설</h3><p>도시를 누르면 명령 창이 열립니다. 창 머리에 <b>그 도시에 있는 무장의 얼굴</b>이 보입니다(얼굴을 누르면 그 무장의 카드, 줄을 누르면 인재 탭). <b>건설</b> 탭을 열면 지도가 어두워지고 <b>지을 수 있는 빈 부지만 밝게</b> 번호와 함께 보입니다 — 밝은 칸이나 같은 번호의 줄을 누르고 시설을 고르면 됩니다(고른 자리는 붉은 테두리). 칸이 점선으로만 보이면 지금은 지을 수 없다는 뜻이고, 까닭(쉬는 무장·금·행동력)이 창에 적힙니다. <b>지은 시설</b>에도 같은 번호가 붙어 있고, 줄이나 지도에서 누르면 그 시설만 환해지고 <b>붉은 테두리와 붉은 이름표</b>가 붙습니다. 짓는 중인 시설은 비계를 두른 공사장으로 보입니다. 지은 시설은 <b>[레벨 올리기]</b>로 금과 시일을 들여 올립니다(최대 3 — 옆의 시설을 삼키지 않습니다). 조폐는 옆의 시장, 곡창은 옆의 농장 수입을 50% 늘립니다(한 곳에 둘까지). 금은 매월 초, 병량은 1·4·7·10월 초에 들어옵니다. <b>남의 성이 함락되면 시설의 일부가 싸움에 부서집니다</b> — 다 지은 시설 열 곳에 셋쯤(적어도 하나), 다만 둘은 반드시 남습니다. 주인 없는 성에 들어가 차지할 때는 부서지지 않습니다.</p>' +
-  '<p><b>시설의 레벨</b> — 지은 시설의 줄에는 <b>지금 레벨의 값</b>이 먼저 적혀 있습니다(시장 ' + MARKET_INC[1] + ' · ' + MARKET_INC[2] + ' · ' + MARKET_INC[3] + ', 농장 ' + fmt(FARM_INC[1]) + ' · ' + fmt(FARM_INC[2]) + ' · ' + fmt(FARM_INC[3]) + '). 시설을 누르면 옆 시설과 치안까지 넣은 <b>실제 수입</b>이 나옵니다. 병영·대장간·마구간은 레벨마다 징병량·생산량이 ×' + LV_MUL[1].toFixed(1) + ' · ×' + LV_MUL[2].toFixed(1) + ' · ×' + LV_MUL[3].toFixed(1) + '이고 <b>도시에서 가장 높은 한 곳만</b> 셉니다. <b>조폐·곡창·공방은 레벨이 없습니다</b>(레벨이 효과에 쓰이지 않아 적지 않고, 올릴 수도 없습니다). <b>레벨 올리기</b>(v0.38 — 훨씬 어려워졌습니다)는 <b>시장 · 농장</b>이 Lv2 금 ' + fmt(upCost('market', 1)) + ' · Lv3 금 ' + fmt(upCost('market', 2)) + '에 <b>맡는 무장 가운데 한 사람의 정치가 ' + upPol('market', 1) + ' · ' + upPol('market', 2) + ' 이상</b>이어야 하고, 병영 · 대장간 · 마구간은 Lv2 금 ' + fmt(upCost('barracks', 1)) + ' · Lv3 금 ' + fmt(upCost('barracks', 2)) + '입니다. 걸리는 날도 길어졌습니다(공사량 시장 · 농장 ' + fmt(upBuild('market', 1)) + ' · ' + fmt(upBuild('market', 2)) + ', 그 밖 ' + fmt(upBuild('barracks', 1)) + ' · ' + fmt(upBuild('barracks', 2)) + ' — 짓기는 ' + FAC.market.build + ' ~ ' + FAC.workshop.build + '). 담당 무장이 끝날 때까지 묶이고, 그동안에도 지금 레벨로 돌아갑니다(시설 창에 얼마가 늘어나는지 적혀 있습니다). 0.35 까지의 흡수합병은 없앴습니다.</p>' +
-  '<p><b>병력 한도(v0.36)</b> — 성마다 징병으로 모을 수 있는 병력에 위가 있습니다: 성의 크기(소 ' + fmt(TROOP_CAP.S) + ' · 중 ' + fmt(TROOP_CAP.M) + ' · 대 ' + fmt(TROOP_CAP.L) + ') × 병영 단계(Lv1 ×' + TROOP_CAP_LV[1] + ' · Lv2 ×' + TROOP_CAP_LV[2] + ' · Lv3 ×' + TROOP_CAP_LV[3] + '). 한도에 차면 징병하지 못합니다(부대가 들어와 넘는 것은 됩니다).</p>' +
+  '<p><b>시설의 레벨</b> — 지은 시설의 줄에는 <b>지금 레벨의 값</b>이 먼저 적혀 있습니다(시장 ' + MARKET_INC[1] + ' · ' + MARKET_INC[2] + ' · ' + MARKET_INC[3] + ', 농장 ' + fmt(FARM_INC[1]) + ' · ' + fmt(FARM_INC[2]) + ' · ' + fmt(FARM_INC[3]) + '). 시설을 누르면 옆 시설과 치안까지 넣은 <b>실제 수입</b>이 나옵니다. 병영·대장간·마구간은 레벨마다 징병량·생산량이 ×' + LV_MUL[1].toFixed(1) + ' · ×' + LV_MUL[2].toFixed(1) + ' · ×' + LV_MUL[3].toFixed(1) + '이고 <b>도시에서 가장 높은 한 곳만</b> 셉니다. <b>조폐·곡창·공방은 레벨이 없습니다</b>(레벨이 효과에 쓰이지 않아 적지 않고, 올릴 수도 없습니다). <b>레벨 올리기</b>는 어느 시설이나 Lv2 금 ' + fmt(upCost('market', 1)) + ' · Lv3 금 ' + fmt(upCost('market', 2)) + '이고 맡는 무장의 조건은 없습니다(0.38 에서 크게 올렸던 값 · 정치 조건을 0.39 에서 전으로 되돌렸습니다). 담당 무장이 끝날 때까지 묶이고, 그동안에도 지금 레벨로 돌아갑니다(시설 창에 얼마가 늘어나는지 적혀 있습니다). 0.35 까지의 흡수합병은 없앴습니다.</p>' +
+  '<p><b>병력 한도(v0.36 · 0.39 에서 값을 올렸습니다)</b> — 성마다 징병으로 모을 수 있는 병력에 위가 있습니다: 성의 크기(소 ' + fmt(TROOP_CAP.S) + ' · 중 ' + fmt(TROOP_CAP.M) + ' · 대 ' + fmt(TROOP_CAP.L) + ') × 병영 단계(Lv1 ×' + TROOP_CAP_LV[1] + ' · Lv2 ×' + TROOP_CAP_LV[2] + ' · Lv3 ×' + TROOP_CAP_LV[3] + ' — 가장 높은 한 곳) × <b>병영의 수</b>(다 지은 병영이 하나 더 있을 때마다 +' + Math.round(TROOP_CAP_MORE * 100) + '% — v0.39). 징병량(한 번에 뽑는 수)은 가장 높은 병영 한 곳만 셉니다. 한도에 차면 징병하지 못합니다(부대가 들어와 넘는 것은 됩니다).</p>' +
   '<p><b>치안</b> — 금·병량 수입에 (50 + 치안 ÷ 2)%, 징병량에 (40 + 치안 × 0.6)%가 곱해지고, 20 아래면 징병할 수 없습니다. 징병할 때마다 10씩, 50을 넘으면 매월 1씩 내려가고 <b>순찰</b>로 올립니다. 거점 창의 치안 칸을 누르면 지금의 값이 나옵니다. 민란은 없습니다.</p>' +
   '<h3>STATUS 창</h3><p>화면 아래에 늘 떠 있는 창입니다. 아무것도 고르지 않았을 때는 <b>지금 할 일</b>이 보이고, 줄을 누르면 그 거점이나 부대로 바로 갑니다. 거점이나 부대를 고르면 같은 자리에 그 정보와 명령이 나옵니다. 이름 아래의 +숫자는 금(매월)·병량(분기) 수입입니다. 오른쪽 ▾로 접을 수 있고, 맨 위 날짜 줄을 누르면 다시 펼쳐집니다.</p><p>아래 <b>목록</b> 단추는 거점·부대·무장·세력의 목록을 엽니다 — 부대 목록에는 내 부대의 위치와 상태, 그리고 가까이 있는 다른 세력의 부대가 나옵니다.</p>' +
   '<h3>출진과 이동</h3><p>거점의 출진 탭에서 병과, 무장(주장과 부장 둘), 병력, 병량(' + days(DEPLOY_FOOD[0]) + '~' + days(DEPLOY_FOOD[DEPLOY_FOOD.length - 1]) + '치)을 정하면 부대가 성 앞에 나옵니다. <b>두 단계</b>입니다 — ① 병과와 무장을 고르고 [다음](병과를 고르면 무장이 <b>그 병과의 적성이 높은 차례</b>로 섭니다) ② 병력 · 병량과 <b>나갈 자리</b>를 정하고 [출진]. <b>도시 병량이 모자라면</b> 댈 수 없는 병량 칸이 흐려지고(누르면 얼마가 모자란지 말합니다), 하나도 댈 수 없으면 [있는 만큼 싣기]가 뜹니다 — 열흘치도 없으면 출진할 수 없습니다. ②단계에서는 창이 낮아지고 지도에 성 둘레 여섯 칸이 빛납니다(칸마다 방향과 땅이 적혀 있습니다): <b>지도의 칸을 누르면</b> 그 자리로 나갑니다. 고르지 않으면 길이 난 쪽으로 나갑니다(붉은 칸). 창병·극병·노병·기병은 무기 재고가 병력만큼 필요합니다. 부대 그림은 <b>빛깔로 병과를 가립니다</b> — 창병 푸른빛 · 극병 붉은빛 · 노병 초록빛 · 기병 누른빛(검병 · 충차 · 수송대는 먹빛). 부대를 누르면 이번 턴에 갈 수 있는 칸이 <b>파랗게</b> 보이고, 그 칸을 누르면 움직입니다. 적이나 적의 성을 누르면 공격합니다. 적 부대 옆 칸에 들어서면 그 턴에는 더 나아가지 못합니다. 자기 거점으로 들어가면 입성하고, 주인 없는 거점은 들어가면 차지합니다.</p>' +
@@ -3524,6 +3531,7 @@ var HELP_HTML = '<div class="help">' +
   '<p>군단은 내가 <b>턴 종료</b>를 누른 직후, 다른 세력보다 먼저 움직입니다. 한 일은 <b>지난 열흘의 일</b>에 군단마다 한 줄로 나옵니다. 군단은 <b>제 행동력</b>을 따로 씁니다(턴마다 ' + CORPS_AP.base + ' + 도시 × ' + CORPS_AP.city + ' + 군단장의 매력 ÷ 5 + 지력이 ' + CORPS_LEAD.intFrom + '을 넘는 만큼 ÷ ' + CORPS_LEAD.intDiv + ') — 맡긴 도시는 내 행동력에서 빠집니다. 군단장의 통솔이 높으면 군단이 내는 부대의 기력이 오릅니다(' + CORPS_LEAD.ldrFrom + '을 넘는 만큼 ÷ ' + CORPS_LEAD.ldrDiv + ', +' + CORPS_LEAD.morMax + '까지).</p>' +
   '<p><b>태수</b> — 성마다 그 성에 있는 무장 한 사람이 다스립니다(군주가 있으면 군주). 직접 임명하지 않으면 통솔 + 정치가 가장 높은 무장이 맡습니다. 태수의 <b>정치</b>는 금 · 병량 수입에, <b>통솔</b>은 성의 방어에 반영됩니다(70을 넘는 1마다 +' + (GOV_K.k * 100).toFixed(1) + '%, +' + Math.round(GOV_K.hi * 100) + '%까지 — 70 아래라고 깎이지는 않습니다). <b>매력</b>이 ' + GOV_K.chaOrder + ' 이상이면 징병으로 깎이는 치안이 덜합니다.</p>' +
   '<p><b>관직(v0.36)</b> — <b>무관</b>(' + RANKS.slice(1).join(' → ') + ')과 <b>문관</b>(' + RANKS_CIV.slice(1).join(' → ') + ') 두 줄기입니다. ' + RANKS[RANK_FREE] + ' · ' + RANKS_CIV[RANK_FREE] + '까지는 공적 ' + RANK_STEP + '마다 저절로 오르고, 그 위는 <b>자리 수가 정해져 있어</b>([인재] 탭의 [관직]) 공적이 찬 사람을 임명합니다 — 자리 수는 위로 갈수록 적습니다(' + RANKS[4] + ' ' + RANK_SEATS[4] + ' … ' + RANKS[12] + ' ' + RANK_SEATS[12] + '). 관직의 덤: 무관은 통솔 · 무력, 문관은 지력 · 정치가 +' + RANK_BONUS[4] + ' ~ +' + RANK_BONUS[12] + ', 그리고 무관은 품계마다 지휘 한도 +' + RANK_CAP + '. [자동 임명]은 빈 자리를 공적 순으로 채우고(앉은 사람은 그대로), [달마다 자동]을 켜 두면 달이 바뀔 때마다 그렇게 합니다. 세력을 떠나면 자리는 사라집니다.</p>' +
+  '<p><b>임명의 한계(v0.39)</b> — <b>조정이 있는 동안</b>(' + COURT_END + '년 전이고, 황제를 칭한 세력이 없을 때)은 <b>군주의 작위가 임명할 수 있는 자리의 위를 정합니다</b>: ' + TITLES.slice().reverse().map(function (t) { return t[1] + ' → ' + RANKS[RANK_BY_TITLE[t[1]]] + ' · ' + RANKS_CIV[RANK_BY_TITLE[t[1]]]; }).join(' / ') + '. 도시가 늘어 작위가 오르면 조정의 사신이 와서 봉하고, 그때부터 더 높은 자리를 임명할 수 있습니다. 작위가 내려가도 이미 앉은 사람은 그대로입니다. 조정이 없으면 누구나 끝까지 임명합니다. 다른 세력도 같은 규칙을 따릅니다.</p>' +
   '<p><b>보수(v0.36)</b> — 달마다 무장 한 사람에 금 ' + PAY_K.base + ' + ' + PAY_K.per + ' × 품계가 그 무장이 있는 도시에서 나갑니다(군주는 받지 않습니다 · 관문에 있거나 출진 · 이동 중이면 가장 가까운 내 도시). 금이 모자라면 품계가 높은 사람부터 받고, <b>못 받은 사람은 충성 −' + PAY_K.loy + '</b>.</p>' +
   '<p><b>포로(v0.36)</b> — 가둔 성에서 달마다 한 사람에 금 ' + CAPTIVE_K.keep + '. 오래 가둘수록 아주 드물게 달아납니다(달마다 가둔 달수 × ' + CAPTIVE_K.per + '% · 많아야 ' + CAPTIVE_K.hi + '%) — <b>그 성의 금이 떨어지면 달마다 ' + CAPTIVE_K.broke + '%</b>. 달아난 포로는 제 세력으로 돌아갑니다. 포로는 가둔 성뿐 아니라 <b>길로 이어진 옆 성에서도</b> 등용할 수 있습니다.</p>' +
   '<p>군주의 <b>작위</b>는 도시 수를 따릅니다(' + TITLES.slice().reverse().map(function (t) { return t[1] + (t[0] ? ' ' + t[0] + '~' : ''); }).join(' · ') + ').</p>' +

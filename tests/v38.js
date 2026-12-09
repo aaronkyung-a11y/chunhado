@@ -27,9 +27,14 @@ const PRE = `
   function works(f, t) { return worksOf(f, t).length; }
 `;
 
-console.log('A 시설 올리기의 값과 조건(53)');
+// v0.39(61): 레벨 올리기의 값은 0.37 의 것으로 돌아갔다("지나치게 어렵다. 이전으로 돌려라") — 지금의 값은 tests/v39.js 가 본다.
+//   A · B 는 0.38 의 값을 넣어, 갈래마다의 값 · 정치 조건을 주는 틀(UP_K · upCost · upBuild · upPol)이 살아 있는지를 본다
+const K38 = `
+  UP_K = { cost: { def: [0, 1500, 4000], market: [0, 3000, 8000], farm: [0, 3000, 8000] }, build: { def: [0, 1000, 2000], market: [0, 2000, 4000], farm: [0, 2000, 4000] }, pol: { def: [0, 0, 0], market: [0, 70, 85], farm: [0, 70, 85] }, aiKeep: 5000 };
+`;
+console.log('A 시설 올리기의 값과 조건(53 — 0.38 의 값을 넣어 틀을 본다)');
 {
-  const a = run(mk(), PRE + `
+  const a = run(mk(), PRE + K38 + `
     var out = { K: UP_K, old: [typeof UP_COST, typeof UP_BUILD] }; B0.plots.forEach(function (p) { p.fac = null; });
     var m = fac(B0, 'market', 1, 0), fa = fac(B0, 'farm', 1, 1), bk = fac(B0, 'barracks', 1, 2), ws = fac(B0, 'workshop', 1, 3);
     out.cost = [upCost('market', 1), upCost('market', 2), upCost('farm', 1), upCost('farm', 2), upCost('barracks', 1), upCost('barracks', 2), upCost('smithy', 1), upCost('stable', 2)];
@@ -65,9 +70,9 @@ console.log('A 시설 올리기의 값과 조건(53)');
   ok(a.oldUp[0] === 2 && a.oldUp[1], '0.37 에서 올리던 시설(공사량 500)은 그 값대로 끝난다');
 }
 
-console.log('B AI 의 올리기');
+console.log('B AI 의 올리기(0.38 의 값을 넣어)');
 {
-  const b = run(mk(), PRE + `
+  const b = run(mk(), PRE + K38 + `
     var out = {}, eb = facCities(FOE)[0], n = eb.plots.length;
     function reset(gold, pol) { eb.plots.forEach(function (p, i) { p.fac = { t: i === 0 ? 'barracks' : (i % 2 ? 'farm' : 'market'), lv: 1, done: true, hp: FAC_HP }; }); eb.gold = gold; eb.order = 90; eb.troops = draftCap(eb); G.factions[FOE].ap = 900;
       baseOfficers(eb).forEach(function (o) { o.acted = false; o.job = null; o.pol = pol; }); }

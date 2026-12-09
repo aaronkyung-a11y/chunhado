@@ -137,6 +137,7 @@ console.log('D 관직 · 태수 · 군단장(18)');
 const d = run(mk(), PRE + `
   /* v0.36: 품계는 교위(3)까지만 공적대로 오르고 그 위는 임명받는 자리다(군주는 공적대로). 줄기가 둘이다 — 무관 · 문관 */
   G.officers.forEach(function (o) { rankSet(o, 0); });               // 새 판에서 저절로 앉힌 자리를 모두 비우고 본다
+  G.court = 0;                                                       // v0.39(59): 조정이 없는 판으로 본다 — 군주의 작위가 정하는 임명의 한계는 tests/v39.js 가 본다
   var mil = { merit: 0, ldr: 80, war: 80, int: 40, pol: 40, f: -1 }, civ = { merit: 0, ldr: 40, war: 40, int: 80, pol: 80, f: -1 }, L0 = off(G.factions[me].lord), keepL = L0.merit;
   function nm(o, m) { o.merit = m; return rankName(o); }
   var out = { ranks: RANKS.length, civs: RANKS_CIV.length, names: [0, 399, 400, 1234, 4799, 4800, 99999].map(function (m) { return nm(mil, m); }), cnames: [0, 400, 1234, 99999].map(function (m) { return nm(civ, m); }),

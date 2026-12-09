@@ -433,7 +433,7 @@ function aiInternal(f) {
     }
     // v0.36(16) 시설 올리기: 부지가 다 찼으면 금이 넉넉할 때 한 채씩 올린다(시장 · 농장 먼저, 낮은 레벨부터) — 0.35 까지는 흡수합병
     if (F.ap >= AP.develop + 10 && !b.plots.some(function (p) { return !p.fac; }) && !b.plots.some(function (p) { return p.fac && p.fac.up; })) {
-      // v0.38(53): 값이 크게 올랐다 — 치르고도 UP_K.aiKeep 이 남을 때만, 맡을 사람(시장 · 농장은 정치)이 쉬고 있을 때만(upgradeErr 가 본다)
+      // v0.38(53): 치르고도 UP_K.aiKeep 이 남을 때만, 맡을 사람(정치 조건이 있으면)이 쉬고 있을 때만(upgradeErr 가 본다) — v0.39(61): 값은 0.37 의 것으로 돌아갔다(금 300 이 남으면 · 조건 없음)
       var ups = []; for (var mp = 0; mp < b.plots.length; mp++) { var uf = b.plots[mp].fac; if (uf && !upgradeErr(b, mp) && b.gold >= upCost(uf.t, uf.lv) + UP_K.aiKeep) ups.push(mp); }
       ups.sort(function (x, y) { var fx = b.plots[x].fac, fy = b.plots[y].fac, px = fx.t === 'market' || fx.t === 'farm' ? 0 : 1, py = fy.t === 'market' || fy.t === 'farm' ? 0 : 1; return px - py || fx.lv - fy.lv || x - y; });
       if (ups.length) { var upf = b.plots[ups[0]].fac; os = idle().filter(function (x) { return x.pol >= upPol(upf.t, upf.lv); }); if (os.length) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdUpgrade(b, ups[0], [os[0].id]); } }

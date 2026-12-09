@@ -111,6 +111,7 @@ console.log('D 관직(50)');
 {
   const d = run(mk(), PRE + `
     var out = { seats: RANK_SEATS, bonus: RANK_BONUS, free: RANK_FREE, names: [RANKS.length, RANKS_CIV.length] };
+    G.court = 0;                                                       // v0.39(59): 조정이 없는 판으로 본다 — 군주의 작위가 정하는 임명의 한계는 tests/v39.js 가 본다
     var os = facOfficers(ME).filter(function (o) { return !isLord(o); }); os.forEach(function (o) { rankSet(o, 0); delete o.tr; o.merit = 0; });
     var a = os[0], b = os[1], c2 = os[2], L = off(G.factions[ME].lord);
     a.ldr = 90; a.war = 80; a.int = 50; a.pol = 40; b.ldr = 40; b.war = 30; b.int = 88; b.pol = 92; c2.ldr = 70; c2.war = 70; c2.int = 60; c2.pol = 60;
@@ -153,7 +154,7 @@ console.log('D 관직(50)');
 console.log('E 보수(15)');
 {
   const e = run(mk(), PRE + `
-    var out = { K: PAY_K }; var os = facOfficers(ME).filter(function (o) { return !isLord(o); }), L = off(G.factions[ME].lord);
+    var out = { K: PAY_K }; var os = facOfficers(ME).filter(function (o) { return !isLord(o); }), L = off(G.factions[ME].lord); G.court = 0;      // v0.39(59): 조정이 없는 판으로(태수의 세력도 비장군을 임명한다)
     os.forEach(function (o) { rankSet(o, 0); delete o.tr; o.merit = 0; o.loy = 80; }); os[0].merit = 2000; cmdAppoint(os[0].id, 5, 'm'); os[1].merit = 900;
     out.pay = [payOf(os[0]), payOf(os[1]), payOf(os[2]), payOf(L)];
     var total = os.reduce(function (s, o) { return s + payOf(o); }, 0); facCities(ME).forEach(function (b) { b.gold = 5000; }); var g0 = facCities(ME).reduce(function (s, b) { return s + b.gold; }, 0);

@@ -117,13 +117,13 @@ console.log('C 수명');
 const c1 = J(`(function () {
   newGame(0, 7, '194'); G.aiOnly = true;
   var o = N('도겸'), f = o.f, out = { dy: o.dy, dm: o.dm, sickAt: '', deadAt: '', log: [] };
-  for (var t = 0; t < 40 && o.st !== 'dead'; t++) { endTurn(); if (o.sick && !out.sickAt) out.sickAt = dateStr(); }
+  for (var t = 0; t < 40 && o.st !== 'dead'; t++) { endTurn(); if (o.sick && !out.sickAt) out.sickAt = dateStr(); if (o.st !== 'dead' && lifeDue(o) && !out.away && (o.unit !== null || o.st === 'travel')) out.away = dateStr(); }      // away(v0.39): 떠날 달에 싸움터 · 길 위에 있었다 — 성에 돌아온 뒤에 떠난다(0.23 의 규칙)
   out.deadAt = dateStr(); out.died = o.died; out.f = o.f; out.name = G.factions[f].name; out.past = G.factions[f].past; out.lordOk = off(G.factions[f].lord).f === f && off(G.factions[f].lord).n === G.factions[f].name;
   out.log = G.log.filter(function (e) { return /도겸/.test(e.t); }).map(function (e) { return e.d + ' ' + e.t; }); out.inv = inv(); out.age = ageOf(o);
   return out;
 })()`);
 console.log('   ' + c1.log.join(' / '));
-ok(c1.dy === 194 && c1.dm >= 7 && c1.sickAt === '194년 ' + (c1.dm - 3) + '월 상순' && c1.deadAt === '194년 ' + c1.dm + '월 상순' && c1.died === 194 && c1.f === -1, '도겸(194년 병사): 석 달 앞서 병석에 눕고(' + c1.sickAt + ') 그 달에 떠난다(' + c1.deadAt + ') — 시작한 해에 죽는 사람은 7월 뒤로');
+ok(c1.dy === 194 && c1.dm >= 7 && c1.sickAt === '194년 ' + (c1.dm - 3) + '월 상순' && (c1.deadAt === '194년 ' + c1.dm + '월 상순' || (!!c1.away && /^194년 /.test(c1.deadAt))) && c1.died === 194 && c1.f === -1, '도겸(194년 병사): 석 달 앞서 병석에 눕고(' + c1.sickAt + ') 그 달에 떠난다(' + c1.deadAt + (c1.away ? ' — 떠날 달(' + c1.dm + '월)에는 싸움터에 있어 성에 돌아온 뒤에' : '') + ') — 시작한 해에 죽는 사람은 7월 뒤로');
 ok(c1.name !== '도겸' && c1.past.join() === '도겸' && c1.lordOk && c1.inv.length === 0 && c1.age === 63, '뒤를 이은 사람(' + c1.name + ')의 이름이 세력의 이름이 된다 · 향년 63세');
 const c2 = J(`(function () {
   newGame(0, 7, '194'); G.aiOnly = true;

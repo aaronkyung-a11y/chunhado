@@ -62,7 +62,7 @@ def steps(pg):
     pg.evaluate('talkHide()')
     st = pg.evaluate('({ ready: window.SCENES_READY, n: Object.keys(SCENES).length, turn: G.turn, por: !!POR_URL["wuguotai"] })')
     d = pg.evaluate(SHOW, '오국태')
-    ok(st['ready'] is not True and st['n'] <= 406 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) · v0.37: 새 묶음 n37 의 33장도(406) — 막힌 것은 scenes.json 의 265장
+    ok(st['ready'] is not True and st['n'] <= 407 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) · v0.37: 새 묶음 n37 의 33장도(406) · v0.39: 관은병까지 34장(407) — 막힌 것은 scenes.json 의 265장
        '큰 그림을 받지 못해도 작은 초상으로 판이 돈다 %s' % st); B.shot(pg, 'w3_blocked', 300)
     pg.evaluate('closeDialog()')
     bad = [e for e in B.errors[n_err:] if 'scenes.json' not in e and 'Failed to load resource' not in e and 'net::ERR_FAILED' not in e]

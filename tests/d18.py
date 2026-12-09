@@ -134,7 +134,7 @@ def steps(pg):
     want = pg.evaluate('''([id, pi]) => { var b = G.bases[id], p = b.plots[pi], g0 = goldIncome(b), f0 = foodIncome(b), out = {};
       ["market", "farm", "mint", "granary"].forEach(function (t) { p.fac = { t: t, lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; out[t] = [goldIncome(b) - g0, foodIncome(b) - f0]; p.fac = null; });
       out.adj = { market: adjFacCount(b, pi, "market"), farm: adjFacCount(b, pi, "farm"), barracks: adjFacCount(b, pi, "barracks"), smithy: adjFacCount(b, pi, "smithy") };
-      out.lv = { barracks: bestFacLv(b, "barracks"), smithy: bestFacLv(b, "smithy"), stable: bestFacLv(b, "stable"), workshop: bestFacLv(b, "workshop") }; out.gold = b.gold; return out; }''', [info['id'], A['i']])
+      out.lv = { barracks: bestFacLv(b, "barracks"), smithy: bestFacLv(b, "smithy"), stable: bestFacLv(b, "stable"), workshop: bestFacLv(b, "workshop") }; out.gold = b.gold; out.bkMore = typeof draftCapOf === 'function' && out.lv.barracks ? draftCapOf(b, out.lv.barracks, facCount(b, 'barracks') + 1) - draftCap(b) : 0; return out; }''', [info['id'], A['i']])
     print('  규칙의 값:', want)
     C = {c[0]: c for c in d['cards']}
     ok(C['market'][2] == '금 +{:,}/월'.format(want['market'][0]) and want['market'][0] > 0, '시장 카드: 이 자리에 지으면 %s — 수입 셈(goldIncome)의 차와 같다' % C['market'][2])
@@ -143,6 +143,7 @@ def steps(pg):
     ok((C['granary'][2] == '옆에 농장 없음' and C['granary'][3] == 'no') if want['granary'][1] == 0 else C['granary'][2] == '병량 +{:,}/분기'.format(want['granary'][1]), '곡창 카드: %s [%s]' % (C['granary'][2], C['granary'][3]))
     for t, nm in [('barracks', '병영'), ('smithy', '대장간')]:
         exp = ('이미 있음 (Lv%d)' % want['lv'][t], 'warn') if want['lv'][t] else None      # v0.36: 흡수합병이 없어져 옆에 같은 시설이 있어도 '이미 있음'
+        if t == 'barracks' and want['lv'][t]: exp = ('병력 한도 +{:,}'.format(want['bkMore']), '')      # v0.39(58): 병영은 하나 더 지으면 한도가 는다
         ok(exp is None or (C[t][2], C[t][3]) == exp, '%s 카드: %s [%s]' % (nm, C[t][2], C[t][3]))
     ok(C['stable'][2] == '군마 생산' and C['workshop'][2] == '충차 생산' and want['lv']['stable'] == 0, '없는 시설의 카드는 쓰임만: 마구간 [%s] · 공방 [%s]' % (C['stable'][2], C['workshop'][2]))
     ok(all(c[5].startswith('금 ') for c in d['cards']) and all(len(c[2]) <= 13 for c in d['cards']), '카드의 풀이는 한 줄(가장 긴 것 %d자)' % max(len(c[2]) for c in d['cards']))
