@@ -2,6 +2,7 @@
 var W = MAPDATA.W, H = MAPDATA.H;
 var G = null;                 // 게임 상태 (저장 대상)
 var UMAP = {}, UAT = {};      // 런타임 색인: 부대 id→부대, 헥스→부대
+var WAT = {};                 // v0.35(43): 헥스→들판의 진 · 망루(G.works)
 var BAT = {}, PAT = {};       // 정적 색인: 헥스→거점 id, 헥스→{b, i}
 var ADJ = [];                 // 거점 그래프
 var REPORT = [];              // 이번 턴 전황 보고 (저장 안 함)
@@ -173,7 +174,93 @@ function facAt(c, r) { var p = PAT[K(c, r)]; if (!p) return null; return G.bases
 function reindex() {
   UMAP = {}; UAT = {};
   for (var i = 0; i < G.units.length; i++) { var u = G.units[i]; UMAP[u.id] = u; UAT[K(u.c, u.r)] = u; }
+  WAT = {}; if (!G.works) G.works = [];                              // v0.35(43) — 옛 저장에는 없다
+  for (i = 0; i < G.works.length; i++) WAT[K(G.works[i].c, G.works[i].r)] = G.works[i];
 }
+/* ====================== 군자금(v0.35 — 43) ======================
+   싸우는 부대도 출진할 때 금을 싣는다(u.gold). 그 금으로 들판에서 —
+     진(camp)   부대가 선 칸에 친다. 그 세력의 부대가 안에 있으면 받는 피해 ×campDef, 차례마다 기력 +campMorale. 적 부대가 들어서면 사라진다. 지은 부대는 그 턴의 행동을 마친다
+     망루(tower) 옆의 빈 땅에 세운다(가장 가까운 적 쪽). 차례마다 towerRange 칸 안의 적 부대 하나(가장 가까운 — 같으면 병력이 적은)를 쏜다. 길을 막고, 적이 쳐서 부순다(내구 towerHp)
+     독려(cheer) 금을 풀어 기력 +cheerM(턴에 한 번 · 행동을 쓰지 않는다)      징발(forage) 금으로 병량을 산다(금 1 = 병량 forageK · 턴에 한 번 · 행동을 쓰지 않는다)
+   G.works = [{ id, t: 'camp' | 'tower', f, c, r, hp, born }] */
+function workAt(c, r) { return WAT[K(c, r)] || null; }
+function towerAt(k) { var w = WAT[k]; return w && w.t === 'tower' ? w : null; }
+function campOf(u) { var w = WAT[K(u.c, u.r)]; return w && w.t === 'camp' && w.f === u.f ? w : null; }
+function workName(w) { return w.t === 'tower' ? '망루' : '진'; }
+function workAdd(t, f, c, r) {
+  if (!G.works) G.works = [];
+  G.nextWork = (G.nextWork || 0) + 1;
+  var w = { id: G.nextWork, t: t, f: f, c: c, r: r, hp: t === 'tower' ? WAR_K.towerHp : 0, born: G.turn };
+  G.works.push(w); WAT[K(c, r)] = w; return w;
+}
+function workRemove(w) { var i = G.works.indexOf(w); if (i >= 0) G.works.splice(i, 1); if (WAT[K(w.c, w.r)] === w) delete WAT[K(w.c, w.r)]; }
+function worksOf(f, t) { return (G.works || []).filter(function (w) { return w.f === f && (!t || w.t === t); }); }
+/* 망루를 세울 자리: 옆의 빈 땅(산 · 물 · 거점 · 시설 터 · 부대 · 다른 진 · 망루가 없는 칸, 거점 바로 옆은 안 된다) 가운데 가장 가까운 적(부대 · 거점) 쪽 */
+function towerSpot(u) {
+  var ns = nbrs(u.c, u.r), best = null, bd = 1e9, foes = [];
+  G.units.forEach(function (x) { if (x.f !== u.f && !pactOn(u.f, x.f) && hdist(u.c, u.r, x.c, x.r) <= 10) foes.push(x); });
+  G.bases.forEach(function (b) { if (b.owner >= 0 && b.owner !== u.f && !pactOn(u.f, b.owner) && hdist(u.c, u.r, b.c, b.r) <= 10) foes.push(b); });
+  for (var i = 0; i < ns.length; i++) {
+    var c = ns[i][0], r = ns[i][1], k = K(c, r), t = terr(c, r);
+    if (t === 'm' || t === 's' || t === 'x' || t === 'w' || UAT[k] || BAT[k] !== undefined || PAT[k] || WAT[k]) continue;
+    var nb = false; nbrs(c, r).forEach(function (q) { if (BAT[K(q[0], q[1])] !== undefined) nb = true; }); if (nb) continue;
+    var dd = 1e6 + i; foes.forEach(function (x) { dd = Math.min(dd, hdist(c, r, x.c, x.r) * 10 + i * 0.01); });
+    if (dd < bd) { bd = dd; best = [c, r]; }
+  }
+  return best;
+}
+function warErr(u, kind) {                                            // 지금 이 부대가 그 일을 할 수 없는 까닭('' = 할 수 있다)
+  if (!u || !UMAP[u.id]) return '부대가 없습니다';
+  if (u.type === 'trans') return '수송대는 할 수 없습니다';
+  if (u.status) return '명령을 내릴 수 없습니다';
+  var cost = WAR_K[kind]; if (cost === undefined) return '알 수 없는 일입니다';
+  if ((u.gold || 0) < cost) return '군자금이 부족합니다 (금 ' + cost + ' 필요)';
+  var k = K(u.c, u.r);
+  if (kind === 'camp' || kind === 'tower') {
+    if (u.done) return '이미 행동을 마쳤습니다';
+    if (kind === 'camp') { if (WAT[k]) return '이미 ' + josa(workName(WAT[k]), '이가') + ' 있습니다'; if (terr(u.c, u.r) === 'w' || PAT[k] || BAT[k] !== undefined) return '여기에는 진을 칠 수 없습니다'; }
+    else { if (worksOf(u.f, 'tower').length >= WAR_K.towerMax) return '망루는 ' + WAR_K.towerMax + '개까지 세울 수 있습니다'; if (!towerSpot(u)) return '옆에 망루를 세울 빈 땅이 없습니다'; }
+  } else if (kind === 'cheer') { if (u.cheerT === G.turn) return '이번 턴에는 이미 독려했습니다'; if (u.morale >= 100) return '기력이 가득합니다'; }
+  else if (kind === 'forage') { if (u.forageT === G.turn) return '이번 턴에는 이미 징발했습니다'; }
+  return '';
+}
+function cmdWar(u, kind) {
+  var why = warErr(u, kind); if (why) return ERR(why);
+  var res = { ok: true, kind: kind, c: u.c, r: u.r, cost: WAR_K[kind] };
+  u.gold -= WAR_K[kind];
+  if (kind === 'camp') { workAdd('camp', u.f, u.c, u.r); u.done = true; u.ox = -1; if (u.f === G.player) logMsg(uName(u) + ' — 진을 침 (금 −' + WAR_K.camp + ')', u.c, u.r, u.f, 1); }
+  else if (kind === 'tower') { var sp = towerSpot(u); workAdd('tower', u.f, sp[0], sp[1]); res.c = sp[0]; res.r = sp[1]; u.done = true; u.ox = -1; if (u.f === G.player) logMsg(uName(u) + ' — 망루를 세움 (금 −' + WAR_K.tower + ')', sp[0], sp[1], u.f, 1); }
+  else if (kind === 'cheer') { var m0 = u.morale; u.morale = Math.min(100, u.morale + WAR_K.cheerM); u.cheerT = G.turn; res.n = u.morale - m0; }
+  else { res.n = WAR_K.forage * WAR_K.forageK; u.food += res.n; u.forageT = G.turn; }
+  return res;
+}
+/* 세력 f 의 차례가 시작될 때: 무너진 세력의 진 · 망루를 걷고, f 의 망루가 쏜다 */
+function towersFire(f) {
+  if (!G.works || !G.works.length) return;
+  G.works.slice().forEach(function (w) { if (!G.factions[w.f] || !G.factions[w.f].alive) workRemove(w); });
+  worksOf(f, 'tower').forEach(function (w) {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < G.units.length; i++) {
+      var x = G.units[i]; if (x.f === f || pactOn(f, x.f)) continue;
+      var dd = hdist(w.c, w.r, x.c, x.r); if (dd > WAR_K.towerRange) continue;
+      var v = dd * 1e6 + x.troops; if (v < bd) { bd = v; best = x; }
+    }
+    if (!best) return;
+    var dmg = ri(WAR_K.towerDmg[0], WAR_K.towerDmg[1]), nm = uName(best), tf = best.f, tc = best.c, tr = best.r, tid = best.id;
+    var dead = hurtUnit(best, dmg, f, null);
+    if (f === G.player || tf === G.player) logMsg(facName(f) + '군의 망루가 ' + josa(nm, '을를') + ' 쏨 (병력 -' + nf(dmg) + ')' + (dead ? ' — 궤멸' : ''), tc, tr, tf === G.player ? tf : f, 1);
+    ev({ t: 'tower', f: f, tf: tf, c: w.c, r: w.r, tc: tc, tr: tr, tid: tid, dmg: dmg, dead: !!dead, name: nm });
+  });
+}
+/* v0.35(45): 두 칸 떨어진 곳을 쏠 때 그 사이가 큰 산으로 막혔는가 — 사이의 칸(둘 모두의 이웃)이 하나면 그 칸이, 둘이면 둘 다 산('m')일 때 막힌 것 */
+function losBlocked(c1, r1, c2, r2) {
+  if (hdist(c1, r1, c2, r2) !== 2) return false;
+  var a = nbrs(c1, r1), n = 0, m = 0;
+  for (var i = 0; i < a.length; i++) if (hdist(a[i][0], a[i][1], c2, r2) === 1) { n++; if (terr(a[i][0], a[i][1]) === 'm') m++; }
+  return n > 0 && m === n;
+}
+function shotBlocked(u, c, r) { return u.type === 'bow' && losBlocked(u.c, u.r, c, r); }
+function bowBack(d, u) { return d.type === 'bow' && hdist(d.c, d.r, u.c, u.r) <= uRange(d) && !shotBlocked(d, u.c, u.r); }      // 맞은 노병 d 가 u 에게 되쏠 수 있는가      // 노병만 — 벽력거는 넘겨 던지고 계략은 넘어간다
 function facName(f) { return f < 0 ? '재야' : G.factions[f].name; }
 function isLord(o) { return o.f >= 0 && G.factions[o.f].lord === o.id; }
 /* ---------- 군사(軍師, v0.9) ----------
@@ -903,6 +990,7 @@ function troopFactor(t) { return clamp(0.35 + 0.65 * Math.sqrt(Math.max(0, t) / 
 
 function moveCost(u, c, r) {
   var k = r * W + c, ci = clsIdx(u), v = MC[ci][k];
+  if (WAT[k] && WAT[k].t === 'tower') return 99;                    // v0.35(43): 망루가 선 칸은 누구도 지나지 못한다
   if (v < 99 && !RDB[k] && (TCH[k] === 102 || TCH[k] === 104) && uHas(u, '답파')) return MOVE_COST.p[ci];
   return v;
 }
@@ -933,7 +1021,7 @@ function justOut(u) { return u.born !== undefined && u.born === G.turn; }
 /* 이번 턴 이동 가능 범위. 반환: { cost:{key:cost}, prev:{key:key}, stop:{key:true} } */
 function unitReach(u) {
   var cost = {}, prev = {}, stop = {}, start = K(u.c, u.r), h = new Heap();
-  var ignoreZoc = uHas(u, '비장');
+  var ignoreZoc = uHas(u, '비장'), fireProof = uHas(u, '화신');
   cost[start] = 0; h.push(0, start);
   while (h.a.length) {
     var top = h.pop(), d = top[0], k = top[1];
@@ -948,6 +1036,7 @@ function unitReach(u) {
       var cc = ns[i][0], rr = ns[i][1], nk = K(cc, rr);
       var mc = moveCost(u, cc, rr);
       if (mc >= 99) continue;
+      if (G.fires[nk] && !fireProof) mc += FIRE_K.mp;                  // v0.35(44): 불 칸은 더 든다 — 돌아갈 수 있으면 돌아간다
       var nd = d + mc;
       if (nd > u.mp) continue;
       var ou = UAT[nk];
@@ -1010,6 +1099,7 @@ function longPath(u, goalFn, maxCost, hint, opt) {
       if (nk < 0) continue;
       var mc = mcT[nk];
       if (mc >= 99) continue;
+      if (WAT[nk] && WAT[nk].t === 'tower') mc += WAR_K.towerPath;      // v0.35(43): 망루 — 돌아갈 길이 있으면 돌아가고, 없으면 그 앞까지 가서 부순다
       if (dapa && !RDB[nk] && (TCH[nk] === 102 || TCH[nk] === 104)) mc = pc;
       var bi = BAT[nk];
       if (bi !== undefined) { var b = G.bases[bi]; if (b.owner !== u.f && b.owner !== -1 && !goalFn(nk)) continue; }
@@ -1175,6 +1265,7 @@ function phaseStart(f) {
   }
   var F = G.factions[f], i;
   if (!F.alive) return;
+  towersFire(f);                                                    // v0.35(43)
   if (f === G.player && !G.aiOnly) corpsFix();
   if (!facAdv(f)) {                                                // 군사 자리가 비었으면 채운다
     var hadAdv = F.adv !== undefined && F.adv >= 0, na = autoAdvisor(f);
@@ -1234,6 +1325,7 @@ function phaseStart(f) {
       if (f === G.player) logMsg(uName(u) + ' 불길에 ' + nf(fd) + '명 피해', u.c, u.r, f, 1);
       if (hurtUnit(u, fd, -1)) continue;
     }
+    if (campOf(u) && !u.status && u.morale < 100) u.morale = Math.min(100, u.morale + WAR_K.campMorale);      // v0.35(43): 진 안에서 쉰다
     // 상태
     if (u.status) {
       if (u.stT <= 0) { if (f === G.player && !G.aiOnly) logMsg(uName(u) + ' ' + statusName(u.status) + '에서 벗어남', u.c, u.r, f, 1); u.status = null; }
@@ -1243,6 +1335,7 @@ function phaseStart(f) {
         if (UMAP[u.id]) {
           u.done = true; u.stSkip = G.turn;                         // 이 턴을 건너뛴다(화면이 '이번 턴 포함 N턴'을 셀 수 있게 적어 둔다)
           if (f === G.player && !G.aiOnly) logMsg(uName(u) + ' ' + statusName(u.status) + (u.status === 'rumor' ? ' — 명령을 듣지 않고 물러남' : ' — 움직이지 못함') + (u.stT > 0 ? ' (이번 턴 포함 ' + (u.stT + 1) * 10 + '일)' : ' (다음 턴에 풀림)'), u.c, u.r, f, 1);
+          if (!G.aiOnly) ev({ t: 'stat', id: u.id, f: f, c: u.c, r: u.r, st: u.status, n: uName(u), left: u.stT });      // v0.35(41): 재생에서 그 몸짓과 한 줄로 보인다
         }
       }
     }
@@ -2178,7 +2271,7 @@ function deploySpots(b) {
   var ns = nbrs(b.c, b.r), out = [];
   for (var i = 0; i < ns.length; i++) {
     var c = ns[i][0], r = ns[i][1], k = K(c, r), t = terr(c, r);
-    if (t === 'm' || t === 's' || t === 'x' || UAT[k] || BAT[k] !== undefined) continue;
+    if (t === 'm' || t === 's' || t === 'x' || UAT[k] || BAT[k] !== undefined || towerAt(k)) continue;
     out.push([c, r]);
   }
   return out;
@@ -2232,6 +2325,11 @@ function unitMove(u, c, r, rc) {
   if (!path) return ERR('경로가 없습니다');
   var from = [u.c, u.r];
   u.ox = u.c; u.oy = u.r; u.omp = u.mp;
+  /* v0.35(44) 불길: 지나가는 불 칸마다 약한 피해(병력 · 기력), 불 칸에 멈추면 조금 더. 이 피해로는 FIRE_K.keep 명 아래로 줄지 않는다 — 이동을 취소하면 되돌아온다(u.oB · u.oBm) */
+  var burnT = 0, burnM = 0, hot = [];
+  if (!uHas(u, '화신')) for (var pi = 0; pi < path.length; pi++) if (G.fires[path[pi]]) { var lastP = pi === path.length - 1; burnT += lastP ? FIRE_K.stop : FIRE_K.pass; if (!lastP) burnM += FIRE_K.passM; hot.push(path[pi]); }
+  burnT = Math.min(burnT, Math.max(0, u.troops - FIRE_K.keep)); burnM = Math.min(burnM, u.morale);
+  u.oB = burnT; u.oBm = burnM; u.troops -= burnT; u.morale -= burnM;
   var b = baseAt(c, r);
   if (b) {
     u.mp = 0; u.moved = true;
@@ -2244,14 +2342,17 @@ function unitMove(u, c, r, rc) {
   u.mp = Math.max(0, u.mp - rc.cost[k]);
   u.moved = true;
   var res = { ok: true, path: path, from: from };
-  ev({ t: 'move', id: u.id, f: u.f, n: uName(u), from: from, path: path, c: c, r: r });
-  if (G.fires[k] && !uHas(u, '화신')) { var fd = ri(150, 250); res.burn = fd; u.ox = -1; if (hurtUnit(u, fd, -1)) res.dead = true; }
+  ev({ t: 'move', id: u.id, f: u.f, n: uName(u), from: from, path: path, c: c, r: r, burn: burnT, hot: hot });
+  if (burnT || burnM) { res.burn = burnT; res.burnM = burnM; res.hot = hot; }
+  var w0 = WAT[k];                                                  // v0.35(43): 남의 진에 들어서면 그 진은 사라진다(되돌릴 수 없다)
+  if (w0 && w0.t === 'camp' && w0.f !== u.f) { workRemove(w0); res.razed = w0.f; u.ox = -1; logMsg(uName(u) + ' — ' + facName(w0.f) + '군의 진을 짓밟음', c, r, w0.f === G.player ? w0.f : u.f, 1); }
   return res;
 }
 function unitUndoMove(u) {
   if (u.done || u.ox < 0 || !UMAP[u.id]) return false;
   if (UAT[K(u.ox, u.oy)]) return false;
   placeUnit(u, u.ox, u.oy); u.mp = u.omp; u.moved = false; u.ox = -1;
+  if (u.oB) u.troops += u.oB; if (u.oBm) u.morale = Math.min(100, u.morale + u.oBm); u.oB = 0; u.oBm = 0;      // v0.35(44): 불길에 입은 피해도 되돌린다
   return true;
 }
 function unitWait(u) { u.done = true; u.ox = -1; return { ok: true }; }
@@ -2369,7 +2470,7 @@ function aimSet(u, t) {                                    // t = { kind: 'base'
   return { ok: true };
 }
 function aimClear(u) { if (u.aim) { delete u.aim; u.dest = -1; } }
-function aimInRange(u, t) { var d = hdist(u.c, u.r, t.c, t.r); return d >= 1 && d <= uRange(u); }
+function aimInRange(u, t) { var d = hdist(u.c, u.r, t.c, t.r); return d >= 1 && d <= uRange(u) && !(d === 2 && shotBlocked(u, t.c, t.r)); }      // v0.35(45)
 /* 다가갈 곳(u.dest): 거점이면 그 칸(행군이 성 앞에서 멈춘다), 부대면 그 둘레의 빈 칸 가운데 나와 가까운 곳. 없으면 -1 */
 function aimDest(u) {
   var t = aimTarget(u); if (!t) return -1;
@@ -2592,6 +2693,7 @@ function dmgBU(b, u) {
   return Math.max(20, Math.round(x));
 }
 function defMods(d, dmg, kind) {
+  if (campOf(d)) dmg *= WAR_K.campDef;                              // v0.35(43): 진 안의 부대
   if (kind === 'normal' && uHas(d, '금강')) dmg *= 0.65;
   if (kind === 'tactic' && uHas(d, '철벽')) dmg *= 0.7;
   if (uHas(d, '불굴') && d.troops <= d.max * 0.3) dmg *= 0.5;
@@ -3044,17 +3146,18 @@ function attackTargets(u) {
     if (d < 1 || d > rg) continue;
     var k = K(c, r), ou = UAT[k];
     if (d === 1 && walled(K(u.c, u.r), k)) continue;                   // v0.21: 능선 너머 바로 옆 칸은 칠 수 없다(계략은 넘어간다)
+    if (d === 2 && shotBlocked(u, c, r)) continue;                     // v0.35(45): 큰 산 너머로 노병은 쏘지 못한다
+    var wk = WAT[k];
+    if (wk && wk.t === 'tower') { if (wk.f !== u.f && !pactOn(u.f, wk.f)) out.push({ kind: 'work', w: wk, c: c, r: r, d: d }); continue; }      // v0.35(43): 남의 망루
     if (ou && ou.f !== u.f) { if (!pactOn(u.f, ou.f)) out.push({ kind: 'unit', u: ou, c: c, r: r, d: d }); continue; }      // v0.14: 협정을 맺은 세력은 칠 수 없다
     var bi = BAT[k];
     if (bi !== undefined) { var b = G.bases[bi]; if (b.owner >= 0 && b.owner !== u.f && !justOut(u) && !pactOn(u.f, b.owner)) out.push({ kind: 'base', b: b, c: c, r: r, d: d }); continue; }
-    var pf = PAT[k];
-    if (pf) { var pb = G.bases[pf.b], fc = pb.plots[pf.i].fac; if (fc && pb.owner >= 0 && pb.owner !== u.f && d === 1 && !justOut(u) && !pactOn(u.f, pb.owner)) out.push({ kind: 'fac', b: pb, i: pf.i, c: c, r: r, d: d }); }
   }
-  var uf = facUnder(u); if (uf && !justOut(u)) out.push(uf);            // v0.12: 올라선 시설
-  return out;
+  return out;                                                        // v0.35(24): 부대는 시설을 치지 못한다(0.34 까지: 옆 칸 · 올라선 칸의 남의 시설)
 }
 /* 부대가 올라서 있는 남의 시설(없으면 null) — v0.12 부터 시설 칸에 설 수 있다 */
 function facUnder(u) {
+  return null;                                                      // v0.35(24): 시설 파괴를 없앴다 — 올라서 있어도 칠 수 없다
   var pf = PAT[K(u.c, u.r)]; if (!pf) return null;
   var pb = G.bases[pf.b]; if (!pb.plots[pf.i].fac || pb.owner < 0 || pb.owner === u.f || pactOn(u.f, pb.owner)) return null;
   return { kind: 'fac', b: pb, i: pf.i, c: u.c, r: u.r, d: 0 };
@@ -3083,7 +3186,7 @@ function unitAttack0(u, t) {
         res.killed = dead;
       }
     }
-    if (!dead && d.status !== 'confuse' && d.status !== 'rumor' && (!ranged || d.type === 'bow')) {
+    if (!dead && d.status !== 'confuse' && d.status !== 'rumor' && (!ranged || bowBack(d, u))) {
       if (!(uHas(u, '급습') && chance(50))) {
         var cm = ranged ? 0.4 : 0.55; if (d.type === 'bow' && !ranged) cm *= 0.6;
         var cd = defMods(u, dmgUU(d, u, cm, ranged), 'normal');
@@ -3125,7 +3228,14 @@ function unitAttack0(u, t) {
       }
       return res;
     }
-    if (!ranged2 && b.troops > 0) { var cb = dmgBU(b, u); res.counter = cb; if (hurtUnit(u, cb, b.owner, null)) res.selfDead = true; }
+    if (!ranged2 && b.troops > 0) { var cb = dmgBU(b, u); if (u.type === 'ram') cb = Math.round(cb * RAM_K.baseCounter);      /* v0.35(31): 충차에는 성의 반격이 절반 */ res.counter = cb; if (hurtUnit(u, cb, b.owner, null)) res.selfDead = true; }
+    return res;
+  }
+  if (t.kind === 'work') {                                          // v0.35(43): 망루를 친다(반격 없음 · 충차는 두 배)
+    var wd = Math.round(uAtk(u) * 2.2 * troopFactor(u.troops) * (u.type === 'ram' ? 2 : 1)), wk = t.w;
+    wk.hp -= wd; res.dmg = wd; res.tname = workName(wk); res.work = wk.id; res.whp = Math.max(0, wk.hp);
+    addMerit(u, Math.round(wd / 25));
+    if (wk.hp <= 0) { workRemove(wk); res.destroyed = true; logMsg(facName(wk.f) + '군의 망루가 무너짐 — ' + uName(u), t.c, t.r, wk.f === G.player ? wk.f : u.f, 1); }
     return res;
   }
   if (t.kind === 'fac') {
@@ -3215,7 +3325,7 @@ function canPushInto(c, r, u) {
   if (!inMap(c, r)) return false;
   var t = terr(c, r), k = K(c, r);
   if (t === 'm' || t === 's' || t === 'x') return false;
-  if (UAT[k] || BAT[k] !== undefined) return false;
+  if (UAT[k] || BAT[k] !== undefined || towerAt(k)) return false;
   return true;                                                     // v0.12: 시설 칸으로도 밀려난다
 }
 function behindHex(u, d) {
@@ -3250,7 +3360,7 @@ function pushRoom(u, d, n) {
 /* 보통 공격 한 번의 기대값(주사위 없이): 주는 피해 · 받는 반격. 맞은 뒤 줄어든 병력으로 반격이 약해지는 몫과 일기토는 넣지 않는다 */
 function attackExpect(u, d) {
   var ranged = hdist(u.c, u.r, d.c, d.r) > 1, quiet = d.status === 'confuse' || d.status === 'rumor', bow = d.type === 'bow';
-  var cN = quiet ? 0 : (ranged ? (bow ? 0.4 : 0) : 0.55 * (bow ? 0.6 : 1));
+  var cN = quiet ? 0 : (ranged ? (bowBack(d, u) ? 0.4 : 0) : 0.55 * (bow ? 0.6 : 1));
   var sp = tieSupport(u, d), supD = sp ? dmgBase(sp.u, d, 1, hdist(sp.u.c, sp.u.r, d.c, d.r) > 1) * TIE_K.sup * (uHas(d, '금강') ? 0.65 : 1) : 0;      // v0.31: 곁에서 거드는 몫
   return { dealt: dmgBase(u, d, 1, ranged) * (uHas(d, '금강') ? 0.65 : 1) * ((critNormal(u, d) ? 1.3 : 1) + (uHas(u, '연전') ? 0.4 : 0) + ((u.type === 'bow' && techHas(u.f, 'rep')) ? TECH_K.rep / 100 * TECH_K.repMul : 0)) + supD, sup: sp ? { name: uName(sp.u), who: sp.who.n, label: sp.label, dmg: supD } : null,
     recv: dmgBase(d, u, 1, ranged) * (uHas(u, '금강') ? 0.65 : 1) * cN * (uHas(u, '급습') ? 0.5 : 1) };
@@ -3276,7 +3386,7 @@ function tacticExpect(u, d, tac) {
   var away = n0 > 0 && !tac.follow && room >= 1;                                               // 밀려나 한 칸 떨어진 적은 반격하지 못한다
   var cOk = (quiet || tac.noCounter || ranged || away) ? 0 : TACTIC_K.okCounter * (bow ? 0.6 : 1);
   cOk *= (1 - g) * (1 - confuseOdds(tac, d) / 100) + g * (1 - confuseOdds(e1, d) / 100);         // 이 전법으로 혼란에 빠진 적은 반격하지 못한다(난진·유린)
-  var cFl = quiet ? 0 : (ranged ? (bow ? 0.4 : 0) : TACTIC_K.failCounter * (bow ? 0.6 : 1));
+  var cFl = quiet ? 0 : (ranged ? (bowBack(d, u) ? 0.4 : 0) : TACTIC_K.failCounter * (bow ? 0.6 : 1));
   var N = attackExpect(u, d);
   return { ok: od.ok, crit: od.crit, dealt: dealt + extra, extra: extra, others: os0.length, recv: dmgBase(d, u, 1, ranged) * (uHas(u, '금강') ? 0.65 : 1) * (p * cOk + (1 - p) * cFl), nDealt: N.dealt, nRecv: N.recv };
 }
@@ -3292,7 +3402,7 @@ function unitTactic0(u, tac, t) {
     res.fail = true;
     var fdm = defMods(d, dmgUU(u, d, TACTIC_K.failDmg, ranged), 'normal');
     res.dmg = fdm; res.killed = hurtUnit(d, fdm, u.f, u);
-    if (!res.killed && d.status !== 'confuse' && d.status !== 'rumor' && (!ranged || d.type === 'bow')) {
+    if (!res.killed && d.status !== 'confuse' && d.status !== 'rumor' && (!ranged || bowBack(d, u))) {
       var fc = defMods(u, dmgUU(d, u, ranged ? 0.4 : (d.type === 'bow' ? TACTIC_K.failCounter * 0.6 : TACTIC_K.failCounter), ranged), 'normal');
       res.counter = fc; if (hurtUnit(u, fc, d.f, d)) res.selfDead = true;
     }
@@ -3469,7 +3579,7 @@ function unitPloy0(u, ploy, t) {
 
 /* ---------- 저장 ---------- */
 /* 행동 + 연출용 사건 기록. tf = 맞은 쪽 세력(행동 전 기준) */
-function actTargetF(t) { return t && t.u ? t.u.f : (t && t.b ? t.b.owner : -1); }
+function actTargetF(t) { return t && t.u ? t.u.f : (t && t.w ? t.w.f : (t && t.b ? t.b.owner : -1)); }      // v0.35: 망루(t.w)
 /* 이 행동이 건드리는 거점·시설의 주인(없으면 -1) — 행동 '전'에 잰다. 화계는 그 칸에 남의 시설이 있으면 시설을 친 것으로 본다 */
 function actHoldF(t, ploy) {
   if (!t) return -1;

@@ -27,7 +27,7 @@ def steps(pg):
     # ================= 1. 순찰의 소리 =================
     print('1. 순찰의 소리')
     c = pg.evaluate('() => ({ patrol: CUES.patrol, step: CUES.step, n: Object.keys(SFX_DATA).length, clack: typeof SFX_DATA.clack === "string" ? SFX_DATA.clack.length : 0, pat: typeof SFX_DATA.patrol === "string" ? SFX_DATA.patrol.length : 0 })')
-    ok(c['patrol'] and c['patrol']['s'] == [['patrol', 0.85, 0]] and c['pat'] > 3000 and c['clack'] == 0 and c['n'] == 30, '순찰의 소리 patrol = 순라군의 발걸음(v0.25 — 0.22.1 의 딱따기 clack 은 뺐다), 음높이 흔들림 0 · 소리 30개(29 + patrol)')
+    ok(c['patrol'] and c['patrol']['s'] == [['patrol', 0.85, 0]] and c['pat'] > 3000 and c['clack'] == 0 and c['n'] == 35, '순찰의 소리 patrol = 순라군의 발걸음(v0.25 — 0.22.1 의 딱따기 clack 은 뺐다), 음높이 흔들림 0 · 소리 35개(v0.35 에서 다섯을 더했다)')
     ok(c['step']['s'][0][0] == 'stomp' and c['step']['s'][0][2] == 0.08, '싸움의 발구름 step 은 그대로(stomp, ±8%)')
     d = pg.evaluate('''async () => { UI.sound = true; audioInit(); for (var i = 0; i < 60 && !(SND.buf.patrol && SND.buf.stomp); i++) await new Promise(function (r) { setTimeout(r, 100); });
       function S(k) { var b = SND.buf[k]; if (!b) return null; var d = b.getChannelData(0), pk = 0, n98 = 0, n10 = Math.floor(b.sampleRate * 0.01), run = 0, best = 0, j, i2;
@@ -104,7 +104,9 @@ def steps(pg):
     ok(not a.get('err') and a['evs'] == ['news', 'deploy'], '장면의 차례: 앞 장면(소식) → %s 의 출진' % a.get('base'))
     PR = '''() => { var o = R3.units[PB.x], u = UMAP[PB.x], b = G.bases[PB.e]; if (!o) return { none: 1 }; var pc = hexPos(b.c, b.r), pu = hexPos(u.c, u.r), p = o.g.position;
       return { vis: o.g.visible ? 1 : 0, ring: o.ring.visible ? 1 : 0, wait: !!o.wait, fromCastle: +(Math.hypot(p.x - pc[0], p.z - pc[2]) / Math.hypot(pu[0] - pc[0], pu[2] - pc[2])).toFixed(2), sc: +(o.sp.scale.x / o.sp.userData.w).toFixed(2), op: +o.sp.material.opacity.toFixed(2), cap: $('plMsg').textContent.slice(0, 24), done: PB.done }; }'''
-    s1 = pg.evaluate(PR); pg.wait_for_timeout(60 / SLOW); s2 = pg.evaluate(PR)
+    s1 = pg.evaluate(PR)
+    # 앞 장면의 글이 뜰 때까지 기다린 뒤에 잰다(v0.35: 전에는 0.6초 뒤에 쟀다 — 화면을 옮기는 0.4초와 틀 한 장(이 시험 환경에서 0.37초)이 겹치면 글이 아직 뜨지 않은 때였다)
+    pg.wait_for_function('''() => $('plMsg').textContent.indexOf('앞 장면') >= 0 || PB.done || (R3.units[PB.x] && R3.units[PB.x].g.visible)''', timeout=60000); s2 = pg.evaluate(PR)
     pg.wait_for_function('''() => { var o = R3.units[PB.x]; return (o && o.g.visible) || PB.done; }''', timeout=120000); s3 = pg.evaluate(PR)
     pg.screenshot(path=os.path.join(B.SHOTS, 'h_ai_deploy.png'))
     pg.wait_for_function('() => PB.done && UI.anims.length === 0', timeout=180000); pg.wait_for_timeout(900)      # 늦춘 시계에서는 장면의 기다림(실제 시간)이 걸음(늦춘 시간)보다 먼저 끝난다 → 걸음이 끝날 때까지

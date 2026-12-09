@@ -147,7 +147,7 @@ def steps(pg):
     pg.locator('#sheet [data-a=act]').nth(labels.index('공격')).tap(); pg.wait_for_timeout(200); settle(pg, 600)
     U1 = pg.evaluate('''([s, d, t0]) => ({ lost: t0 - UMAP[d].troops, sDone: UMAP[s].done, sTroops: UMAP[s].troops })''', [U['s'], U['d'], U['t0']])
     t5 = said(pg); B.shot(pg, '2_support', 100); print('    ', U['sup'], labels, '|', t5[:110])
-    ok(U['sup'] and U['sup'][0] == T['b'] and U['sup'][1] == '의형제' and ('의형제 ' + T['b'] + '의 거듦') in t5 and U1['lost'] > 0 and not U1['sDone'] and U1['sTroops'] == 6000 and '설전' in labels, '%s 이(가) 치면 곁의 의형제 %s 이(가) 거든다 — 알림 줄에 적히고 거든 부대는 행동을 쓰지 않는다' % (T['a'], T['b']))
+    ok(U['sup'] and U['sup'][0] == T['b'] and U['sup'][1] == '의형제' and ('의형제 ' + T['b']) in t5 and '거들어' in t5 and U1['lost'] > 0 and not U1['sDone'] and U1['sTroops'] == 6000 and '설전' in labels, '%s 이(가) 치면 곁의 의형제 %s 이(가) 거든다 — 알림 줄에 적히고 거든 부대는 행동을 쓰지 않는다' % (T['a'], T['b']))
     clean(pg); errs_here(pg, '2')
 
     # ---------- 3. 설전의 쓸모 ----------
@@ -276,7 +276,7 @@ def steps(pg):
       var so = R3.units[a] && R3.units[a].sol ? [R3.units[a].sol.name, R3.units[a].sol.nv] : null; clearSel();
       return { sub: sub, est: est.d, full: full, can: can, range: uRange(UMAP[a]), sol: so }; }''')
     pg.wait_for_timeout(300); B.shot(pg, '4_treb', 300); print('    ', V)
-    ok(V['sub'].startswith('벽력거') and V['range'] == 2 and V['can'] and V['est'] == round(V['full'] * 0.6) and V['sol'] and V['sol'][0] == 'ram1' and V['sol'][1] >= 1, '벽력거: 두 칸 밖에서 성을 칠 수 있고 예상 내구 피해는 0.6배(%d / %d) — 병사 그림 ram1' % (V['est'], V['full']))
+    ok(V['sub'].startswith('벽력거') and V['range'] == 3 and V['can'] and V['est'] == round(V['full'] * 0.6) and V['sol'] and V['sol'][0] == 'ram1' and V['sol'][1] >= 1, '벽력거: 떨어져서(v0.35 — 세 칸까지) 성을 칠 수 있고 예상 내구 피해는 0.6배(%d / %d) — 병사 그림 ram1' % (V['est'], V['full']))
     clean(pg)
 
 def small(pg):

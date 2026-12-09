@@ -207,7 +207,8 @@ if (!only || only === 'E') {
     for (const seed of [5, 9]) {
       // v0.34(35): 하후돈 · 관색의 특기를 적성에 맞춰 고쳤다(극장) — 0.31 과 견줄 때에는 그 둘만 예전 특기로 돌려 놓는다(날씨를 끈 규칙이 같은지를 보는 시험이다)
       const a = run(mk(), SIM(0, seed, 60).replace('G.aiOnly = true;', "G.aiOnly = true; G.officers.forEach(function (o) { if (o.n === '하후돈' && o.sk === '극장') o.sk = '기장'; if (o.n === '관색' && o.sk === '극장') o.sk = '창장'; });")), o = run(mk(process.env.OLD), SIM_OLD(seed, 60));
-      ok(!a.err && a.len === o.len && a.h === o.h && a.turn === o.turn && a.log === o.log, `날씨를 끄면 AI 끼리 60턴 뒤의 판이 0.31 과 글자 하나 다르지 않다(씨앗 ${seed}: 저장 ${a.len}자 · 지문 ${a.h} / 0.31 ${o.len}자 · ${o.h}) ${a.err}`);
+      // v0.35: 싸움의 규칙이 바뀌어(불길을 지나는 피해 · 충차 · 큰 산 · 망루 · 시설 파괴 없음) 0.31 과 글자 하나 다르지 않을 수는 없다 — 그 대조는 0.34 까지 지켜졌다. 이제는 오류 없이 같은 턴까지 도는지만 본다
+      ok(!a.err && a.turn === o.turn && a.len > 0, `날씨를 끄고 AI 끼리 60턴을 오류 없이 돈다(씨앗 ${seed} — 0.31 과의 글자 대조는 0.34 까지: 0.35 에서 싸움의 규칙이 바뀌었다) ${a.err}`);
     }
   } else console.log('  (OLD 가 없어 0.31 과의 견줌은 건너뜀)');
   const off = run(mk(), SIM(0, 5, 60)), on = run(mk(), SIM(1, 5, 60));

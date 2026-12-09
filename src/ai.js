@@ -127,6 +127,10 @@ function aiUnitAct(u) {
       var ats = attackTargets(u);
       for (i = 0; i < ats.length; i++) if (ats[i].kind === 'fac' && aiMayStrike(f, ats[i].b.owner) && chance(15)) { best = { kind: 'fac', t: ats[i], k: K(u.c, u.r) }; bv = 1; break; }
     }
+    if (!best) {                                                     // v0.35(43): 칠 부대 · 성이 없으면 닿는 남의 망루를 부순다(가만두면 차례마다 맞는다)
+      var wts = attackTargets(u).filter(function (x) { return x.kind === 'work'; }).sort(function (x, y) { return x.w.hp - y.w.hp; });
+      if (wts.length) { best = { kind: 'fac', t: wts[0], k: K(u.c, u.r) }; bv = 1; }
+    }
   }
   if (best && bv > 0) {
     if (best.k !== K(u.c, u.r)) { c = best.k % W; r = (best.k - c) / W; var mv = unitMove(u, c, r, rc); if (!mv.ok || !alive(u)) return; }

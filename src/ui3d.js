@@ -374,6 +374,7 @@ function sceneRefresh() {
   var k, i;
   function up(t) { if (t && t.isTexture) t.needsUpdate = true; }
   if (typeof FX !== 'undefined') for (k in FX.tex) up(FX.tex[k]);
+  for (k in WORK_TEX) up(WORK_TEX[k]);
   for (k in TEX) if (k.indexOf('@') > 0) up(TEX[k]);
   up(R3.flame); up(R3.zoneTex); up(R3.dotTex); up(R3.stTex); up(R3.ovTex); up(R3.treeTex); up(R3.roadTex); up(R3.tmat.uniforms.detail.value);
   for (i = 0; i < R3.bases.length; i++) if (R3.bases[i]) R3.bases[i].sig = '';
@@ -413,7 +414,7 @@ function init3d() {
   cv.addEventListener('webglcontextrestored', function () { try { glStale(); sceneRefresh(); } catch (e) { /* */ } }, false);      // v0.22: 문맥이 새로 만들어졌다 — 다시 올리고 다시 그린다(three 의 복구 처리는 이보다 먼저 걸려 있어 먼저 돈다)
   var scene = new THREE.Scene(); scene.fog = new THREE.Fog(FOGC, 60, 200);
   var camera = new THREE.PerspectiveCamera(FOV, 1, 1, 800);
-  R3 = { renderer: renderer, scene: scene, cam: camera, bases: [], units: {}, facs: {}, fires: {}, bhold: {}, fhold: {}, labelK: 0, pitch: -1, billboard: true, ready: false, loading: 0, labelCache: {} };
+  R3 = { renderer: renderer, scene: scene, cam: camera, bases: [], units: {}, facs: {}, fires: {}, works: {}, bhold: {}, fhold: {}, labelK: 0, pitch: -1, billboard: true, ready: false, loading: 0, labelCache: {} };
   // 헥스 자료 텍스처
   var st = new Uint8Array(NHEX * 4), i;
   for (i = 0; i < NHEX; i++) { var t = TCH[i]; st[i * 4] = (t === 120 || t === 115 || t === 109) ? 0 : 255; st[i * 4 + 3] = 255; }
@@ -683,6 +684,34 @@ function loadAssets() {
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(FONT_W.t); FONT_W.t = setTimeout(labelsRedraw, 80); });      // v0.34(48): 나중에 받은 글꼴 조각도
 }
 
+/* v0.35(43) 진 · 망루의 그림: 먹으로 그린 나무 망루 / 목책과 천막, 깃발만 세력의 빛. 한 번 그려 두고 쓴다 */
+var WORK_TEX = {};
+function workTex(t, col) {
+  var key = t + '|' + col; if (WORK_TEX[key]) return WORK_TEX[key];
+  var tw = t === 'tower', cw = tw ? 96 : 132, ch = tw ? 136 : 92, cvs = document.createElement('canvas'); cvs.width = cw * 2; cvs.height = ch * 2;
+  var q = cvs.getContext('2d'), INKC = '#1b1a18', PAPERC = '#f1ead9', i; q.scale(2, 2); q.lineJoin = 'round'; q.lineCap = 'round'; q.strokeStyle = INKC;
+  if (tw) {
+    q.lineWidth = 3.2; q.beginPath(); q.moveTo(26, 130); q.lineTo(36, 48); q.moveTo(70, 130); q.lineTo(60, 48); q.stroke();                      // 기둥
+    q.lineWidth = 2; q.beginPath();
+    [108, 86, 66].forEach(function (y) { var k = (130 - y) / 82; q.moveTo(26 + 10 * k, y); q.lineTo(70 - 10 * k, y); });                         // 가로대
+    q.moveTo(29, 108); q.lineTo(65, 86); q.moveTo(67, 108); q.lineTo(31, 86); q.moveTo(32, 86); q.lineTo(62, 66); q.moveTo(64, 86); q.lineTo(34, 66); q.stroke();      // 가새
+    q.fillStyle = PAPERC; q.lineWidth = 2.6; q.beginPath(); q.rect(27, 31, 42, 19); q.fill(); q.stroke();                                         // 망대
+    q.lineWidth = 1.6; q.beginPath(); for (i = 1; i < 5; i++) { q.moveTo(27 + i * 8.4, 31); q.lineTo(27 + i * 8.4, 50); } q.stroke();
+    q.fillStyle = INKC; q.beginPath(); q.moveTo(19, 32); q.lineTo(48, 15); q.lineTo(77, 32); q.closePath(); q.fill();                             // 지붕
+    q.lineWidth = 2; q.beginPath(); q.moveTo(48, 15); q.lineTo(48, 2); q.stroke();
+    q.fillStyle = col; q.beginPath(); q.moveTo(48, 2); q.lineTo(67, 6.5); q.lineTo(48, 11.5); q.closePath(); q.fill(); q.lineWidth = 1; q.stroke();      // 깃발
+  } else {
+    q.fillStyle = PAPERC; q.lineWidth = 2.6;
+    q.beginPath(); q.moveTo(30, 74); q.lineTo(53, 36); q.lineTo(76, 74); q.closePath(); q.fill(); q.stroke();                                    // 천막 둘
+    q.beginPath(); q.moveTo(68, 76); q.lineTo(87, 46); q.lineTo(106, 76); q.closePath(); q.fill(); q.stroke();
+    q.lineWidth = 2; q.beginPath(); q.moveTo(53, 36); q.lineTo(53, 74); q.moveTo(87, 46); q.lineTo(87, 76); q.stroke();
+    q.lineWidth = 3; q.beginPath(); for (i = 0; i < 13; i++) { q.moveTo(8 + i * 9.6, 88); q.lineTo(8 + i * 9.6, 70 + (i % 2) * 3); } q.stroke();   // 목책
+    q.lineWidth = 2; q.beginPath(); q.moveTo(6, 80); q.lineTo(126, 80); q.stroke();
+    q.beginPath(); q.moveTo(53, 36); q.lineTo(53, 12); q.stroke();
+    q.fillStyle = col; q.beginPath(); q.moveTo(53, 12); q.lineTo(74, 17.5); q.lineTo(53, 23.5); q.closePath(); q.fill(); q.lineWidth = 1; q.stroke();
+  }
+  var tex = new THREE.CanvasTexture(cvs); WORK_TEX[key] = tex; return tex;
+}
 /* v0.34(1): 초상 · 장면 그림을 붙잡아 둔다. 창을 다시 그리면 새 요소가 같은 그림(blob 주소의 배경 그림)을 다시 찾는데, 그 그림을 쓰던 요소가 모두 사라진 뒤면
    브라우저가 그림을 다시 불러오느라 한두 장면 비었다가 뜬다(깜빡임 — 메모리가 빠듯한 휴대폰에서). 그림 객체를 하나씩 들고 있으면 다시 불러오지 않는다.
    dec = 큰 그림(장면)은 미리 풀어 둔다 */
@@ -1274,6 +1303,19 @@ function syncScene() {
     R3.objs.add(fg); R3.fires[fk2] = fg;
   }
   for (fk2 in R3.fires) if (!G.fires[fk2]) { R3.objs.remove(R3.fires[fk2]); delete R3.fires[fk2]; }
+  // v0.35(43): 진 · 망루
+  var wsL = G.works || [], wseen = {};
+  for (j = 0; j < wsL.length; j++) {
+    var wk = wsL[j], wo = R3.works[wk.id], wsig = wk.f + '|' + wk.t + '|' + wk.c + '|' + wk.r;
+    wseen[wk.id] = 1;
+    if (wo && wo.sig === wsig) continue;
+    if (wo) R3.objs.remove(wo.sp);
+    p = hexPos(wk.c, wk.r);
+    var wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: workTex(wk.t, G.factions[wk.f] ? G.factions[wk.f].color : '#8d877b'), transparent: true, depthTest: false, depthWrite: false }));
+    wsp.center.set(0.5, 0.06); wsp.scale.set(wk.t === 'tower' ? 1.45 : 2.0, wk.t === 'tower' ? 2.05 : 1.38, 1); wsp.position.set(p[0], p[1], p[2]); wsp.renderOrder = wk.t === 'tower' ? 2.9 : 2.4;
+    R3.objs.add(wsp); R3.works[wk.id] = { sp: wsp, sig: wsig };
+  }
+  for (var wid in R3.works) if (!wseen[wid]) { R3.objs.remove(R3.works[wid].sp); R3.works[wid].sp.material.dispose(); delete R3.works[wid]; }
   // 철
   var m = G.month, tn = R3.tmat.uniforms.tint.value;
   if (m >= 3 && m <= 5) tn.set(0.995, 1.0, 0.985); else if (m >= 6 && m <= 8) tn.set(0.985, 1.0, 0.975); else if (m >= 9 && m <= 11) tn.set(1.0, 0.985, 0.95); else tn.set(0.99, 0.995, 1.01);
@@ -1712,10 +1754,13 @@ var CUES = {
   step:     { s: [['stomp', 0.5, 0.08]], gap: 60, syn: 'step' },
   hit:      { s: [['slash', 0.8, 0.06]], gap: 70, syn: 'hit' },
   counter:  { s: [['slash', 0.5, 0.05]], gap: 70, syn: 'hit' },
-  arrowhit: { s: [['thock', 0.75, 0.1]], gap: 70, syn: 'hit' },                                   // 화살 한 차례가 박힌다(v0.12 — 전에는 thud)
-  arrowbig: { s: [['arrowland', 0.95, 0.05]], gap: 120, syn: 'big' },                            // 쏘는 전법 · 크게 맞음: 후두둑
-  arrowgreat: { s: [['arrowland', 1.0, 0.04], ['thock', 0.6, 0.04, 0.12], ['gong', 0.3, 0, 0.1]], gap: 200, syn: 'big' },
-  arrowfail: { s: [['thock', 0.4, 0.14], ['thock', 0.3, 0.14, 0.11]], gap: 120, syn: 'fail' },      // 빗나간 살 몇 대
+  arrowhit: { s: [['arrowhit2', 0.8, 0.06]], gap: 90, syn: 'hit' },                              // 화살 여러 대가 방패 · 갑옷 · 땅에 박힌다 + 짧은 신음(v0.35 — 0.12 ~ 0.34: 나무를 두드리는 thock)
+  arrowbig: { s: [['arrowland2', 0.9, 0.05]], gap: 140, syn: 'big' },                            // 쏘는 전법 · 크게 맞음: 살 무리가 쏟아져 박힌다(v0.35)
+  arrowgreat: { s: [['arrowland2', 1.0, 0.04], ['arrowhit2', 0.5, 0.04, 0.18], ['gong', 0.3, 0, 0.1]], gap: 200, syn: 'big' },
+  arrowfail: { s: [['thock', 0.32, 0.14], ['thock', 0.24, 0.14, 0.11]], gap: 120, syn: 'fail' },      // 빗나간 살 몇 대(땅에 박히는 소리 — 작게)
+  trebfire: { s: [['trebfire', 1.0, 0.05]], gap: 200, syn: 'step' },                              // v0.35(37): 벽력거를 쏜다
+  stonehit: { s: [['stonehit', 1.0, 0.04]], gap: 200, syn: 'big' },                               // 큰 돌이 부대 곁에 떨어진다
+  stonewall: { s: [['stonewall', 0.95, 0.04]], gap: 200, syn: 'big' },                            // 큰 돌이 성벽 · 망루에 맞는다
   siege:    { s: [['crush', 0.6, 0.05], ['thud', 0.7, 0.05, 0.03]], gap: 120, syn: 'hit' },
   big:      { s: [['crush', 0.95, 0.04], ['clang', 0.55, 0.05, 0.03]], gap: 120, syn: 'big' },
   great:    { s: [['crush', 1.0, 0.03], ['clang', 0.75, 0.04, 0.02], ['gong', 0.3, 0, 0.06]], gap: 200, syn: 'big' },
