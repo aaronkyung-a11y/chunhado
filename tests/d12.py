@@ -196,6 +196,9 @@ def steps(pg):
     if HAS_BGM:
         try: pg.wait_for_function("BGM.mode === 'file'", timeout=6000)      # 곡을 처음 읽는 데 걸리는 시간은 기기 사정에 달렸다(v0.12: 정해진 1.8초 대신 읽힐 때까지)
         except Exception: pass
+    else:
+        try: pg.wait_for_function("BGM.mode === 'syn'", timeout=9000)       # v0.34(20): 긴장의 곡이 없으면 평시의 곡부터 찾아본 뒤에 만든 음악으로 간다(파일 일곱 개를 차례로 물어본다)
+        except Exception: pass
     m = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, loop: BGM.el && BGM.el.loop, paused: BGM.el && BGM.el.paused })')
     if HAS_BGM:
         # v0.33: 긴장은 두 곡(tense · tense2)이 번갈아 나온다 — 한 곡 되풀이(loop)는 곡이 하나뿐인 갈래에서만 켠다

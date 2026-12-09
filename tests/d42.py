@@ -17,7 +17,7 @@ MENU = '''() => { showMenu();
 def menu(pg, tag):
     m = pg.evaluate(MENU); pg.wait_for_timeout(300)
     top, rest = m['top'], m['rest']
-    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 12 and rest[-3]['a'] == 'diag', '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개(v0.27: 화면 진단이 더해져 12)' % (tag, len(rest)))
+    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 13 and 'diag' in [x['a'] for x in rest] and any('의견 보내기' in x['t'] for x in rest), '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개(v0.27: 화면 진단 12 · v0.34: 의견 보내기 13)' % (tag, len(rest)))
     ok(all(t['h'] >= 60 and t['f'] >= 19 for t in top) and all(r['h'] < min(t['h'] for t in top) and r['f'] < 15 for r in rest), '%s: 저장 · 불러오기가 크다(%d × %dpx · 글씨 %.1fpx) — 나머지는 작다(%d × %dpx · 글씨 %.1fpx)' % (tag, top[0]['w'], top[0]['h'], top[0]['f'], rest[0]['w'], rest[0]['h'], rest[0]['f']))
     ok(all(r['h'] >= 44 for r in rest) and not any(r['cut'] for r in rest + top), '%s: 작은 단추도 누를 만하고(높이 44px 이상) 글씨가 잘리지 않는다 %s' % (tag, [r['a'] for r in rest if r['cut'] or r['h'] < 44]))
     ok(m['dlg'][1] <= m['vh'] and m['dlg'][0] >= 0 and m['sw'], '%s: 메뉴가 화면 안에 다 들어온다(위 %d · 아래 %d / 화면 %d)' % (tag, m['dlg'][0], m['dlg'][1], m['vh']))

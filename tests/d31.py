@@ -201,7 +201,8 @@ def steps(pg):
     ok(fx == '끌어당김 · 반격 없음', '끌 수 있는 자리: 단추에 "끌어당김 · 반격 없음"')
     ok(r['a'] == [f[0] - 1, f[1]] and r['d'] == [f[0], f[1]], '성공: 나는 한 칸 뒤로, 적은 내가 섰던 자리로 %s %s' % (r['a'], r['d']))
     ok(r['sa'] == r['a'] and r['sd'] == r['d'] and not r['busy'] and not r['anim'], '지도의 부대 그림도 옮긴 자리에 선다(움직임이 끝났다)')
-    ok(any(x == '牽引 견인!' for x in r['fl']) and '끌어당김' in r['fl'] and '견인 성공' in r['toast'] and '끌어당김' in r['toast'], '글씨: 牽引 견인! · 끌어당김 / 알림: ' + r['toast'])
+    ok(any(x in ('牽引 견인!', '牽引 견인 대성공!') for x in r['fl']) and '끌어당김' in r['fl'] and ('견인 성공' in r['toast'] or '견인 대성공' in r['toast']) and '끌어당김' in r['toast'],      # v0.34(35): 하후돈의 특기가 극장이 되어 극병 전법이 통하면 대성공이다
+       '글씨: 牽引 견인! · 끌어당김 / 알림: ' + r['toast'])
     ok(r['at'] == 6000 and r['dt'] < 6000 and r['done'], '반격을 받지 않았다(내 병력 그대로) · 적 병력 %d' % r['dt'])
     # 뒤가 막힌 자리
     pg.evaluate(RESET); pg.evaluate('() => { placeUnit(UMAP[T.k], T.f[0] - 1, T.f[1]); syncScene(); requestDraw(); }'); pg.wait_for_timeout(300)

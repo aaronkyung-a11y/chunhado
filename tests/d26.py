@@ -38,8 +38,8 @@ def steps(pg):
     # ================= 1. 외교 창 =================
     print('1. 외교 창')
     pg.evaluate('(() => { gotoBase(G.bases[BID], "men"); })()'); pg.wait_for_timeout(400)
-    btn = pg.evaluate('(() => { var e = document.querySelector("#sheet [data-a=dip]"); return e ? [e.innerText.replace(/\\n+/g, " | "), e.scrollWidth <= e.clientWidth + 1] : null; })()')
-    ok(btn and btn[0].startswith('외교') and '친선' in btn[0] and btn[1], '거점 창 [인재] 탭에 [외교] — %s' % btn)
+    btn = pg.evaluate('(() => { var e = document.querySelector("#sheet .tabs [data-a=dip]"); return e ? [e.innerText.replace(/\\n+/g, " | ") + " — " + e.title, e.scrollWidth <= e.clientWidth + 1] : null; })()')      # v0.34(7): 인재 탭의 단추에서 탭 줄로 옮겼다(아래의 말은 title 에)
+    ok(btn and btn[0].startswith('외교') and '친선' in btn[0] and btn[1], '거점 창의 탭 줄에 [외교] — %s' % btn)
     B.shot(pg, 'x1_sheet', 200)
     tapsel(pg, '#sheet [data-a=dip]'); pg.wait_for_timeout(400)
     rows = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll('#modal .rows.dipl .row'), function (e) { return [+e.getAttribute('data-v'), e.innerText.replace(/\\n+/g, ' | '), !!e.querySelector('.relbar'), e.scrollWidth <= e.clientWidth + 1]; })''')
@@ -90,7 +90,7 @@ def steps(pg):
     ok([x[0] for x in c] == ['gift', 'truce', 'ally', 'aim', 'brk'] and c[1][2] and '이미 정전' in c[1][1] and '정전 파기' in c[4][1] and all(x[3] for x in c), '정전 중: 정전 단추는 꺼지고 [정전 파기]가 생긴다 — %s' % [x[1] for x in c])
     B.shot(pg, 'x3_fac_pact', 200)
     pg.evaluate('closeDialog()')
-    ok('협정 1' in pg.evaluate('(() => { gotoBase(G.bases[BID], "men"); return document.querySelector("#sheet [data-a=dip]").innerText; })()'), '[외교] 단추 아래에 협정 수')
+    ok('협정 1' in pg.evaluate('(() => { gotoBase(G.bases[BID], "men"); return document.querySelector("#sheet [data-a=dip]").title; })()'), '[외교] 단추에 협정 수(v0.34: 탭 줄의 단추 — title)')
     # ================= 4. 협정을 맺은 세력은 칠 수 없다 =================
     print('4. 칠 수 없는 상대')
     T = pg.evaluate('''(() => {

@@ -679,9 +679,49 @@ function loadAssets() {
   if (typeof SOLDIERS !== 'undefined') Object.keys(SOLDIERS).forEach(function (key) {      // v0.29: 병사 한 명씩의 띠 그림
     img(SOLDIERS[key].u, function (im) { var t = new THREE.Texture(im); t.needsUpdate = true; SOL_TEX[key] = t; });
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { R3.labelCache = {}; R3.bases.forEach(function (o) { o.sig = ''; }); for (var id in R3.units) R3.units[id].sig = ''; requestDraw(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(labelsRedraw);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(FONT_W.t); FONT_W.t = setTimeout(labelsRedraw, 80); });      // v0.34(48): 나중에 받은 글꼴 조각도
 }
 
+/* v0.34(1): 초상 · 장면 그림을 붙잡아 둔다. 창을 다시 그리면 새 요소가 같은 그림(blob 주소의 배경 그림)을 다시 찾는데, 그 그림을 쓰던 요소가 모두 사라진 뒤면
+   브라우저가 그림을 다시 불러오느라 한두 장면 비었다가 뜬다(깜빡임 — 메모리가 빠듯한 휴대폰에서). 그림 객체를 하나씩 들고 있으면 다시 불러오지 않는다.
+   dec = 큰 그림(장면)은 미리 풀어 둔다 */
+var IMG_KEEP = {}, WARM = { g: null, t: 0 };
+function imgKeep(u, dec) {
+  if (!u) return;
+  var im = IMG_KEEP[u];
+  if (!im) { im = IMG_KEEP[u] = new Image(); im.decoding = 'async'; im.src = u; }
+  if (dec && !im.dec && im.decode) { im.dec = 1; try { im.decode().catch(function () { /* */ }); } catch (e) { /* */ } }
+}
+/* v0.34(48): 이름표의 글자(거점 · 무장 · 세력 이름)에 쓰는 글꼴 조각을 미리 받고, 받고 나면 이름표를 다시 그린다.
+   구글 글꼴은 한글을 백여 묶음으로 나눠 준다 — 이름표를 그릴 때 아직 받지 못한 묶음의 글자(강릉의 '릉')는 기기의 글꼴로 그려지고, 뒤에 받아도 다시 그리지 않았다 */
+var FONT_W = { t: 0 };
+function labelsRedraw() {
+  if (typeof R3 === 'undefined' || !R3 || !R3.bases) return;
+  R3.labelCache = {}; R3.bases.forEach(function (o) { o.sig = ''; }); for (var id in R3.units) R3.units[id].sig = ''; requestDraw();
+}
+function fontWarm() {
+  if (!G || typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
+  var seen = {}, txt = '';
+  function add(s) { s = String(s || ''); for (var i = 0; i < s.length; i++) if (!seen[s[i]]) { seen[s[i]] = 1; txt += s[i]; } }
+  G.bases.forEach(function (b) { add(b.n); }); G.officers.forEach(function (o) { add(o.n); }); G.factions.forEach(function (f) { add(f.name); });
+  add('0123456789,여기군');
+  try {
+    Promise.all([document.fonts.load('900 15px "Noto Serif KR"', txt), document.fonts.load('600 15px "Noto Serif KR"', txt)]).then(labelsRedraw, function () { /* 인터넷이 없으면 기기의 글꼴 그대로 */ });
+  } catch (e) { /* */ }
+}
+/* 판에 들어설 때: 이 판에 나오는 무장의 초상을 조금씩 받아 두고(한 번에 24장), 이름표에 쓰는 글자의 글꼴을 미리 받는다(48) */
+function gameWarm() {
+  if (!G || WARM.g === G) return;
+  WARM.g = G; clearTimeout(WARM.t);
+  var os = G.officers, i = 0, g0 = G;
+  (function step() {
+    if (G !== g0) return;
+    for (var n = 0; n < 24 && i < os.length; i++) { var o = os[i]; if (o.st !== 'dead' && POR_URL[o.por] && !IMG_KEEP[POR_URL[o.por]]) { imgKeep(POR_URL[o.por]); n++; } }
+    if (i < os.length) WARM.t = setTimeout(step, 120);
+  })();
+  fontWarm();
+}
 /* 장면 초상(3:4): 처음 볼 때만 주소를 만든다. 장면이 없는 키는 '' */
 function sceneUrl(key) {
   if (SCENE_URL[key] === undefined) SCENE_URL[key] = (typeof SCENES !== 'undefined' && SCENES[key]) ? URL.createObjectURL(b64blob(SCENES[key], 'image/webp')) : '';
@@ -1156,7 +1196,7 @@ function syncScene() {
     if (sig !== o.sig) {
       o.sig = sig; o.labK = crowd ? 0.84 : 1;
       var ls = [{ t: b.n, px: 15, font: FONT_D, bold: 900 }];
-      if (b.owner >= 0 && !crowd) ls.push({ t: fmt(b.troops), px: 10.5, color: '#f6efdf' });
+      if (b.owner >= 0) ls.push({ t: fmt(b.troops), px: crowd ? 9.5 : 10.5, color: '#f6efdf' });      // v0.34(23): 부대가 곁에 서 있어도 병력은 적는다(성을 칠 때 성의 병력이 보이지 않았다)
       drawLabel(o.lab, ls, shade(col, 0.86), (UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id) ? SEAL : INK, cpL ? corpsMark(cpL) : (mineB && idleN[b.id] ? idleN[b.id] : 0), cpL ? INK : null, null, { v: b.dur / Math.max(1, b.maxDur) });
       R3.labelK = 0;
     }
@@ -1835,7 +1875,37 @@ function sfxMove(type, ms) {
    2) 파일이 없거나 틀 수 없으면 코드로 만든 음악을 튼다: 뜯는 현(Karplus–Strong), 피리, 북, 낮게 깔리는 현. 오음 음계. */
 var BGM_TRACKS = { title: ['title'], field: ['field1', 'field2', 'field3', 'field4', 'field5'], tense: ['tense', 'tense2'], battle: ['battle1', 'battle2', 'battle3', 'battle4'],
   duel: ['duel'], siege: ['siege'], victory: ['victory'], defeat: ['defeat'] };      // v0.33(10): 평시 +3 · 긴장 +1 · 전투 +2 · 일기토 · 공성
-var BGM = { el: null, name: '', want: '', vol: 0.5, dead: {}, tok: 0, mode: '', idx: {}, file: '', duck: 1, dk: 0 };      // duck = 영상의 소리에 자리를 내주는 몫(0 ~ 1)
+var BGM = { el: null, name: '', want: '', vol: 0.5, dead: {}, fails: {}, tok: 0, mode: '', idx: {}, file: '', duck: 1, dk: 0, fell: '', probe: null, rt: 0 };
+/* v0.34(20): 받지 못한 곡 — dead[곡] = 못 받은 때(ms) · fails[곡] = 잇달아 못 받은 횟수. BGM_RETRY 가 지나면 다시 받아 본다(전에는 그 판 내내 버렸다).
+   거듭 못 받으면 틈을 두 배씩 늘린다(40초 → 80초 … 가장 길게 약 11분) — 곡 파일이 아예 없는 판(파일 하나로 여는 판)에서 쉬지 않고 묻지 않게.
+   BGM_FALL: 그 장면의 곡을 하나도 못 틀 때 먼저 대신 트는 장면의 곡(그것도 없으면 코드로 내는 대신 음악) */
+var BGM_RETRY = 40000, BGM_FALL = { siege: 'battle', duel: 'battle', tense: 'field' };
+function bgmGap(f) { return BGM_RETRY * Math.min(16, Math.pow(2, Math.max(0, (BGM.fails[f] || 1) - 1))); }
+function bgmDead(f) { var t = BGM.dead[f]; return !!t && Date.now() - t < bgmGap(f); }
+function bgmFail(f) { BGM.dead[f] = Date.now(); BGM.fails[f] = (BGM.fails[f] || 0) + 1; }
+function bgmLive(name) { return (BGM_TRACKS[name] || [name]).filter(function (f) { return !bgmDead(f); }); }
+/* 대신 음악으로 버티는 동안: 틈이 지나면 곡을 소리 없이 받아 보고, 받아지면 그 곡으로 바꾼다(받아 보는 동안 대신 음악은 끊지 않는다) */
+function bgmProbe(name) {
+  if (BGM.probe || typeof Audio === 'undefined') return;
+  var fs = bgmLive(name); if (!fs.length) return;
+  var f = fs[0], p = new Audio(), tok = BGM.tok, to = 0;
+  var done = function (ok) {
+    if (BGM.probe !== p) return;
+    BGM.probe = null; clearTimeout(to); p.oncanplay = null; p.onerror = null;
+    try { p.removeAttribute('src'); p.load(); } catch (e) { /* */ }
+    if (tok !== BGM.tok || BGM.name !== name || BGM.mode !== 'syn') return;
+    if (ok) { BGM.fails[f] = 0; BGM.name = ''; playBgm(name); } else { bgmFail(f); bgmRetryLater(name, tok); }
+  };
+  BGM.probe = p; p.preload = 'auto'; p.muted = true;
+  p.oncanplay = function () { done(true); }; p.onerror = function () { done(false); };
+  to = setTimeout(function () { done(false); }, 12000);
+  p.src = 'bgm/' + f + '.mp3';
+}
+function bgmRetryLater(name, tok) {
+  clearTimeout(BGM.rt);
+  var f0 = (BGM_TRACKS[name] || [name])[0];
+  BGM.rt = setTimeout(function () { if (tok === BGM.tok && BGM.name === name && BGM.mode === 'syn' && UI.music) bgmProbe(name); }, bgmGap(f0) + 800);
+}      // duck = 영상의 소리에 자리를 내주는 몫(0 ~ 1)
 var SYN = { g: null, timer: 0, t: 0, step: 0, style: null, name: '', bufs: {}, pad: null, last: 5, hold: 0 };
 var SCALE_MAJ = [0, 2, 4, 7, 9], SCALE_MIN = [0, 3, 5, 7, 10];
 var SYN_STYLE = {
@@ -1906,7 +1976,7 @@ function synStep(name, s, t, st) {
   if (name === 'battle') {
     var pat = [1, 0, 2, 2, 1, 0, 2, 1][s % 8];
     if (pat === 1) drum(t, 0.62, true); else if (pat === 2) drum(t, 0.26, false);
-    pluck(t, noteHz(st, (s % 4 === 2 ? -3 : -5)) / 2, 0.20, -0.2);                                   // 낮은 현의 되풀이
+    if (s % 8 === 0) pluck(t, noteHz(st, -5) / 2, 0.20, -0.2); else if (s % 8 === 4) pluck(t, noteHz(st, -3) / 2, 0.15, -0.2);      // v0.34(20): 낮은 현은 마디의 첫머리와 가운데에만(걸음마다 '댕댕댕댕' 울리던 것)
     if (b32 === 30 || b32 === 31) { pluck(t, noteHz(st, 5 + (b32 - 30) * 2), 0.20, 0.3); pluck(t + 60 / st.bpm / 4, noteHz(st, 6 + (b32 - 30) * 2), 0.18, 0.3); }
     else if (Math.random() < (s % 2 ? 0.22 : 0.42)) pluck(t, noteHz(st, walk(2, 11)), 0.24, 0.25);
     if (b32 === 0) flute(t, noteHz(st, [5, 7, 4, 8][Math.floor(s / 32) % 4]), 60 / st.bpm * 6, 0.07);
@@ -1984,7 +2054,7 @@ function bgmDuck(k, ms) {
 function playBgm(name, once) {
   BGM.want = name;
   if (!UI.music) { stopBgm(); return; }
-  if (BGM.name === name) return;
+  if (BGM.name === name) { if (BGM.mode === 'syn' && BGM.fell === name) bgmProbe(name); return; }      // v0.34(20): 대신 음악으로 버티던 중이면 곡을 다시 받아 본다
   var a0 = BGM.el, was = BGM.mode === 'file' && a0 && !a0.paused;
   stopBgm(was);                                            // 틀던 곡이 있으면 끊지 않고 잦아들게 한 뒤 바꾼다
   var tok = BGM.tok; BGM.name = name;
@@ -1994,22 +2064,26 @@ function playBgm(name, once) {
 /* 장면의 다음 곡을 튼다. 못 트는 곡은 건너뛰고, 다 못 틀면 만든 음악 */
 function bgmTrack(name, once, fadeIn, tok) {
   if (tok !== BGM.tok) return;
-  var list = (BGM_TRACKS[name] || [name]).filter(function (f) { return !BGM.dead[f]; });
-  if (!list.length) { synStart(SYN_STYLE[name] ? name : (name === 'duel' || name === 'siege' ? 'battle' : 'field')); return; }      // v0.33: 일기토 · 공성의 곡이 없으면 만든 전투 음악
-  var i = (BGM.idx[name] || 0) % list.length, file = list[i], a = bgmEl();
-  BGM.idx[name] = i + 1; BGM.file = file;
-  var next = function () { if (tok === BGM.tok && !BGM.dead[file]) { BGM.dead[file] = 1; bgmTrack(name, once, fadeIn, tok); } };
+  var list = bgmLive(name), src = name;
+  if (!list.length && BGM_FALL[name]) { src = BGM_FALL[name]; list = bgmLive(src); }      // v0.34(20): 공성 · 일기토의 곡을 못 틀면 받아 둔 전투곡부터
+  BGM.fell = '';
+  if (!list.length) {                                       // 틀 곡이 하나도 없다 → 코드로 내는 대신 음악. 틈이 지나면 다시 받아 본다
+    BGM.fell = name; synStart(SYN_STYLE[name] ? name : (name === 'duel' || name === 'siege' ? 'battle' : 'field')); bgmRetryLater(name, tok); return;
+  }
+  var i = (BGM.idx[src] || 0) % list.length, file = list[i], a = bgmEl();
+  BGM.idx[src] = i + 1; BGM.file = file;
+  var next = function () { if (tok === BGM.tok && !bgmDead(file)) { bgmFail(file); bgmTrack(name, once, fadeIn, tok); } };
   a.loop = !once && list.length === 1;
   a.onerror = next;                                         // 파일이 없다 → 다음 곡, 없으면 만든 음악
   a.onended = function () { if (tok === BGM.tok && !once) bgmTrack(name, once, false, tok); };
   a.src = 'bgm/' + file + '.mp3';
   bgmSet(a, fadeIn ? 0 : BGM.vol);
   var p = a.play();
-  if (p && p.then) p.then(function () { if (tok === BGM.tok) { BGM.mode = 'file'; if (fadeIn) bgmFade(a, BGM.vol, 900, null, tok); } })
-    .catch(function (e) { if (tok !== BGM.tok) return; if (e && e.name === 'NotAllowedError') { BGM.name = ''; BGM.idx[name] = i; } else if (!e || e.name !== 'AbortError') next(); });
+  if (p && p.then) p.then(function () { if (tok === BGM.tok) { BGM.mode = 'file'; BGM.fails[file] = 0; if (fadeIn) bgmFade(a, BGM.vol, 900, null, tok); } })
+    .catch(function (e) { if (tok !== BGM.tok) return; if (e && e.name === 'NotAllowedError') { BGM.name = ''; BGM.idx[src] = i; } else if (!e || e.name !== 'AbortError') next(); });
 }
 function stopBgm(keep) {
-  BGM.tok++; BGM.name = ''; BGM.mode = '';
+  BGM.tok++; BGM.name = ''; BGM.mode = ''; BGM.fell = ''; clearTimeout(BGM.rt);
   var a = BGM.el; if (a) { a.onerror = null; a.onended = null; if (!keep) { try { a.pause(); } catch (e) { /* */ } } }
   if (SYN.g && AC) { var t = AC.currentTime; try { SYN.g.gain.cancelScheduledValues(t); SYN.g.gain.setValueAtTime(Math.max(0.0001, SYN.g.gain.value), t); SYN.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); } catch (e) { /* */ } }
   synStop();

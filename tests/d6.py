@@ -27,13 +27,13 @@ def steps(pg):
     pg.evaluate('() => showMenu()'); B.shot(pg, 'd6_07_menu', 300); pg.evaluate('() => closeDialog()')
     # 거점 탭 전부
     pg.evaluate('() => { var b = facBases(G.player)[0]; selectBase(b); jumpTo(b.c, b.r, 1.0); }'); B.shot(pg, 'd6_08_base0', 500)
-    tabs = pg.locator('#sheet .tabs button'); n = tabs.count(); names = [tabs.nth(i).inner_text() for i in range(n)]; print('base tabs', names)
+    tabs = pg.locator('#sheet .tabs button[data-a=tab]'); n = tabs.count()      # v0.34: 탭 줄 끝의 [외교]는 탭이 아니라 창을 띄우는 단추; names = [tabs.nth(i).inner_text() for i in range(n)]; print('base tabs', names)
     for i in range(1, n):
         tabs.nth(i).tap(); B.shot(pg, 'd6_08_base%d' % i, 300)
     # 흐름 창: 버튼을 차례로 눌러 창이 뜨면 찍고 닫는다
     seen = []
     for i in range(n):
-        pg.locator('#sheet .tabs button').nth(i).tap(); pg.wait_for_timeout(200)
+        pg.locator('#sheet .tabs button[data-a=tab]').nth(i).tap(); pg.wait_for_timeout(200)
         acts = pg.evaluate('() => Array.prototype.map.call(document.querySelectorAll("#sheet [data-a]"), function (e) { return [e.getAttribute("data-a"), e.disabled ? 1 : 0, e.getAttribute("data-i") || ""]; })')
         for a in acts:
             if a[0] in seen or a[1] or a[0] in ('close', 'tab', 'ofs'): continue      # ofs(v0.27): 창 머리의 무장 얼굴 줄 — 창을 띄우는 단추가 아니다(얼굴 = 무장 카드, 줄 = 인재 탭. tests/d44.py 가 본다)

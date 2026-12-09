@@ -145,7 +145,27 @@ PWA_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="천하도">
-<meta name="description" content="삼국지 11 PK식 시스템의 모바일 삼국지 전략 게임">"""
+<meta name="description" content="거점을 다스리고 군단을 움직여 천하를 통일하는 삼국지 전략 게임. 설치 없이 바로 열립니다.">
+<link rel="canonical" href="https://aaronkyung-a11y.github.io/chunhado/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="삼국지 천하도">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="삼국지 천하도 — 모바일 삼국지 전략 게임">
+<meta property="og:description" content="거점을 다스리고 군단을 움직여 천하를 통일하는 삼국지 전략 게임. 설치 없이 바로 열립니다.">
+<meta property="og:url" content="https://aaronkyung-a11y.github.io/chunhado/">
+<meta property="og:image" content="https://aaronkyung-a11y.github.io/chunhado/icons/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="삼국지 천하도 — 청룡언월도를 짚고 선 관우와 제목">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="삼국지 천하도 — 모바일 삼국지 전략 게임">
+<meta name="twitter:description" content="거점을 다스리고 군단을 움직여 천하를 통일하는 삼국지 전략 게임. 설치 없이 바로 열립니다.">
+<meta name="twitter:image" content="https://aaronkyung-a11y.github.io/chunhado/icons/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"삼국지 천하도","alternateName":"三國志 天下圖","url":"https://aaronkyung-a11y.github.io/chunhado/","image":"https://aaronkyung-a11y.github.io/chunhado/icons/og.png","description":"거점을 다스리고 군단을 움직여 천하를 통일하는 모바일 삼국지 전략 게임","genre":["Strategy","Turn-based strategy"],"gamePlatform":["Web browser","Android","iOS"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>"""
+# v0.34(29): 링크 미리보기 — 깃허브 판에는 위의 og · twitter · canonical · JSON-LD(그림은 tools/make_og.py 가 만든 pwa/icons/og.png),
+#            아티팩트 판에는 미리보기 그림 하나(thumb.png — 페이지의 첫 8KB 안에 있어야 한다)
+ART_HEAD = '<link rel="artifact-thumbnail" href="thumb.png">'
 PWA_JS = """<script>
 /* 앱(PWA): 서비스 워커를 등록한다(https 또는 내 컴퓨터에서만). v0.27: '앱으로 설치' 단추는 게임 코드(src/ui_panels.js 의 installGo)가 다룬다 — 어느 판에서나 첫 화면에 나온다 */
 (function () {
@@ -176,7 +196,7 @@ PWA_JS = """<script>
 </script>"""
 html = ld_fill(rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
 assert '<!--__PWA_HEAD__-->' in html and '<!--__PWA_JS__-->' in html
-html = html.replace('<!--__PWA_HEAD__-->', PWA_HEAD if pwa else '').replace('<!--__PWA_JS__-->', PWA_JS if pwa else '')
+html = html.replace('<!--__PWA_HEAD__-->', PWA_HEAD if pwa else (ART_HEAD if split else '')).replace('<!--__PWA_JS__-->', PWA_JS if pwa else '')
 os.makedirs(os.path.join(root, 'dist'), exist_ok=True)
 def copy_video(d):                                               # v0.19: 영상 파일을 판 옆에 놓는다
     v = os.path.join(root, 'video')
@@ -206,6 +226,8 @@ else:
             if _f.startswith('por-') or _f.startswith('scn-'): os.remove(os.path.join(root, 'dist', 'artifact', 'data', _f))
         for _n, _j in pack_files: open(os.path.join(root, 'dist', 'artifact', _n), 'w', encoding='utf-8').write(_j)
         copy_video(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
+        shutil.copy(os.path.join(root, 'pwa', 'icons', 'thumb.png'), os.path.join(root, 'dist', 'artifact', 'thumb.png'))      # v0.34(29)
+        assert 0 <= html.find('artifact-thumbnail') < 8000
         assert len(html.encode('utf-8')) < 16 * 1024 * 1024, '아티팩트의 페이지는 16MiB 까지'
 open(out, 'w', encoding='utf-8').write(html)
 open(os.path.join(root, 'dist', 'code.js'), 'w', encoding='utf-8').write('\n'.join(rd(n) for n in CODE))   # 문법 검사용

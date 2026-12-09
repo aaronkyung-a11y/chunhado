@@ -33,8 +33,8 @@ ERA = '''() => { var q = function (s) { return document.querySelector('#modal ' 
 CITY = '''(name) => { var hs = document.querySelectorAll('#modal .em-hit'), b = baseByName(name), pt = hexCenter(MAPDATA.bases[b].c, MAPDATA.bases[b].r);
   for (var i = 0; i < hs.length; i++) if (Math.abs(+hs[i].getAttribute('cx') - pt[0]) < 0.2 && Math.abs(+hs[i].getAttribute('cy') - pt[1]) < 0.2) { hs[i].scrollIntoView({ block: 'center' }); var r = hs[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } return null; }'''
 WXQ = '''() => { var e = $('wx'), r = e.getBoundingClientRect(), cs = getComputedStyle(e), x = wxNow(), a = e.querySelector('.wx-a'), m = $('mini').getBoundingClientRect(), hud = $('hud').getBoundingClientRect(), fx = $('wxfx'), bf = getComputedStyle(fx.querySelector('i'), '::before');
-  return { shown: cs.display !== 'none', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], txt: e.innerText.replace(/\\s+/g, ' ').trim(), cls: e.className, aria: e.getAttribute('aria-label'), want: wxText(x),
-    rot: a ? a.style.transform : '', ang: WIND_ANG[x.dir], season: SEASONS[x.s], word: x.snow ? '눈' : (x.rain ? '비' : '맑음'), str: WIND_STR[x.str], tint: $('wxtint').className, fx: fx.className, fxShown: getComputedStyle(fx).display !== 'none', anim: bf.animationName, lean: fx.style.getPropertyValue('--lean'),
+  return { shown: cs.display !== 'none', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], txt: (e.innerText.replace(/\\s+/g, ' ').trim() + ' ' + (a ? a.getAttribute('data-w') : '')).trim(), chip: e.innerText.replace(/\\s+/g, ' ').trim(), cls: e.className, aria: e.getAttribute('aria-label'), want: wxText(x),
+    rot: a ? 'rotate(' + a.getAttribute('data-ang') + 'deg)' : '', ang: WIND_ANG[x.dir], season: SEASONS[x.s], word: x.snow ? '눈' : (x.rain ? '비' : '맑음'), str: WIND_STR[x.str], tint: $('wxtint').className, fx: fx.className, fxShown: getComputedStyle(fx).display !== 'none', anim: bf.animationName, lean: fx.style.getPropertyValue('--lean'),
     overMini: !(r.right < m.left || r.left > m.right || r.bottom < m.top || r.top > m.bottom), underHud: r.top >= hud.bottom - 12, inside: r.left >= 0 && r.right <= innerWidth }; }'''
 FORCE = '''(o) => { window._wx0 = window._wx0 || wxAt; wxAt = function (t) { var m = turnMonth(t); return { t: t, m: m, s: seasonOf(m), rain: !!o.rain, snow: !!o.snow, dir: o.dir || 0, str: o.str || 1 }; }; refreshHud(); }'''
 UNFORCE = '''() => { if (window._wx0) { wxAt = window._wx0; window._wx0 = null; } refreshHud(); }'''
@@ -106,13 +106,13 @@ def steps(pg):
     q = pg.evaluate(WXQ); print('    ', q)
     B.shot(pg, '3_chip', 200)
     ok(q['shown'] and q['rect'][0] == 8 and q['rect'][3] >= 32 and q['inside'] and q['underHud'] and not q['overMini'], '지도 왼쪽 위에 날씨의 표(%s) — 화면 안 · 위쪽 띠 아래 · 작은 지도와 겹치지 않는다' % q['rect'])
-    ok(q['txt'] == '%s %s %s' % (q['season'], q['word'], q['str']) and q['season'] == '겨울' and q['aria'] == '계절과 날씨: ' + q['want'] and ('rotate(%ddeg)' % q['ang']) in q['rot'] and q['tint'] == 's3', '표: "%s" · 화살표는 바람이 부는 쪽(%d도) · 겨울의 빛' % (q['txt'], q['ang']))
+    ok(q['txt'] == '%s %s %s' % (q['season'], q['word'], q['str']) and q['season'] == '겨울' and q['aria'] == '계절과 날씨: ' + q['want'] and (q['rot'] == 'rotate(deg)' if q['str'] == '바람 없음' else ('rotate(%ddeg)' % q['ang']) in q['rot']) and q['tint'] == 's3', '표: "%s" · 화살표는 바람이 부는 쪽(%d도) · 겨울의 빛' % (q['txt'], q['ang']))
     ok(g['mp'] == 10, '겨울이라 창병의 이동력이 10 이다(12 × 0.85)')
     tapsel(pg, '#wx'); pg.wait_for_timeout(450)
     dl = pg.evaluate('''() => { var b = document.querySelector('#modal .dlg-b'); return { h: document.querySelector('#modal h2').textContent, t: b.innerText.replace(/\\n+/g, ' / '), big: document.querySelectorAll('#modal .wx-big').length, wide: b.scrollWidth > b.clientWidth + 1 }; }''')
     print('    ', dl['t'][:330])
     B.shot(pg, '3_dialog', 200)
-    ok(dl['h'] == '계절과 날씨' and '눈길에 행군이 느려집니다(이동력 ×0.85 — 보병 12 → 10 · 기병 16 → 14)' in dl['t'] and '열흘 뒤' in dl['t'] and '바람을 등지고' in dl['t'] and dl['big'] == 2 and not dl['wide'], '표를 누르면 창: 지금의 효과(겨울의 이동력 · 바람과 화계) · 열흘 뒤의 날씨')
+    ok(dl['h'] == '계절과 날씨' and '눈길에 행군이 느려집니다(이동력 ×0.85 — 보병 12 → 10 · 기병 16 → 14)' in dl['t'] and '열흘 뒤' in dl['t'] and ('바람을 등지고' in dl['t'] or '바람 없음 — 불이 바람을 타고 번지지 않습니다' in dl['t']) and dl['big'] == 2 and not dl['wide'], '표를 누르면 창: 지금의 효과(겨울의 이동력 · 바람과 화계) · 열흘 뒤의 날씨')
     dtap(pg, '#modal [data-a=close]'); pg.wait_for_timeout(300)
     pg.evaluate(FORCE, {'rain': True, 'dir': 0, 'str': 3}); pg.wait_for_timeout(500); r1 = pg.evaluate(WXQ)
     B.shot(pg, '3_rain_gale', 600)

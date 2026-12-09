@@ -3,7 +3,7 @@
    SCENS: 시대. pl[i] = [세력, 도시(RCITY), 0 있음 · 1 숨음 · 2 재야 · 3 죽음, 등장 연도, 따라갈 집안]   scenarioMake(id) 가 예전의 SCENARIO 꼴로 펼친다 */
 var ROSTER=[
 {"n":"조조","ldr":94,"war":72,"int":92,"pol":95,"cha":96,"apt":"AAASA","sk":"허실","por":"caocao","by":155,"hd":220,"dy":220,"dm":9},
-{"n":"하후돈","ldr":89,"war":90,"int":58,"pol":62,"cha":81,"apt":"ASBAC","sk":"기장","por":"xiahoudun","by":157,"hd":220,"dy":220,"dm":5,"e":1},
+{"n":"하후돈","ldr":89,"war":90,"int":58,"pol":62,"cha":81,"apt":"ASBAC","sk":"극장","por":"xiahoudun","by":157,"hd":220,"dy":220,"dm":5,"e":1},
 {"n":"하후연","ldr":86,"war":91,"int":62,"pol":58,"cha":76,"apt":"BASSC","sk":"급습","por":"xiahouyuan","by":160,"hd":219,"dy":234,"dm":9,"k":1,"e":1},
 {"n":"조인","ldr":89,"war":86,"int":68,"pol":66,"cha":74,"apt":"ASBAB","sk":"철벽","por":"caoren","by":168,"hd":223,"dy":223,"dm":1},
 {"n":"조홍","ldr":78,"war":80,"int":45,"pol":50,"cha":55,"apt":"ABBBC","sk":"부호","por":"caohong","by":169,"hd":232,"dy":232,"dm":8,"e":1},
@@ -397,7 +397,7 @@ var ROSTER=[
 {"n":"조식","ldr":50,"war":20,"int":88,"pol":80,"cha":80,"apt":"CCACB","sk":"","por":"caozhi","by":192,"hd":232,"dy":232,"dm":8,"fa":"조조"},
 {"n":"양의","ldr":60,"war":36,"int":74,"pol":60,"cha":61,"apt":"CCBCC","sk":"","por":"yangyi","by":190,"hd":235,"dy":250,"dm":2,"k":1,"e":1},
 {"n":"종예","ldr":68,"war":62,"int":70,"pol":66,"cha":67,"apt":"AABBC","sk":"","por":"zongyu","by":191,"hd":264,"dy":264,"dm":10,"e":1},
-{"n":"관색","ldr":72,"war":82,"int":54,"pol":48,"cha":74,"apt":"BABAC","sk":"창장","por":"guansuo","by":192,"hd":259,"dy":259,"dm":4,"e":3,"fa":"관우"},
+{"n":"관색","ldr":72,"war":82,"int":54,"pol":48,"cha":74,"apt":"BABAC","sk":"극장","por":"guansuo","by":192,"hd":259,"dy":259,"dm":4,"e":3,"fa":"관우"},
 {"n":"타사대왕","ldr":68,"war":80,"int":42,"pol":32,"cha":46,"apt":"ASBAC","sk":"답파","por":"duosi","by":191,"hd":225,"dy":251,"dm":4,"k":1,"e":3},
 {"n":"망아장","ldr":64,"war":88,"int":32,"pol":24,"cha":30,"apt":"SACAC","sk":"","por":"mangyachang","by":191,"hd":225,"dy":251,"dm":1,"k":1,"e":3},
 {"n":"손교","ldr":55,"war":60,"int":48,"pol":44,"cha":49,"apt":"BBBBC","sk":"","por":"sunjiao","by":188,"hd":219,"dy":219,"dm":1,"e":1},

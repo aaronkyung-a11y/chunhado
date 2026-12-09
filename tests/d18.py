@@ -70,7 +70,7 @@ def steps(pg):
       return { id: b.id, n: b.n, plots: b.plots.length, empty: b.plots.filter(function (p) { return !p.fac; }).length, tabs: Array.prototype.map.call(document.querySelectorAll("#sheet .tabs button"), function (t) { return t.textContent; }) }; })()''')
     pg.wait_for_timeout(600)
     v0 = view(pg)
-    ok(info['tabs'] == ['내정', '출진', '인재', '건설'], '거점 창의 탭: 내정 · 출진 · 인재 · 건설 %s' % info['tabs'])
+    ok(info['tabs'] == ['내정', '출진', '인재', '건설', '외교›'], '거점 창의 탭: 내정 · 출진 · 인재 · 건설 + 탭 줄 끝의 [외교](v0.34) %s' % info['tabs'])
     ok(not v0['on'] and 'on' not in v0['cls'] and v0['mini'] != 'none', '내정 탭에서는 덮개가 없다(작은 지도도 그대로)')
     B.shot(pg, 'd18_01_base', 200)
     tapsel(pg, '#sheet .tabs button[data-v=fac]'); pg.wait_for_timeout(900)

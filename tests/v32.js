@@ -91,7 +91,7 @@ if (!only || only === 'B') {
     newGame(0, 23); var C = { n: [0, 0, 0, 0], rain: [0, 0, 0, 0], snow: [0, 0, 0, 0], str: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], dir: [0, 0, 0, 0, 0, 0], bad: 0, dirBreak: 0, strBreak: 0 }, prev = null;
     for (var t = 1; t <= 3600; t++) {
       var x = wxAt(t); C.n[x.s]++; if (x.rain) C.rain[x.s]++; if (x.snow) C.snow[x.s]++; C.str[x.s][x.str]++; C.dir[x.dir]++;
-      if (x.rain && x.snow) C.bad++; if (x.snow && x.s !== 3) C.bad++; if (x.rain && x.s === 3) C.bad++; if (x.str < 1 || x.str > 3 || x.dir < 0 || x.dir > 5) C.bad++;
+      if (x.rain && x.snow) C.bad++; if (x.snow && x.s !== 3) C.bad++; if (x.rain && x.s === 3) C.bad++; if (x.str < 0 || x.str > 3 || x.dir < 0 || x.dir > 5) C.bad++;      // v0.34(17): 0 = 바람 없음
       if (prev) { if (x.dir !== prev.dir && t % WX_K.dirSpan !== 0) C.dirBreak++; if (x.str !== prev.str && t % WX_K.strSpan !== 0 && x.s === prev.s) C.strBreak++; }
       prev = x;
     }
@@ -106,7 +106,7 @@ if (!only || only === 'B') {
   ok(b.same && b.noRng && b.rt && b.other, '날씨는 씨앗과 턴으로 정해진다 — 다시 물어도 같고, 난수 흐름을 쓰지 않으며, 저장하고 열어도 같다(판이 다르면 다르다)');
   ok(C.bad === 0 && C.n.join() === '900,900,900,900', `100년: 비와 눈이 함께 오지 않고, 눈은 겨울에만, 겨울에는 비가 없다`);
   ok(Math.abs(pct(C.rain[0], 900) - 18) <= 5 && Math.abs(pct(C.rain[1], 900) - 32) <= 5 && Math.abs(pct(C.rain[2], 900) - 14) <= 5 && Math.abs(pct(C.snow[3], 900) - 30) <= 5, `비: 봄 ${pct(C.rain[0], 900)}% · 여름 ${pct(C.rain[1], 900)}% · 가을 ${pct(C.rain[2], 900)}% · 눈: 겨울 ${pct(C.snow[3], 900)}% (정한 값 18 · 32 · 14 · 30)`);
-  ok([0, 1, 2, 3].every(s => Math.abs(pct(C.str[s][3], 900) - [15, 10, 15, 18][s]) <= 6 && Math.abs(pct(C.str[s][1], 900) - [50, 60, 50, 45][s]) <= 8), `강풍의 몫: 봄 ${pct(C.str[0][3], 900)}% · 여름 ${pct(C.str[1][3], 900)}% · 가을 ${pct(C.str[2][3], 900)}% · 겨울 ${pct(C.str[3][3], 900)}% (정한 값 15 · 10 · 15 · 18)`);
+  ok([0, 1, 2, 3].every(s => Math.abs(pct(C.str[s][3], 900) - [15, 10, 15, 18][s]) <= 6 && Math.abs(pct(C.str[s][1], 900) - [38, 45, 38, 37][s]) <= 8 && Math.abs(pct(C.str[s][0], 900) - [12, 15, 12, 8][s]) <= 6), `강풍의 몫: 봄 ${pct(C.str[0][3], 900)}% · 여름 ${pct(C.str[1][3], 900)}% · 가을 ${pct(C.str[2][3], 900)}% · 겨울 ${pct(C.str[3][3], 900)}% (정한 값 15 · 10 · 15 · 18) · 바람 없음(v0.34): ${[0, 1, 2, 3].map(s => pct(C.str[s][0], 900)).join(' · ')}% (정한 값 12 · 15 · 12 · 8)`);
   ok(C.dir.every(n => n > 3600 / 6 * 0.6 && n < 3600 / 6 * 1.4) && C.dirBreak === 0 && C.strBreak === 0, `바람의 쪽 여섯이 고르게(${C.dir.join(' ')}) · 쪽은 30일, 세기는 20일 단위로만 바뀐다`);
   ok(b.text === '겨울 · 눈 · 남동풍(북서쪽으로) 강풍' && b.dirs === '0123452301-1'.replace('-1', '-1') && b.down && b.edge, `바람의 이름은 불어오는 쪽(북서쪽으로 부는 바람 = 남동풍) · 칸의 여섯 쪽(${b.dirs})`);
 }
@@ -205,7 +205,8 @@ if (!only || only === 'E') {
   const SIM_OLD = (seed, n) => `newGame(0, ${seed}); G.aiOnly = true; for (var t = 0; t < ${n} && !G.over; t++) endTurn(); var s = serialize(); return { len: s.length, h: strHash(s), turn: G.turn, log: G.log.length };`;
   if (process.env.OLD) {
     for (const seed of [5, 9]) {
-      const a = run(mk(), SIM(0, seed, 60)), o = run(mk(process.env.OLD), SIM_OLD(seed, 60));
+      // v0.34(35): 하후돈 · 관색의 특기를 적성에 맞춰 고쳤다(극장) — 0.31 과 견줄 때에는 그 둘만 예전 특기로 돌려 놓는다(날씨를 끈 규칙이 같은지를 보는 시험이다)
+      const a = run(mk(), SIM(0, seed, 60).replace('G.aiOnly = true;', "G.aiOnly = true; G.officers.forEach(function (o) { if (o.n === '하후돈' && o.sk === '극장') o.sk = '기장'; if (o.n === '관색' && o.sk === '극장') o.sk = '창장'; });")), o = run(mk(process.env.OLD), SIM_OLD(seed, 60));
       ok(!a.err && a.len === o.len && a.h === o.h && a.turn === o.turn && a.log === o.log, `날씨를 끄면 AI 끼리 60턴 뒤의 판이 0.31 과 글자 하나 다르지 않다(씨앗 ${seed}: 저장 ${a.len}자 · 지문 ${a.h} / 0.31 ${o.len}자 · ${o.h}) ${a.err}`);
     }
   } else console.log('  (OLD 가 없어 0.31 과의 견줌은 건너뜀)');
