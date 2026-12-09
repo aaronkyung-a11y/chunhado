@@ -31,7 +31,7 @@ PREP = '''() => {
   X.os = baseOfficers(A).filter(function (o) { return !isLord(o); }); X.os.forEach(function (o) { o.acted = false; rankSet(o, 0); delete o.tr; o.merit = 0; });
   window._tt = []; var t0 = toast; toast = function (m) { _tt.push(String(m)); return t0.apply(this, arguments); };
   clearSel(); syncScene(); jumpTo(A.c, A.r, 1.0); selectBase(A); requestDraw();
-  return { n: A.n, sz: A.sz, os: X.os.length, cap: draftCap(A), K: { cap: TROOP_CAP, pay: PAY_K, up: UP_COST, seats: RANK_SEATS, bonus: RANK_BONUS, free: RANK_FREE, who: TECH_K.who, capt: CAPTIVE_K, step: RANK_STEP } };
+  return { n: A.n, sz: A.sz, os: X.os.length, cap: draftCap(A), K: { cap: TROOP_CAP, pay: PAY_K, up: UP_K.cost.market, seats: RANK_SEATS, bonus: RANK_BONUS, free: RANK_FREE, who: TECH_K.who, capt: CAPTIVE_K, step: RANK_STEP } };
 }'''
 SCAN = '''(sel) => { var root = document.querySelector(sel), bad = []; if (!root) return ['(없음) ' + sel];
   function vis(el) { if (!el.getClientRects().length) return false; var cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; }
@@ -96,10 +96,10 @@ def steps(pg):
     pg.evaluate('() => flowFacility(X.A, X.mk)'); pg.wait_for_function('() => !!MODAL', timeout=8000); pg.wait_for_timeout(300)
     f1 = pg.evaluate('''() => ({ cmds: Array.prototype.map.call(document.querySelectorAll('#modal .cmd'), function (e) { return [e.getAttribute('data-a'), e.textContent, e.classList.contains('off')]; }), txt: document.querySelector('#modal .dlg').textContent })''')
     print('    ', f1['cmds'])
-    ok(f1['cmds'][0][0] == 'up' and '레벨 올리기' in f1['cmds'][0][1] and ('금 %d' % K['up'][1]) in f1['cmds'][0][1] and not f1['cmds'][0][2] and '흡수합병' not in f1['txt'] and '옆의 시설은 그대로' in f1['txt'] and '금 수입 +' in f1['txt'], '시설 창: [흡수합병] 대신 [레벨 올리기](금 %d) — 옆의 시설은 그대로, 늘어나는 수입이 적힌다' % K['up'][1])
+    ok(f1['cmds'][0][0] == 'up' and '레벨 올리기' in f1['cmds'][0][1] and ('금 %s' % format(K['up'][1], ',')) in f1['cmds'][0][1] and not f1['cmds'][0][2] and '흡수합병' not in f1['txt'] and '옆의 시설은 그대로' in f1['txt'] and '금 수입 +' in f1['txt'], '시설 창: [흡수합병] 대신 [레벨 올리기](금 %s) — 옆의 시설은 그대로, 늘어나는 수입이 적힌다' % format(K['up'][1], ','))
     B.shot(pg, '16_upgrade', 150); scan3(pg, '#modal .dlg', '시설 창')
     dtap(pg, '#modal [data-a=up]'); pg.wait_for_timeout(450); dtap(pg, '#modal .tr', 0); pv = pg.evaluate('document.querySelector("#modal .dlg-f .pv").textContent')
-    ok('Lv1 → Lv2' in pv and ('금 %d' % K['up'][1]) in pv and '일' in pv and '묶입니다' in pv, '담당을 고르면 걸리는 날과 값이 적힌다 [%s]' % pv)
+    ok('Lv1 → Lv2' in pv and ('금 %s' % format(K['up'][1], ',')) in pv and '일' in pv and '묶입니다' in pv, '담당을 고르면 걸리는 날과 값이 적힌다 [%s]' % pv)
     dtap(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(700); close_all(pg)
     f2 = pg.evaluate('''() => { var f = X.A.plots[X.mk].fac; selectBase(X.A); return { up: !!f.up, lv: f.lv, gold: X.A.gold, n: X.A.plots.filter(function (p) { return p.fac; }).length, who: f.up ? f.up.by.map(function (id) { return offStatus(off(id)).replace(/<[^>]+>/g, ''); }) : [] }; }''')
     tab(pg, 'fac'); row = pg.evaluate('''() => { var e = document.querySelector('#sheet .row[data-a=plot][data-v="' + X.mk + '"]'); return e ? e.textContent : ''; }''')

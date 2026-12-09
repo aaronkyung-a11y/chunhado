@@ -47,7 +47,9 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   troops = Math.floor(troops / 100) * 100;
   if (troops < 500) return null;
   var food = Math.min(Math.ceil(troops / 20) * turns, Math.floor(b.food * 0.6));
-  var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, toward: toward });
+  var wg = 0;                                                        // v0.38(54): 싸우러 나가는 AI 부대는 군자금을 싣는다(내 군단 · 수송대는 아니다) — 성의 금이 넉넉할 때만
+  if (!AISCOPE && type !== 'trans' && ai && (ai.mode === 'attack' || ai.mode === 'defend')) for (var gi = 0; gi < AI_WAR.gold.length; gi++) if (b.gold - AI_WAR.gold[gi][1] >= AI_WAR.gold[gi][0]) { wg = AI_WAR.gold[gi][1]; break; }
+  var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, gold: wg, toward: toward });
   if (!res.ok) return null;
   res.unit.ai = ai;
   if (AISCOPE) { res.unit.corps = AISCOPE.id; if (type !== 'trans') res.unit.morale = Math.min(100, res.unit.morale + corpsLeadMor(corpsLead(AISCOPE))); }      // v0.30: 군단장의 통솔
@@ -57,6 +59,53 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
 /* ---------- 부대 행동 ---------- */
 var CORPS_DO = { order: 75, morale: 85, search: 2, searchAp: 45 };      // v0.29(43) 군단의 내정: 치안이 이보다 낮으면 순찰 · 사기가 이보다 낮으면 훈련 · 한 도시에서 한 턴에 보내는 탐색의 수 · 탐색을 보낼 만한 행동력
 var AI_FIRE_STAY = 350, AI_TRANS_PATH = { zoc: 1, shy: 1 };      // v0.29: 불난 칸에 머물러 치는 수의 감점 · 수송대의 길(적 부대 옆과 남의 성 둘레를 피한다)
+/* ---------- v0.38(54) AI 의 진 · 망루 ---------- */
+function aiWorkNote(u, res, kind) {                                  // 내 부대 · 거점의 가까이(여섯 칸)에서 벌어졌으면 기록에 적고 화면으로 보여 준다
+  if (G.aiOnly || G.player < 0) return;
+  var near = false, c = res.c, r = res.r, i;
+  for (i = 0; i < G.units.length && !near; i++) if (G.units[i].f === G.player && hdist(G.units[i].c, G.units[i].r, c, r) <= 6) near = true;
+  for (i = 0; i < G.bases.length && !near; i++) if (G.bases[i].owner === G.player && hdist(G.bases[i].c, G.bases[i].r, c, r) <= 6) near = true;
+  if (!near) return;
+  logMsg(facName(u.f) + ' ' + uLeader(u).n + '대 — ' + (kind === 'tower' ? '망루를 세움' : '진을 침'), c, r, G.player, 1);
+  ev({ t: 'work', f: u.f, kind: kind, c: c, r: r, n: uLeader(u).n + '대' });
+}
+/* 성을 치기 전에 진을 친다(나간 뒤 한 번): 오래 칠 성일 때만 — 내구가 campDur 넘게 남았고 수비가 800 이상. 진을 친 턴에는 치지 못한다 */
+function aiCampSiege(u, T) {
+  var ai = u.ai; if (AISCOPE || u.corps || !ai || ai.camp || (u.gold || 0) < WAR_K.camp || campOf(u)) return false;
+  if (!T || T.dur < (T.maxDur || MAX_DUR[T.sz] || 0) * AI_WAR.campDur || T.troops < 800) return false;
+  if (warErr(u, 'camp')) return false;
+  ai.camp = 1;                                                       // 한 번만 정한다(안 치기로 한 것도)
+  if (!chance(AI_WAR.campP)) return false;
+  var res = cmdWar(u, 'camp'); if (res.ok) aiWorkNote(u, res, 'camp');
+  return !!res.ok;
+}
+/* 이번 턴에 칠 것이 없을 때: 적 부대가 가까이 있으면 망루를 세우고, 지키러 나간 부대는 적이 곁(두 칸)에 왔으면 진을 친다 */
+function aiFieldWork(u, mode) {
+  if (AISCOPE || u.corps || u.done || u.type === 'trans' || u.status || (mode !== 'attack' && mode !== 'defend')) return false;
+  var gold = u.gold || 0, f = u.f, res;
+  if (gold < WAR_K.camp) return false;
+  var en = enemyUnitsNear(f, u.c, u.r, AI_WAR.towerNear); if (!en.length) return false;
+  if (gold >= WAR_K.tower && !warErr(u, 'tower') && !worksOf(f, 'tower').some(function (w) { return hdist(w.c, w.r, u.c, u.r) <= AI_WAR.towerGap; })) {
+    var sp = towerSpot(u);
+    if (sp && !towerChoke(sp[0], sp[1]) && chance(AI_WAR.towerP)) { res = cmdWar(u, 'tower'); if (res.ok) { aiWorkNote(u, res, 'tower'); return true; } }
+  }
+  if (mode === 'defend' && !campOf(u) && !warErr(u, 'camp') && en.some(function (x) { return hdist(x.c, x.r, u.c, u.r) <= 2; }) && chance(AI_WAR.campP)) {
+    res = cmdWar(u, 'camp'); if (res.ok) { aiWorkNote(u, res, 'camp'); return true; }
+  }
+  return false;
+}
+/* 쓰지 않게 된 진 · 망루를 걷는다(AI 세력의 차례가 시작될 때): 제 부대가 곁(한 칸)에 없는 진은 tidyCamp 턴, 적(부대 · 거점)이 tidyFar 칸 안에 없는 망루는 tidyTower 턴 뒤 */
+function aiWorksTidy(f) {
+  worksOf(f).forEach(function (w) {
+    var near;
+    if (w.t === 'camp') near = G.units.some(function (x) { return x.f === f && hdist(x.c, x.r, w.c, w.r) <= 1; });
+    else near = G.units.some(function (x) { return x.f !== f && !pactOn(f, x.f) && hdist(x.c, x.r, w.c, w.r) <= AI_WAR.tidyFar; }) ||
+                G.bases.some(function (b) { return b.owner >= 0 && b.owner !== f && !pactOn(f, b.owner) && hdist(b.c, b.r, w.c, w.r) <= AI_WAR.tidyFar; });
+    if (near) { w.idle = 0; return; }
+    w.idle = (w.idle || 0) + 1;
+    if (w.idle >= (w.t === 'camp' ? AI_WAR.tidyCamp : AI_WAR.tidyTower)) workRemove(w);
+  });
+}
 /* v0.29(42) 불난 칸에 선 부대: 불 밖의 가장 가까운 칸으로 비키고, 비킬 데가 없으면 불을 끈다(소화 — 기력 10). 한 일이 있으면 true */
 function aiOutOfFire(u, rc) {
   if (!alive(u) || u.done || u.status || !G.fires[K(u.c, u.r)] || uHas(u, '화신')) return false;
@@ -134,7 +183,10 @@ function aiUnitAct(u) {
   }
   if (best && bv > 0) {
     if (best.k !== K(u.c, u.r)) { c = best.k % W; r = (best.k - c) / W; var mv = unitMove(u, c, r, rc); if (!mv.ok || !alive(u)) return; }
-    if (best.kind === 'base') { var rb = unitAttack(u, { kind: 'base', b: best.b, c: best.b.c, r: best.b.r }); if (rb && rb.ok) jot('siege', best.b, rb.dmg || 0); return; }
+    if (best.kind === 'base') {
+      if (aiCampSiege(u, best.b)) return;                             // v0.38(54): 오래 칠 성 앞에서는 먼저 진을 친다(한 번)
+      var rb = unitAttack(u, { kind: 'base', b: best.b, c: best.b.c, r: best.b.r }); if (rb && rb.ok) jot('siege', best.b, rb.dmg || 0); return;
+    }
     if (best.kind === 'fac') { unitAttack(u, best.t); return; }
     var tg = best.u;
     if (!alive(tg)) { unitWait(u); return; }
@@ -206,6 +258,7 @@ function aiUnitAct(u) {
     ai.stuck = 0;
   } else { if (onFire && aiOutOfFire(u, rc)) return; ai.stuck = (ai.stuck || 0) + 1; }      // v0.29(42): 갈 길로는 못 움직인다 — 불 밖으로 비키거나 끈다
   if (ai.stuck > 5 && mode === 'attack') ai.mode = 'return';
+  if (alive(u) && aiFieldWork(u, mode)) return;                       // v0.38(54): 칠 것이 없는 턴 — 적이 가까우면 망루(지키는 부대는 진)
   if (alive(u)) unitWait(u);
 }
 function aiReport(u, res, tg) {
@@ -380,9 +433,10 @@ function aiInternal(f) {
     }
     // v0.36(16) 시설 올리기: 부지가 다 찼으면 금이 넉넉할 때 한 채씩 올린다(시장 · 농장 먼저, 낮은 레벨부터) — 0.35 까지는 흡수합병
     if (F.ap >= AP.develop + 10 && !b.plots.some(function (p) { return !p.fac; }) && !b.plots.some(function (p) { return p.fac && p.fac.up; })) {
-      var ups = []; for (var mp = 0; mp < b.plots.length; mp++) { var uf = b.plots[mp].fac; if (uf && !upgradeErr(b, mp) && b.gold >= UP_COST[uf.lv] + 300) ups.push(mp); }
+      // v0.38(53): 값이 크게 올랐다 — 치르고도 UP_K.aiKeep 이 남을 때만, 맡을 사람(시장 · 농장은 정치)이 쉬고 있을 때만(upgradeErr 가 본다)
+      var ups = []; for (var mp = 0; mp < b.plots.length; mp++) { var uf = b.plots[mp].fac; if (uf && !upgradeErr(b, mp) && b.gold >= upCost(uf.t, uf.lv) + UP_K.aiKeep) ups.push(mp); }
       ups.sort(function (x, y) { var fx = b.plots[x].fac, fy = b.plots[y].fac, px = fx.t === 'market' || fx.t === 'farm' ? 0 : 1, py = fy.t === 'market' || fy.t === 'farm' ? 0 : 1; return px - py || fx.lv - fy.lv || x - y; });
-      if (ups.length) { os = idle(); if (os.length) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdUpgrade(b, ups[0], [os[0].id]); } }
+      if (ups.length) { var upf = b.plots[ups[0]].fac; os = idle().filter(function (x) { return x.pol >= upPol(upf.t, upf.lv); }); if (os.length) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdUpgrade(b, ups[0], [os[0].id]); } }
     }
     // 징병
     var cap = Math.min(45000, 10000 + baseOfficers(b).length * 3500);
@@ -593,7 +647,7 @@ function aiPhaseStepper(f) {
   function oneUnit() { while (i < list.length) { var u = list[i++]; if (alive(u) && !u.done) { aiUnitAct(u); return true; } } return false; }
   return function () {
     if (!G.factions[f].alive || G.over) return false;
-    if (stage === 0) { list = facUnits(f); list.sort(function (a, b) { return a.id - b.id; }); i = 0; stage = 1; }
+    if (stage === 0) { if (!AISCOPE) aiWorksTidy(f); list = facUnits(f); list.sort(function (a, b) { return a.id - b.id; }); i = 0; stage = 1; }      // v0.38(54): 쓰지 않는 진 · 망루를 먼저 걷는다
     if (stage === 1) { if (oneUnit()) return true; stage = 2; }
     if (stage === 2) {
       aiItems(f); aiTies(f); aiTech(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구

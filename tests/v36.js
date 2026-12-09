@@ -79,28 +79,30 @@ console.log('B 연구(8 · 9)');
   ok(b.aiNo === 0 && b.aiYes[0] === 1 && b.aiYes[1] && b.aiYes[2], 'AI: 자격이 되는 무장이 있어야 연구를 시작한다');
 }
 
-console.log('C 시설 올리기(16)');
+console.log('C 시설 올리기(16 — 값과 조건은 v0.38 의 것: tests/v38.js 가 낱낱이 본다)');
 {
   const c = run(mk(), PRE + `
-    var out = { cost: UP_COST, need: UP_BUILD }; B0.plots.forEach(function (p) { p.fac = null; });
+    var out = { K: UP_K }; B0.plots.forEach(function (p) { p.fac = null; });
     var a = fac(B0, 'market', 1); B0.plots[a + 1].fac = { t: 'market', lv: 1, done: true, hp: FAC_HP }; var w = (B0.plots[a + 2].fac = { t: 'workshop', lv: 1, done: true, hp: FAC_HP });
-    B0.gold = 300; out.poor = upgradeErr(B0, a); B0.gold = 5000; out.nolv = upgradeErr(B0, a + 2);
-    var os = idle(B0), inc0 = goldIncome(B0), n0 = B0.plots.filter(function (p) { return p.fac; }).length, r = cmdUpgrade(B0, a, [os[0].id]);
-    out.start = [r.ok, 5000 - B0.gold, r.lv, r.turns, os[0].acted, !!jobOf(os[0]), jobOf(os[0]) && !!jobOf(os[0]).up, B0.plots[a].fac.lv, goldIncome(B0) === inc0];
+    var os = idle(B0); os[0].pol = 90; os[1].pol = 90;
+    B0.gold = 300; out.poor = upgradeErr(B0, a); B0.gold = 30000; out.nolv = upgradeErr(B0, a + 2);
+    var inc0 = goldIncome(B0), n0 = B0.plots.filter(function (p) { return p.fac; }).length, r = cmdUpgrade(B0, a, [os[0].id]);
+    out.start = [r.ok, 30000 - B0.gold, r.lv, r.turns, os[0].acted, !!jobOf(os[0]), jobOf(os[0]) && !!jobOf(os[0]).up, B0.plots[a].fac.lv, goldIncome(B0) === inc0];
     out.again = upgradeErr(B0, a);
-    var t = 0; while (B0.plots[a].fac.up && t < 30) { phaseStart(ME); t++; } out.done = [t, B0.plots[a].fac.lv, !B0.plots[a].fac.up, os[0].job === null, os[0].acted, goldIncome(B0) - inc0, B0.plots.filter(function (p) { return p.fac; }).length === n0];
-    os[0].acted = false; var r2 = cmdUpgrade(B0, a, [os[0].id]); out.lv3 = [r2.ok, 5000 - 400 - B0.gold]; B0.plots[a].fac.up.prog = 9999; phaseStart(ME); out.top = [B0.plots[a].fac.lv, upgradeErr(B0, a)];
+    var t = 0; while (B0.plots[a].fac.up && t < 90) { phaseStart(ME); t++; } out.done = [t, B0.plots[a].fac.lv, !B0.plots[a].fac.up, os[0].job === null, os[0].acted, goldIncome(B0) - inc0, B0.plots.filter(function (p) { return p.fac; }).length === n0];
+    os[0].acted = false; var g1 = B0.gold, r2 = cmdUpgrade(B0, a, [os[0].id]); out.lv3 = [r2.ok, g1 - B0.gold]; B0.plots[a].fac.up.prog = 9999; phaseStart(ME); out.top = [B0.plots[a].fac.lv, upgradeErr(B0, a)];
     // 올리는 중에 헐면 담당이 풀린다
     os[1].acted = false; cmdUpgrade(B0, a + 1, [os[1].id]); var dm = cmdDemolish(B0, a + 1); out.dem = [dm.ok, dm.freed.length, os[1].job === null];
     // AI: 부지가 다 차면 올린다(흡수합병은 하지 않는다)
-    var eb = facCities(FOE)[0]; eb.plots.forEach(function (p, i) { p.fac = { t: i % 2 ? 'farm' : 'market', lv: 1, done: true, hp: FAC_HP }; }); eb.gold = 5000; eb.order = 90; G.factions[FOE].ap = 900; var cnt0 = eb.plots.length;
+    var eb = facCities(FOE)[0]; eb.plots.forEach(function (p, i) { p.fac = { t: i % 2 ? 'farm' : 'market', lv: 1, done: true, hp: FAC_HP }; }); eb.gold = 30000; eb.order = 90; G.factions[FOE].ap = 900; var cnt0 = eb.plots.length; idleOfficers(eb)[0].pol = 90;
     aiInternal(FOE); out.ai = [eb.plots.filter(function (p) { return p.fac && p.fac.up; }).length, eb.plots.filter(function (p) { return p.fac; }).length === cnt0];
     return out;`);
+  const C1 = c.K.cost.market[1], C2 = c.K.cost.market[2];
   ok(/금이 부족/.test(c.poor) && /레벨이 없습니다/.test(c.nolv), `금이 모자라면 · 레벨이 없는 시설이면 올리지 못한다 — "${c.nolv}"`);
-  ok(c.start[0] && c.start[1] === 400 && c.start[2] === 2 && c.start[3] >= 1 && c.start[4] && c.start[5] && c.start[6] && c.start[7] === 1 && c.start[8], `올리기: 금 400 · 약 ${c.start[3] * 10}일 · 담당이 묶이고, 그동안 지금 레벨로 돌아간다`);
+  ok(c.start[0] && c.start[1] === C1 && c.start[2] === 2 && c.start[3] >= 1 && c.start[4] && c.start[5] && c.start[6] && c.start[7] === 1 && c.start[8], `올리기: 금 ${C1} · 약 ${c.start[3] * 10}일 · 담당이 묶이고, 그동안 지금 레벨로 돌아간다`);
   ok(/이미 올리고/.test(c.again), '올리는 중에는 또 올리지 못한다');
   ok(c.done[1] === 2 && c.done[2] && c.done[3] && c.done[4] === false && c.done[5] > 0 && c.done[6], `${c.done[0]}턴 뒤 Lv2 — 수입 +${c.done[5]} · 옆의 시설은 그대로(삼키지 않는다)`);
-  ok(c.lv3[0] && c.lv3[1] === 800 && c.top[0] === 3 && /가장 높은/.test(c.top[1]), 'Lv2 → Lv3 는 금 800, Lv3 이 끝이다');
+  ok(c.lv3[0] && c.lv3[1] === C2 && c.top[0] === 3 && /가장 높은/.test(c.top[1]), `Lv2 → Lv3 는 금 ${C2}, Lv3 이 끝이다`);
   ok(c.dem[0] && c.dem[1] === 1 && c.dem[2], '올리는 중에 헐면 담당이 풀린다');
   ok(c.ai[0] === 1 && c.ai[1], 'AI: 부지가 다 차면 한 채씩 올린다(시설 수는 그대로)');
 }

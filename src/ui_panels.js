@@ -3005,9 +3005,10 @@ function flowFacility(b, pi) {
       var upWhy = upgradeErr(b, pi), now = facNow(b, pi), upLeft = fc.up ? Math.max(1, Math.ceil((fc.up.need - fc.up.prog) / fc.up.rate)) : 0;      // v0.36(16): 흡수합병 → 레벨 올리기
       var h = dlgHead(b.n + ' ' + lotMark(lotNo(b, pi)) + ' ' + F.name + facLv(fc)) + '<div class="dlg-b"><div class="card fcd">' + facThumb(fc, 'lg') + '<p><b class="fcv">' + facDesc(fc) + '</b>' + (now ? '<span class="fcn">' + now + '</span>' : '') + '</p></div>' + (fc.done ? '' : '<p class="note">건설 중 — ' + days(Math.max(1, Math.ceil((fc.need - fc.prog) / fc.rate))) + ' 남음' + (builders(fc).length ? ' · 담당 <b>' + builders(fc).map(function (o) { return o.n; }).join('·') + '</b>' : '') + '</p>') +
         (fc.up ? '<p class="note"><b>Lv' + (fc.lv + 1) + '로 증축 중</b> — ' + days(upLeft) + ' 남음' + (builders(fc).length ? ' · 담당 <b>' + builders(fc).map(function (o) { return o.n; }).join('·') + '</b>' : '') + ' · 그동안에도 Lv' + fc.lv + '로 돌아갑니다</p>' : '') +
-        '<div class="cmds">' + (facHasLv(fc.t) && fc.done ? '<button class="cmd' + (upWhy ? ' off' : ' pri') + '" type="button" data-a="up"><b>레벨 올리기</b><small>' + (fc.lv >= 3 ? '최고 레벨' : (fc.up ? '증축 중' : '금 ' + UP_COST[fc.lv] + ' · 행 ' + AP.develop)) + '</small></button>' : '') +      // v0.18: 레벨이 없는 시설에는 단추가 없다
+        '<div class="cmds">' + (facHasLv(fc.t) && fc.done ? '<button class="cmd' + (upWhy ? ' off' : ' pri') + '" type="button" data-a="up"><b>레벨 올리기</b><small>' + (fc.lv >= 3 ? '최고 레벨' : (fc.up ? '증축 중' : '금 ' + fmt(upCost(fc.t, fc.lv)) + ' · 행 ' + AP.develop)) + '</small></button>' : '') +      // v0.18: 레벨이 없는 시설에는 단추가 없다
         '<button class="cmd" type="button" data-a="demo"><b>' + (fc.done ? '철거' : '공사 중단') + '</b><small>' + ((!fc.done || fc.up) && builders(fc).length ? '담당 무장이 풀려납니다' : '부지를 비웁니다') + '</small></button></div>' +
-        (facHasLv(fc.t) ? '<p class="note">레벨 올리기 = <b>금과 시일</b>로 이 시설의 레벨 +1 (최대 3 · Lv2 금 ' + UP_COST[1] + ' · Lv3 금 ' + UP_COST[2] + '). 옆의 시설은 그대로 둡니다' + (fc.done && fc.lv < 3 && !fc.up ? ' — ' + upNote(b, pi) : '') + '</p>'
+        (facHasLv(fc.t) ? '<p class="note">레벨 올리기 = <b>금과 시일</b>로 이 시설의 레벨 +1 (최대 3 · Lv2 금 ' + fmt(upCost(fc.t, 1)) + ' · Lv3 금 ' + fmt(upCost(fc.t, 2)) + (upPol(fc.t, 1) ? ' · <b>맡는 무장의 정치 ' + upPol(fc.t, 1) + ' · ' + upPol(fc.t, 2) + ' 이상</b>' : '') + '). 옆의 시설은 그대로 둡니다' + (fc.done && fc.lv < 3 && !fc.up ? ' — ' + upNote(b, pi) : '') +
+          (fc.done && fc.lv < 3 && !fc.up && upWhy ? '<br><b class="bad">' + upWhy + '</b>' : '') + '</p>'
           : '<p class="note nolv"><b>' + josa(F.name, '은는') + ' 레벨이 없는 시설입니다</b> — ' + (fc.t === 'workshop' ? '하나만 있으면 ' + josa(ramN(), '을를') + ' 만들 수 있습니다.' : '옆의 ' + (fc.t === 'mint' ? '시장' : '농장') + ' 한 곳에 둘까지, 하나마다 수입을 +50% 보탭니다.') + '</p>') + '</div>';
       return h;
     },
@@ -3015,7 +3016,8 @@ function flowFacility(b, pi) {
       up: function () {
         var why = upgradeErr(b, pi); if (why) return toast(why);
         pickOfficers({ push: true, title: F.name + ' Lv' + (fc.lv + 1) + '로 올리기 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'pol', key: function (o) { return o.pol; }, auto: function (n) { return autoPick('develop', b, null, n); },
-          preview: function (os) { var rate = autoValue('develop', b, os), tn = Math.ceil(UP_BUILD[fc.lv] / Math.max(1, Math.round(rate))); return F.name + ' Lv' + fc.lv + ' → <b>Lv' + (fc.lv + 1) + '</b> · 금 ' + UP_COST[fc.lv] + ' · 약 <b>' + days(tn) + '</b><br><small>' + upNote(b, pi) + ' · 담당은 끝날 때까지 묶입니다</small>'; } },
+          preview: function (os) { var rate = autoValue('develop', b, os), tn = Math.ceil(upBuild(fc.t, fc.lv) / Math.max(1, Math.round(rate))), np = upPol(fc.t, fc.lv), short = np && os.length && bestOf(os, 'pol') < np;      // v0.38(53)
+            return F.name + ' Lv' + fc.lv + ' → <b>Lv' + (fc.lv + 1) + '</b> · 금 ' + fmt(upCost(fc.t, fc.lv)) + ' · 약 <b>' + days(tn) + '</b><br><small>' + upNote(b, pi) + ' · 담당은 끝날 때까지 묶입니다' + (np ? ' · ' + (short ? '<b class="bad">정치 ' + np + ' 이상인 무장이 한 사람은 맡아야 합니다</b>' : '정치 ' + np + ' 이상 한 사람') : '') + '</small>'; } },
           function (os) { var r = cmdUpgrade(b, pi, ids(os)); if (r.ok) closeDialog(); return done(r, r.ok ? F.name + ' Lv' + r.lv + '로 올립니다 — 약 ' + days(r.turns) : '', 'hammer', os[0], 'merge', F.name); });
       },
       demo: function (el) {
@@ -3491,7 +3493,7 @@ var HELP_HTML = '<div class="help">' +
   '<h3>턴과 행동력</h3><p>한 턴은 10일입니다. 내정·출진 명령은 행동력을 씁니다. 행동력은 매 턴 돌아오고, 도시가 많고 군주의 매력이 높을수록 많이 돌아옵니다. 무장 한 사람은 한 턴에 한 가지 일만 합니다.</p>' +
   '<h3>자동</h3><p>무장을 고르는 창의 <b>자동</b> 버튼은 그 일을 가장 잘하는 무장을 골라 줍니다. 한 번 더 누르면 한 명만 쓰는 편성으로 바뀝니다. 열 제목(통·무·지·정·매)을 누르면 그 능력으로 정렬합니다.</p>' +
   '<h3>도시와 시설</h3><p>도시를 누르면 명령 창이 열립니다. 창 머리에 <b>그 도시에 있는 무장의 얼굴</b>이 보입니다(얼굴을 누르면 그 무장의 카드, 줄을 누르면 인재 탭). <b>건설</b> 탭을 열면 지도가 어두워지고 <b>지을 수 있는 빈 부지만 밝게</b> 번호와 함께 보입니다 — 밝은 칸이나 같은 번호의 줄을 누르고 시설을 고르면 됩니다(고른 자리는 붉은 테두리). 칸이 점선으로만 보이면 지금은 지을 수 없다는 뜻이고, 까닭(쉬는 무장·금·행동력)이 창에 적힙니다. <b>지은 시설</b>에도 같은 번호가 붙어 있고, 줄이나 지도에서 누르면 그 시설만 환해지고 <b>붉은 테두리와 붉은 이름표</b>가 붙습니다. 짓는 중인 시설은 비계를 두른 공사장으로 보입니다. 지은 시설은 <b>[레벨 올리기]</b>로 금과 시일을 들여 올립니다(최대 3 — 옆의 시설을 삼키지 않습니다). 조폐는 옆의 시장, 곡창은 옆의 농장 수입을 50% 늘립니다(한 곳에 둘까지). 금은 매월 초, 병량은 1·4·7·10월 초에 들어옵니다. <b>남의 성이 함락되면 시설의 일부가 싸움에 부서집니다</b> — 다 지은 시설 열 곳에 셋쯤(적어도 하나), 다만 둘은 반드시 남습니다. 주인 없는 성에 들어가 차지할 때는 부서지지 않습니다.</p>' +
-  '<p><b>시설의 레벨</b> — 지은 시설의 줄에는 <b>지금 레벨의 값</b>이 먼저 적혀 있습니다(시장 ' + MARKET_INC[1] + ' · ' + MARKET_INC[2] + ' · ' + MARKET_INC[3] + ', 농장 ' + fmt(FARM_INC[1]) + ' · ' + fmt(FARM_INC[2]) + ' · ' + fmt(FARM_INC[3]) + '). 시설을 누르면 옆 시설과 치안까지 넣은 <b>실제 수입</b>이 나옵니다. 병영·대장간·마구간은 레벨마다 징병량·생산량이 ×' + LV_MUL[1].toFixed(1) + ' · ×' + LV_MUL[2].toFixed(1) + ' · ×' + LV_MUL[3].toFixed(1) + '이고 <b>도시에서 가장 높은 한 곳만</b> 셉니다. <b>조폐·곡창·공방은 레벨이 없습니다</b>(레벨이 효과에 쓰이지 않아 적지 않고, 올릴 수도 없습니다). <b>레벨 올리기</b>는 Lv2 금 ' + UP_COST[1] + ' · Lv3 금 ' + UP_COST[2] + ' — 담당 무장이 끝날 때까지 묶이고, 그동안에도 지금 레벨로 돌아갑니다(시설 창에 얼마가 늘어나는지 적혀 있습니다). 0.35 까지의 흡수합병은 없앴습니다.</p>' +
+  '<p><b>시설의 레벨</b> — 지은 시설의 줄에는 <b>지금 레벨의 값</b>이 먼저 적혀 있습니다(시장 ' + MARKET_INC[1] + ' · ' + MARKET_INC[2] + ' · ' + MARKET_INC[3] + ', 농장 ' + fmt(FARM_INC[1]) + ' · ' + fmt(FARM_INC[2]) + ' · ' + fmt(FARM_INC[3]) + '). 시설을 누르면 옆 시설과 치안까지 넣은 <b>실제 수입</b>이 나옵니다. 병영·대장간·마구간은 레벨마다 징병량·생산량이 ×' + LV_MUL[1].toFixed(1) + ' · ×' + LV_MUL[2].toFixed(1) + ' · ×' + LV_MUL[3].toFixed(1) + '이고 <b>도시에서 가장 높은 한 곳만</b> 셉니다. <b>조폐·곡창·공방은 레벨이 없습니다</b>(레벨이 효과에 쓰이지 않아 적지 않고, 올릴 수도 없습니다). <b>레벨 올리기</b>(v0.38 — 훨씬 어려워졌습니다)는 <b>시장 · 농장</b>이 Lv2 금 ' + fmt(upCost('market', 1)) + ' · Lv3 금 ' + fmt(upCost('market', 2)) + '에 <b>맡는 무장 가운데 한 사람의 정치가 ' + upPol('market', 1) + ' · ' + upPol('market', 2) + ' 이상</b>이어야 하고, 병영 · 대장간 · 마구간은 Lv2 금 ' + fmt(upCost('barracks', 1)) + ' · Lv3 금 ' + fmt(upCost('barracks', 2)) + '입니다. 걸리는 날도 길어졌습니다(공사량 시장 · 농장 ' + fmt(upBuild('market', 1)) + ' · ' + fmt(upBuild('market', 2)) + ', 그 밖 ' + fmt(upBuild('barracks', 1)) + ' · ' + fmt(upBuild('barracks', 2)) + ' — 짓기는 ' + FAC.market.build + ' ~ ' + FAC.workshop.build + '). 담당 무장이 끝날 때까지 묶이고, 그동안에도 지금 레벨로 돌아갑니다(시설 창에 얼마가 늘어나는지 적혀 있습니다). 0.35 까지의 흡수합병은 없앴습니다.</p>' +
   '<p><b>병력 한도(v0.36)</b> — 성마다 징병으로 모을 수 있는 병력에 위가 있습니다: 성의 크기(소 ' + fmt(TROOP_CAP.S) + ' · 중 ' + fmt(TROOP_CAP.M) + ' · 대 ' + fmt(TROOP_CAP.L) + ') × 병영 단계(Lv1 ×' + TROOP_CAP_LV[1] + ' · Lv2 ×' + TROOP_CAP_LV[2] + ' · Lv3 ×' + TROOP_CAP_LV[3] + '). 한도에 차면 징병하지 못합니다(부대가 들어와 넘는 것은 됩니다).</p>' +
   '<p><b>치안</b> — 금·병량 수입에 (50 + 치안 ÷ 2)%, 징병량에 (40 + 치안 × 0.6)%가 곱해지고, 20 아래면 징병할 수 없습니다. 징병할 때마다 10씩, 50을 넘으면 매월 1씩 내려가고 <b>순찰</b>로 올립니다. 거점 창의 치안 칸을 누르면 지금의 값이 나옵니다. 민란은 없습니다.</p>' +
   '<h3>STATUS 창</h3><p>화면 아래에 늘 떠 있는 창입니다. 아무것도 고르지 않았을 때는 <b>지금 할 일</b>이 보이고, 줄을 누르면 그 거점이나 부대로 바로 갑니다. 거점이나 부대를 고르면 같은 자리에 그 정보와 명령이 나옵니다. 이름 아래의 +숫자는 금(매월)·병량(분기) 수입입니다. 오른쪽 ▾로 접을 수 있고, 맨 위 날짜 줄을 누르면 다시 펼쳐집니다.</p><p>아래 <b>목록</b> 단추는 거점·부대·무장·세력의 목록을 엽니다 — 부대 목록에는 내 부대의 위치와 상태, 그리고 가까이 있는 다른 세력의 부대가 나옵니다.</p>' +
@@ -3583,6 +3585,7 @@ var HELP_HTML = '<div class="help">' +
   '<li><b>진</b>(금 ' + WAR_K.camp + '): 부대가 선 칸에 칩니다. 안에 든 우리 부대는 받는 피해 −' + Math.round((1 - WAR_K.campDef) * 100) + '%, 차례마다 기력 +' + WAR_K.campMorale + '. 적 부대가 들어서면 사라집니다.</li>' +
   '<li><b>망루</b>(금 ' + WAR_K.tower + ' · 세력마다 ' + WAR_K.towerMax + '개): 옆의 빈 땅에 섭니다(가장 가까운 적 쪽). 차례마다 ' + WAR_K.towerRange + '칸 안의 적 부대 하나를 쏘고(−' + WAR_K.towerDmg[0] + ' ~ ' + WAR_K.towerDmg[1] + '), 그 칸은 누구도 지나지 못합니다. 내구 ' + WAR_K.towerHp + ' — 적이 쳐서 부숩니다(반격 없음).</li>' +
   '<li><b>독려</b>(금 ' + WAR_K.cheer + '): 기력 +' + WAR_K.cheerM + '. <b>징발</b>(금 ' + WAR_K.forage + '): 병량 +' + (WAR_K.forage * WAR_K.forageK) + '. 턴에 한 번씩이고 행동을 쓰지 않습니다.</li></ul>' +
+  '<p><b>다른 세력도 진과 망루를 씁니다</b>(v0.38): 오래 칠 성 앞에서 진을 치고, 우리 부대가 다가가면 망루를 세웁니다. 남의 진은 그 칸에 들어서면 사라지고, 남의 망루는 쳐서 부숩니다. 가까이(여섯 칸)에서 지으면 기록에 적힙니다. 내 군단은 진 · 망루를 짓지 않습니다.</p>' +
   '<p>진과 망루를 지으면 그 부대는 그 턴의 행동을 마칩니다. <b>성의 시설은 부대가 칠 수 없습니다</b>(v0.35 — 불이 태우는 것과 성이 떨어질 때 부서지는 것은 그대로).</p>' +
   '<h3>불길과 큰 산</h3><p><b>불 칸을 지나가면</b> 칸마다 병력 −' + FIRE_K.pass + ' · 기력 −' + FIRE_K.passM + ', 불 칸에 멈추면 −' + FIRE_K.stop + '(차례를 마칠 때까지 머물면 전처럼 −250 ~ 400). 이 피해로는 전멸하지 않고, <b>이동을 취소하면 되돌아옵니다</b>. 화신은 다치지 않습니다. <b>노병은 큰 산 너머를 쏘지 못합니다</b>(두 칸 사이가 모두 산일 때) — 벽력거와 계략은 넘어갑니다.</p>' +
   '<h3>외교</h3><p>거점 창의 탭 줄 맨 끝 <b>[외교]</b>(내정 · 출진 · 인재 · 건설 옆). 사신은 그 거점의 쉬는 무장이고, 금도 그 거점에서 나갑니다.</p><ul>' +
@@ -4250,6 +4253,7 @@ function evClass(e) {
   }
   if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'grown') return 2;
   if (e.t === 'tower') return (e.f === G.player || e.tf === G.player) ? 2 : (nearMine(e.tc, e.tr, 6) ? 1 : 0);      // v0.35(43)
+  if (e.t === 'work') return nearMine(e.c, e.r, 6) ? 1 : 0;                                                      // v0.38(54): 가까이에서 남이 지은 진 · 망루
   if (e.t === 'stat') return e.f === G.player ? 2 : (nearMine(e.c, e.r, 5) ? 1 : 0);                             // v0.35(41)
   if (e.t === 'act') return (e.tf === G.player || e.f === G.player) ? 2 : (nearMine(e.tc, e.tr, 7) ? 1 : 0);      // v0.10: 내 군단이 치는 싸움도 천천히
   if (e.t === 'move') return nearMine(e.c, e.r, 6) ? 1 : 0;
@@ -4470,6 +4474,12 @@ function presentEvent(e, cb) {
     focusNear(e.tc, e.tr, pg(function () {
       setCaption(e.f, '<b>' + facName(e.f) + '군의 망루</b>가 ' + josa(e.name, '을를') + ' 쏩니다 — 병력 -' + fmt(e.dmg) + (e.dead ? ' · 궤멸!' : ''), e.tf === G.player ? 'hit' : '');
       fxTower(e, pg(function () { pwait(520, cb); }));
+    }));
+  } else if (e.t === 'work') {                                       // v0.38(54): 다른 세력이 가까이에서 진을 치거나 망루를 세운다
+    focusNear(e.c, e.r, pg(function () {
+      setCaption(e.f, '<b>' + facName(e.f) + ' ' + e.n + '</b> — ' + (e.kind === 'tower' ? '망루를 세웁니다' : '진을 칩니다'), '');
+      syncScene(); flashHex(e.c, e.r, '#8a5a12'); sfx('hammer');
+      pwait(900, cb);
     }));
   } else if (e.t === 'stat') {                                       // v0.35(41): 혼란 · 위보에 걸린 부대가 제 차례에 하는 일
     focusNear(e.c, e.r, pg(function () {

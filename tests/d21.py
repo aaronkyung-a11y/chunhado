@@ -175,7 +175,7 @@ def steps(pg):
     mg = pg.evaluate('''(() => { var b = facCities(G.player)[0], i, j, pair = null;
       for (i = 0; i < b.plots.length && !pair; i++) for (j = 0; j < b.plots.length; j++) if (i !== j && !b.plots[i].fac && !b.plots[j].fac && hdist(b.plots[i].c, b.plots[i].r, b.plots[j].c, b.plots[j].r) === 1) { pair = [i, j]; break; }      // 빈 부지 둘(끝나면 다시 빈다)
       var F = function () { return { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; };
-      b.plots[pair[0]].fac = F(); b.plots[pair[1]].fac = F(); baseOfficers(b).forEach(function (o) { o.acted = false; }); b.gold = 2400; G.factions[G.player].ap = 235; reindex(); refreshSheet(); UI.dirty = true;
+      b.plots[pair[0]].fac = F(); b.plots[pair[1]].fac = F(); baseOfficers(b).forEach(function (o) { o.acted = false; }); b.gold = 9000; var _io = idleOfficers(b).filter(function (o) { return !isLord(o); }); if (_io.length && !_io.some(function (o) { return o.pol >= 70; })) _io[0].pol = 75; G.factions[G.player].ap = 235; reindex(); refreshSheet(); UI.dirty = true;
       return { pair: pair, cand: mergeCandidates(b, pair[0]).length, no: [lotNo(b, pair[0]), lotNo(b, pair[1])] }; })()''')
     pg.wait_for_timeout(500)
     ok(mg['cand'] >= 1, '(준비) 붙어 있는 농장 둘 %s' % mg['no'])
@@ -184,8 +184,8 @@ def steps(pg):
     v = view(pg)
     ok(v['depth'] == 1 and 'seeing' in v['app'] and v['fi'] == mg['pair'][0] and '올리기' in v['title'], '레벨 올리기: 담당 무장 표가 겹쳐 뜨고 고른 시설의 표시는 그대로 [%s]' % v['title'])
     tapsel(pg, '#modal [data-a=auto]'); pg.wait_for_timeout(300); tapsel(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
-    aft = pg.evaluate('([a, b2]) => { var b = facCities(G.player)[0], f = b.plots[a].fac; return [f ? f.lv : 0, !!(f && f.up && f.up.by.length), !!b.plots[b2].fac, !!MODAL, 2400 - b.gold]; }', mg['pair'])
-    ok(aft == [1, True, True, False, 400], '증축이 시작되고(아직 Lv1 · 담당이 묶인다 · 금 400), 옆의 시설은 그대로, 창은 닫혔다 %s' % aft)
+    aft = pg.evaluate('([a, b2]) => { var b = facCities(G.player)[0], f = b.plots[a].fac; return [f ? f.lv : 0, !!(f && f.up && f.up.by.length), !!b.plots[b2].fac, !!MODAL, 9000 - b.gold]; }', mg['pair'])
+    ok(aft == [1, True, True, False, 3000], '증축이 시작되고(아직 Lv1 · 담당이 묶인다 · 금 3,000 — v0.38), 옆의 시설은 그대로, 창은 닫혔다 %s' % aft)
     pg.wait_for_timeout(2600); pg.evaluate('talkHide()')
     tapsel(pg, '#sheet .row[data-a=plot][data-v="%d"]' % mg['pair'][0]); pg.wait_for_timeout(900)
     tapsel(pg, '#modal [data-a=demo]'); pg.wait_for_timeout(350)
