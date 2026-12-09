@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.37';
+var GAME_VERSION = 'v0.38';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -65,8 +65,12 @@ var PAY_K = { base: 8, per: 4, loy: 2 };
 var CAPTIVE_K = { keep: 10, per: 0.5, hi: 4, broke: 25 };
 /* v0.36 징병 한도(2): 성의 크기마다의 기본 × 병영 단계의 곱. 이 위로는 징병하지 못한다(부대가 들어와 넘는 것은 된다) */
 var TROOP_CAP = { S: 30000, M: 40000, L: 50000 }, TROOP_CAP_LV = [0, 1, 1.25, 1.5];
-/* v0.36 시설 올리기(16): 옆의 시설을 삼키지 않고 금과 시일로 — UP_COST[지금 레벨] 의 금, UP_BUILD[지금 레벨] 의 공사량(짓기와 같은 셈) */
-var UP_COST = [0, 400, 800], UP_BUILD = [0, 500, 800];
+/* v0.36 시설 올리기(16): 옆의 시설을 삼키지 않고 금과 시일로(짓기와 같은 셈).
+   v0.38(53) 훨씬 어렵게 — 시설의 갈래마다 [0, Lv1→2, Lv2→3]: cost 금 · build 공사량 · pol 맡는 무장 가운데 가장 높은 정치가 이만큼은 되어야 한다(def = 그 밖의 시설).
+   aiKeep: AI 는 값을 치르고도 이만큼의 금이 남을 때만 올린다.   (0.36 ~ 0.37: 모든 시설 금 400 · 800 / 공사량 500 · 800 / 조건 없음) */
+var UP_K = { cost:  { def: [0, 1500, 4000], market: [0, 3000, 8000], farm: [0, 3000, 8000] },
+             build: { def: [0, 1000, 2000], market: [0, 2000, 4000], farm: [0, 2000, 4000] },
+             pol:   { def: [0, 0, 0],       market: [0, 70, 85],     farm: [0, 70, 85] }, aiKeep: 5000 };
 var TITLES = [[20, '황제'], [12, '왕'], [7, '공'], [4, '주목'], [2, '자사'], [0, '태수']];
 /* v0.30 태수: 능력이 70 을 넘는 만큼 × k(lo ~ hi) — 정치 → 금 · 병량 수입, 통솔 → 성의 방어. 매력이 chaOrder 이상이면 징병으로 깎이는 치안이 orderCut 만큼 덜하다 */
 var GOV_K = { k: 0.004, lo: 0, hi: 0.12, chaOrder: 80, orderCut: 3 };      // lo 0: 깎이지는 않는다(능력이 70 아래인 태수는 덤이 없을 뿐)
@@ -337,6 +341,9 @@ var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pik
         towerHp 망루의 내구 · towerRange 쏘는 거리 · towerDmg 한 번의 피해 · towerMax 세력마다 · towerPath 길 찾기에서 망루 칸의 값(막힌 칸이지만 돌아갈 길이 없으면 그쪽으로 다가가 부순다) */
 var RAM_K = { baseCounter: 0.5 };
 var FIRE_K = { pass: 100, passM: 1, stop: 200, mp: 2, keep: 100 };
+/* v0.38(54) AI 도 진 · 망루를 쓴다 — gold 출진할 때 싣는 군자금 [싣고도 성에 이만큼 남으면, 싣는 금](위에서부터 맞는 것) · campP 성을 치기 전에 진을 칠 확률(%) · campDur 성의 내구가 이 비율보다 많이 남았을 때만
+   towerP 망루를 세울 확률(턴마다) · towerNear 적 부대가 이 칸 안에 있을 때 · towerGap 제 망루와 이만큼은 떨어져서 · tidyCamp 제 부대가 곁에 없는 진을 걷는 턴 · tidyTower 적이 tidyFar 칸 안에 없는 망루를 걷는 턴 */
+var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 70, campDur: 0.4, towerP: 60, towerNear: 4, towerGap: 3, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
 var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, towerHp: 600, towerRange: 2, towerDmg: [140, 220], towerMax: 5, towerPath: 40 };
 var SEASONS = ['봄', '여름', '가을', '겨울'];
 var WIND_TO = ['동', '서', '북동', '북서', '남동', '남서'];

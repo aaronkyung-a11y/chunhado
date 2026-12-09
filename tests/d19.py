@@ -175,7 +175,7 @@ def steps(pg):
     mg = pg.evaluate('''((id) => { var b = G.bases[id], pair = null, i, j;
       for (i = 0; i < b.plots.length && !pair; i++) for (j = 0; j < b.plots.length && !pair; j++) if (i !== j && !b.plots[i].fac && !b.plots[j].fac && hdist(b.plots[i].c, b.plots[i].r, b.plots[j].c, b.plots[j].r) === 1) pair = [i, j];
       if (!pair) return null;
-      pair.forEach(function (k) { b.plots[k].fac = { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; }); b.gold = Math.max(b.gold, 2000);
+      pair.forEach(function (k) { b.plots[k].fac = { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; }); b.gold = Math.max(b.gold, 9000); var _io = idleOfficers(b).filter(function (o) { return !isLord(o); }); if (_io.length && !_io.some(function (o) { return o.pol >= 70; })) _io[0].pol = 75;      // v0.38(53): 농장 Lv2 는 금 3,000 · 정치 70
       flowFacility(b, pair[0]); return pair; })''', bid)
     pg.wait_for_timeout(400)
     if mg:

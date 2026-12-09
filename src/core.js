@@ -209,6 +209,14 @@ function towerSpot(u) {
   }
   return best;
 }
+/* v0.38(54) 그 칸에 망루를 세우면 길이 끊기는가(길목): 둘레의 다닐 수 있는 칸들이 그 칸 없이도 서로 이어져 있지 않으면 길목이다 — AI 는 거기에 세우지 않는다(제 군사의 길까지 막힌다) */
+function towerChoke(c, r) {
+  var ns = nbrs(c, r).filter(function (q) { var t = terr(q[0], q[1]); return t !== 'm' && t !== 's' && t !== 'x' && !towerAt(K(q[0], q[1])); });
+  if (ns.length < 2) return ns.length === 0;
+  var seen = [0], q = [0], i;
+  while (q.length) { var a = ns[q.pop()]; for (i = 0; i < ns.length; i++) if (seen.indexOf(i) < 0 && hdist(a[0], a[1], ns[i][0], ns[i][1]) === 1) { seen.push(i); q.push(i); } }
+  return seen.length < ns.length;
+}
 function warErr(u, kind) {                                            // 지금 이 부대가 그 일을 할 수 없는 까닭('' = 할 수 있다)
   if (!u || !UMAP[u.id]) return '부대가 없습니다';
   if (u.type === 'trans') return '수송대는 할 수 없습니다';
@@ -1293,6 +1301,14 @@ function scenarioUse(id) { SCENARIO = scenarioPeek(id); return SCENARIO; }
 function scenarioList() { return SCENS.map(function (s) { return { id: s.id, year: s.year, name: s.name, han: s.han, sub: s.sub, nf: s.factions.length }; }); }
 function facHouse(f) { var F = G.factions[f]; return F ? (F.house || houseName(F.n0 || F.name)) : ''; }      // 세력의 집안(처음 일으킨 사람의 이름) — 군주가 바뀌어도 그대로다
 function offByName(n) { for (var i = 0; i < G.officers.length; i++) if (G.officers[i].n === n) return G.officers[i]; return null; }
+/* v0.38: 가족의 나이가 말이 안 되던 일곱 사람 — 옛 저장에 적힌 값을 명부의 새 값으로 [옛 태어난 해, 새 해, 옛 수명의 해, 새 해].
+   수명의 해는 새 해가 아직 오지 않았을 때만 당긴다(이미 지난 해로 당기면 열자마자 세상을 떠난다 — 그런 판에서는 그대로 둔다) */
+var ROSTER_FIX38 = { '서모': [184, 150, 244, 210], '노씨': [169, 140, 235, 216], '교현': [174, 150, 238, 214], '신의': [183, 185], '하후덕': [190, 180, 250, 240], '미부인': [164, 168, 224, 228], '오씨': [163, 168] };
+function rosterFix38() {
+  var out = [];
+  G.officers.forEach(function (o) { var x = ROSTER_FIX38[o.n]; if (!x || o.kid || o.cust || o.by !== x[0]) return; o.by = x[1]; if (x[3] && o.dy === x[2] && x[3] > G.year) o.dy = x[3]; out.push(o.n + ' ' + x[1] + '년생'); });
+  return out;
+}
 function lifeInit(o, so) { o.by = so.by; o.dy = so.dy; o.dm = so.dm || 6; if (so.e) o.e = so.e; if (so.fa) o.dad = so.fa; }      // 생몰년(태어난 해 · 수명이 다하는 해와 달 · 추정 표시) · 아버지
 /* ---------- 게임 생성 ---------- */
 function diffOf() { return (G && DIFF[G.diff]) || DIFF.normal; }
@@ -1360,6 +1376,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   G.peace = { until: 1 + peaceTurns(G.player), broken: {}, v: 2 };      // 초반 보호: until 턴부터 AI 가 플레이어의 거점을 칠 수 있다. v = 기간 표의 판(2 = v0.9.1 의 18/12/9턴)
   for (i = 0; i < G.factions.length; i++) autoAdvisor(i);          // 군사: 처음에는 지력이 가장 높은 무장(군주 제외)
   for (i = 0; i < G.factions.length; i++) rankAuto(i); G.rk36 = 1;    // v0.36(50): 관직 — 처음의 공적대로 자리를 채운다
+  G.r38 = 1;                                                            // v0.38: 명부의 나이는 이미 새 값이다
   reindex();
   REPORT = []; EVQ = [];
   phaseStart(G.player);
@@ -2127,24 +2144,31 @@ function cmdMerge(b, pi, pj, ids) {
   markActed(os, 30); jot('merge', b, f.lv, f.t);
   return { ok: true, lv: f.lv };
 }
-/* v0.36(16) 시설 올리기: 옆의 시설을 삼키지 않는다. 금 UP_COST · 공사량 UP_BUILD(짓기와 같은 셈) — 올리는 동안에도 지금 레벨로 돌아간다 */
+/* v0.36(16) 시설 올리기: 옆의 시설을 삼키지 않는다. 금 · 공사량(짓기와 같은 셈) — 올리는 동안에도 지금 레벨로 돌아간다.
+   v0.38(53): 값은 시설의 갈래 · 레벨마다(UP_K), 시장 · 농장은 맡는 무장 가운데 한 사람의 정치가 upPol 이상이어야 한다 */
+function upCost(t, lv) { return (UP_K.cost[t] || UP_K.cost.def)[lv] || 0; }
+function upBuild(t, lv) { return (UP_K.build[t] || UP_K.build.def)[lv] || 0; }
+function upPol(t, lv) { return (UP_K.pol[t] || UP_K.pol.def)[lv] || 0; }
+function upFit(b, t, lv) { var np = upPol(t, lv); return idleOfficers(b).filter(function (o) { return o.pol >= np; }); }      // 그 일을 이끌 만한(정치가 되는) 쉬는 무장
 function upgradeErr(b, pi) {
   var p = b.plots[pi], f = p && p.fac;
   if (!f || !f.done) return '다 지은 시설이 아닙니다';
   if (!facHasLv(f.t)) return FAC[f.t].name + '에는 레벨이 없습니다';
   if (f.lv >= 3) return '가장 높은 레벨입니다';
   if (f.up) return '이미 올리고 있습니다';
-  if (b.gold < UP_COST[f.lv]) return '금이 부족합니다 (' + UP_COST[f.lv] + ' 필요)';
+  if (b.gold < upCost(f.t, f.lv)) return '금이 부족합니다 (' + nf(upCost(f.t, f.lv)) + ' 필요)';
+  if (upPol(f.t, f.lv) && !upFit(b, f.t, f.lv).length) return '정치 ' + upPol(f.t, f.lv) + ' 이상인 쉬는 무장이 있어야 합니다';
   return '';
 }
 function cmdUpgrade(b, pi, ids) {
   var why = upgradeErr(b, pi); if (why) return ERR(why);
   var f = b.plots[pi].fac, os = getIdle(b, ids); if (!os || !os.length || os.length > 3) return ERR('담당 무장을 고르세요');
+  if (bestOf(os, 'pol') < upPol(f.t, f.lv)) return ERR('정치 ' + upPol(f.t, f.lv) + ' 이상인 무장이 한 사람은 맡아야 합니다');
   if (!needAP(b.owner, AP.develop)) return ERR('행동력이 부족합니다');
-  b.gold -= UP_COST[f.lv]; useAP(b.owner, AP.develop);
+  b.gold -= upCost(f.t, f.lv); useAP(b.owner, AP.develop);
   var rate = 60 + Math.round((bestOf(os, 'pol') + sumOthers(os, 'pol') * 0.5) * 0.6);
   if (anyHas(os, '축성')) rate *= 2;
-  f.up = { prog: 0, need: UP_BUILD[f.lv], rate: rate, by: os.map(function (o) { return o.id; }), t0: G.turn };
+  f.up = { prog: 0, need: upBuild(f.t, f.lv), rate: rate, by: os.map(function (o) { return o.id; }), t0: G.turn };
   jot('upgrade', b, f.lv + 1, f.t);
   for (var i = 0; i < os.length; i++) os[i].job = { b: b.id, i: pi };
   markActed(os, 30);
@@ -4295,6 +4319,10 @@ function deserialize(s) {
     G.rk36 = 1; var rkN = 0; for (var rf = 0; rf < G.factions.length; rf++) if (G.factions[rf].alive) { var rn = rankAuto(rf); if (rf === G.player) rkN = rn; }
     var rcap = facCities(G.player)[0] || facBases(G.player)[0];
     logMsg('관직이 바뀌었습니다(v0.36) — 높은 자리는 수가 정해져 있고 [인재] 탭의 [관직]에서 임명합니다' + (rkN ? ' · 공적대로 ' + rkN + '명을 앉혔습니다' : '') + ' · 달마다 보수가 나갑니다', rcap ? rcap.c : undefined, rcap ? rcap.r : undefined, G.player, 2);
+  }
+  if (!G.r38) {                                                      // v0.38: 명부에서 고친 일곱 사람의 나이를 이 판에도 맞춘다
+    G.r38 = 1; var r38 = rosterFix38(), r38b = facCities(G.player)[0] || facBases(G.player)[0];
+    if (r38.length) logMsg('명부의 나이를 바로잡았습니다(v0.38) — ' + r38.join(' · '), r38b ? r38b.c : undefined, r38b ? r38b.r : undefined, G.player, 1);
   }
   var hadItems = !!G.items; itemsInit();                                 // v0.31: 보물과 명마(옛 저장에는 없다 — 새 판과 같은 법으로 나눈다. 뒤에 물건이 늘면 그것만 더한다)
   if (!hadItems) {
