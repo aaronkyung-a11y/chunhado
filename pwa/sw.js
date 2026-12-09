@@ -16,7 +16,8 @@ var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'vi
 var VIDEO_FILES = ['title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 /* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
    묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
-var STALE = [['bgm35', BGM, ['bgm/duel.mp3']]];
+var STALE = [['bgm35', BGM, ['bgm/duel.mp3']],
+             ['vid37', VID, ['video/era_190.mp4', 'video/era_207.mp4', 'video/era_221.mp4', 'video/era_234.mp4']]];      // vid37 = 0.37 에서 장면을 고친 시대 영상 네 편
 function dropStale() {
   return caches.open(SHELL).then(function (sh) {
     return STALE.reduce(function (p, s) {

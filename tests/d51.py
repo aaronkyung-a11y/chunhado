@@ -107,7 +107,7 @@ def steps(pg):
     t11 = pg.evaluate('''() => { var L = off(G.factions[G.player].lord); flowTie(L); var n = document.querySelector('#modal .dlg-b .note'), d = document.querySelector('#modal details.tiem');
       return { head: document.querySelector('#modal .dlg-h h2').textContent, note: n ? n.innerText : '', lines: n ? Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)) : 99, det: d ? [d.open, d.querySelectorAll('li').length] : null }; }''')
     print('   ', t11)
-    ok(t11['head'].startswith('인연 맺기') and len(t11['note']) <= 70 and t11['lines'] <= 2 and t11['det'] == [False, 3] and '충성 100' in t11['note'], '인연 맺기의 풀이는 두 줄 안(%d자) — 나머지는 [자세히]에 접어 둔다' % len(t11['note']))
+    ok(t11['head'].startswith('인연 맺기') and len(t11['note']) <= 70 and t11['lines'] <= 2 and t11['det'] == [False, 4] and '충성 100' in t11['note'], '인연 맺기의 풀이는 두 줄 안(%d자) — 나머지는 [자세히]에 접어 둔다' % len(t11['note']))
     B.shot(pg, '11_tie', 200); pg.evaluate('closeDialog()')
 
     print('17. 풍향계와 바람 없음')

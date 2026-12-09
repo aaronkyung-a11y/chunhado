@@ -46,6 +46,7 @@ build/v033/_p.py build/v033/s0_ver.py build/v033/s1_cine.py build/v033/s2_flow.p
 build/v034/_p.py build/v034/s0_ver.py build/v034/s1_flicker.py build/v034/s2_ui.py build/v034/s3_bgm.py build/v034/s4_hold.py build/v034/s5_corpsmap.py build/v034/s6_push.py build/v034/s7_skill.py build/v034/tool_build_og.py build/v034/apply.sh tools/make_og.py tests/v34.js tests/d51.py
 build/v035/_p.py build/v035/s0_ver.py build/v035/s1_rules.py build/v035/s1b_counter.py build/v035/s2_sound.py build/v035/s3_fx.py build/v035/s4_ui.py build/v035/apply.sh build/v035/audio.log tools/make_audio_v035.py tests/v35.js tests/d52.py
 build/v036/_p.py build/v036/s0_ver.py build/v036/s1_rules.py build/v036/s2_ui.py build/v036/s3_more.py build/v036/s4_sw.py build/v036/apply.sh tests/v36.js tests/d53.py
+build/v037/_p.py build/v037/s0_ver.py build/v037/s1_rules.py build/v037/s2_ui.py build/v037/s3_bios.py build/v037/s4_sw.py build/v037/apply.sh build/v037/video.log tools/make_pack37.py tools/vid37_prompt.py tools/vid37_make.py art/vid37/prompts.json tests/v37.js tests/d54.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py

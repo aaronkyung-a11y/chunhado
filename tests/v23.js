@@ -322,7 +322,7 @@ ok(h1.dup.length === 0 && h1.bad.length === 0 && h1.noW, '이름이 겹치지 �
 ok(h1.two.length >= 1 && h1.two.every(x => /→(하후|공손)./.test(x)) && h1.skIn > 10 && h1.skNone > 30, '두 글자 성(하후 · 공손)을 따른다 · 특기는 물려받기도(' + h1.skIn + '명) 없기도(' + h1.skNone + '명)');
 ok(h1.cap === 3 && h1.cao === null && h1.caoKids.join() === '조비,조창,조식,조절', '한 사람에게 3명까지 — 명부의 자식도 센다(조조는 이미 넷이라 더 태어나지 않는다)');
 ok(h1.join.join() === 'active,true,혈연,100,true,true', '가상의 아이도 장성하면 아버지의 세력으로 — 군주의 아들은 혈연이고 뒤를 이을 맨 앞 차례');
-ok(h1.save[0] && h1.save[1] && h1.save[2] && h1.save[3] === '유비' && /유비의 아들\. 19\d년에 이 판에서 태어났다/.test(h1.save[4]), '저장하고 다시 열어도 아이가 그대로다 · 열전: ' + h1.save[4]);
+ok(h1.save[0] && h1.save[1] && h1.save[2] && h1.save[3] === '유비' && /^19\d년 (.+에서 )?유비.*의 아들로 태어났다\. /.test(h1.save[4]) && !/이 판에서/.test(h1.save[4]), '저장하고 다시 열어도 아이가 그대로다 · 열전: ' + h1.save[4]);
 ok(h1.off === 0 && h1.offAlive === 'active' && h1.on.join() === 'true,1,true,true' && h1.onAlive === 'active' && h1.back.join() === 'false,0', '수명을 끈 판: 230년이 되어도 도겸이 살아 있다 · 켜면 수명이 지난 사람은 1 ~ ' + LIFE.old + '년에 걸쳐 떠난다 · 다시 끌 수 있다');
 
 // ───────── G AI 끼리 ─────────

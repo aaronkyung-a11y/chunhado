@@ -302,7 +302,8 @@ function aiTies(f) {
     var b = bs[bi]; if (b.gold < TIE_K.gold * TIE_K.aiGold) continue;
     var os = baseOfficers(b);
     for (var i = 0; i < os.length; i++) for (var j = i + 1; j < os.length; j++) {
-      var kind = !tieErr(f, os[i], os[j], 'wed') ? 'wed' : (!tieErr(f, os[i], os[j], 'sworn') ? 'sworn' : '');
+      var solo = !spouseOf(os[i]) && !spouseOf(os[j]), lone = !swornHas(os[i]) && !swornHas(os[j]);      // v0.37(12): AI 는 전처럼 한 사람에 한 번씩만 맺는다(아내를 여럿 두거나 셋이 맺지 않는다)
+      var kind = (solo && !tieErr(f, os[i], os[j], 'wed')) ? 'wed' : ((lone && !tieErr(f, os[i], os[j], 'sworn')) ? 'sworn' : '');
       if (kind) return cmdTie(f, os[i].id, os[j].id, kind).ok ? 1 : 0;
     }
   }

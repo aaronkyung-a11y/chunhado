@@ -106,6 +106,9 @@ def steps(pg):
     x, y = B.hexpos(pg, S['c0'], S['r0'])
     pg.evaluate('''([x, y]) => { clearSel(); var c = $('map'); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true })); }''', [x, y])
     pg.wait_for_timeout(350); e1 = pg.evaluate('!!MODAL'); pg.wait_for_timeout(500)
+    for _i in range(12):      # v0.37: 0.55초가 지나면 뜬다 — 기계가 바쁠 때는 조금 늦는다(딱 0.85초에만 보던 것을 3초까지 기다린다)
+        if pg.evaluate('!!MODAL'): break
+        pg.wait_for_timeout(250)
     hd = pg.evaluate('''() => MODAL ? { h: document.querySelector('#modal .dlg-h h2').textContent, n: document.querySelectorAll('#modal .row').length, names: [].map.call(document.querySelectorAll('#modal .row .nm'), function (e) { return e.textContent.split(' ')[0]; }) } : null''')
     B.shot(pg, 'c1_hold', 100)
     ok(not e1 and hd and '이 둘레' in hd['h'] and hd['n'] >= 4, '길게 누르면(0.55초) 그 둘레 2칸의 부대 · 거점 목록: %s' % (hd and hd['names']))

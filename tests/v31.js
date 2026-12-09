@@ -159,10 +159,10 @@ if (!only || only === 'B') {
   ok(a.err0 === '' && /공적이 모자랍니다/.test(a.errMerit) && /같은 성/.test(a.errLoc) && /남녀/.test(a.errWedMM) && /혈연/.test(a.errKin), `맺을 수 있는가: 공적(${a.errMerit}) · 같은 성 · 혼인은 남녀 · 혈연은 안 됨`);
   ok(a.hist.close === '의형제' && a.hist.sworn && a.hist.lb === '의형제' && a.hist.cc === null, '역사의 의형제: 관우 · 장비(같은 사람의 의형제끼리)와 유비 · 관우 — 혈연(조조 · 하후돈)은 거드는 사이가 아니다');
   ok(a.tie.ok && a.tie.gold === 1000 && a.tie.ap === 20 && a.tie.loyA === 100 && a.tie.loyB === 100 && a.tie.mate && a.tie.nat === 100 && a.tie.dyn === '의형제', `의형제: 금 ${a.tie.gold} · 행동력 ${a.tie.ap} · 두 사람 충성 100 · 충성이 100 에 자리 잡는다`);
-  ok(/이미 의형제 사이/.test(a.tie.again) && /이미 의형제가 있습니다/.test(a.tie.third), '한 사람은 의형제를 한 번만 맺는다');
+  ok(/이미 의형제 사이/.test(a.tie.again) && !/이미 의형제가 있습니다/.test(a.tie.third) && !/한 무리/.test(a.tie.third), `같은 두 사람은 다시 맺지 않는다 — 셋째와는 맺을 수 있다(v0.37: 의형제는 셋까지 한 무리 — 0.36 까지 한 사람에 한 번) [${a.tie.third}]`);
   ok(a.poach.p === 0 && /의 의형제/.test(a.poach.no) && a.poachC > 0 && a.risk === null, `의형제가 같은 세력에 있으면 충성이 60 이어도 남의 등용에 응하지 않는다(${a.poach.no}) — 맺지 않은 사람은 ${a.poachC}%`);
   ok(a.lord.ok && a.lord.bond === '의형제' && a.lord.loy === 100, `군주와 맺으면 인연(${a.lord.bond})이 된다 ${a.lord.why}`);
-  ok(a.wed.ok && a.wed.sp && a.wed.loyD === 100 && a.wed.loyW === 100 && a.wed.wife && /이미 부부 사이/.test(a.wed.again) && /이미 배우자/.test(a.wed2), `혼인: 서로의 배우자가 되고 충성 100 · 배우자가 있으면 또 혼인하지 못한다 ${a.wed.why}`);
+  ok(a.wed.ok && a.wed.sp && a.wed.loyD === 100 && a.wed.loyW === 100 && a.wed.wife && /이미 부부 사이/.test(a.wed.again) && a.wed2 === '', `혼인: 서로의 배우자가 되고 충성 100 · 배우자가 있어도 또 혼인할 수 있다(v0.37: 수를 묶지 않는다 — 0.36 까지 한 번) ${a.wed.why} [${a.wed2}]`);
   ok(a.histSp === null || a.histSp === true, '역사의 부부(조조 · 변씨)도 배우자로 센다');
   ok(a.rt.n === 3 && a.rt.mate && a.rt.bond === '의형제', '저장하고 불러와도 그대로다');
 

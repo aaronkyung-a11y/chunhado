@@ -30,7 +30,7 @@ function fuzzTurn() {
     for (var n = 0; n < 6; n++) {
       var idle = idleOfficers(b); if (!idle.length) break;
       var os = fsome(idle, 1 + Math.floor(fr() * 3)).map(function (o) { return o.id; });
-      var k = Math.floor(fr() * 19);      // v0.36: 16 → 19(시설 올리기 · 연구 · 임명)
+      var k = Math.floor(fr() * 20);      // v0.36: 16 → 19(시설 올리기 · 연구 · 임명) · v0.37: → 20(인연 맺기)
       // 자동 추천: 고른 무장이 모두 대기 중인 무장이어야 한다
       var ak = fpick(['develop', 'draft', 'patrol', 'train', 'search', 'merge', 'produce', 'recruit']), actx = null;
       if (ak === 'produce') actx = { kind: fpick(['spear', 'halberd', 'bow', 'horse', 'ram']) };
@@ -58,6 +58,7 @@ function fuzzTurn() {
       else if (k === 16 && typeof cmdUpgrade === 'function') { var ups = []; b.plots.forEach(function (p, pi3) { if (p.fac && p.fac.done) ups.push(pi3); }); if (ups.length) note('upgrade', cmdUpgrade(b, fpick(ups), os)); }      // v0.36(16)
       else if (k === 17 && typeof techFit === 'function') note('research', cmdResearch(b, fpick(TECHS).id, os[0]));      // v0.36(8 · 9)
       else if (k === 18 && typeof cmdAppoint === 'function') { var ao2 = fpick(baseOfficers(b)); note('appoint', cmdAppoint(ao2.id, fr() < 0.2 ? 0 : RANK_FREE + 1 + Math.floor(fr() * (RANKS.length - RANK_FREE - 1)), fpick(['m', 'c']))); }      // v0.36(50)
+      else if (k === 19 && typeof swornGroup === 'function') { var bo2 = baseOfficers(b); if (bo2.length >= 2) { var pr2 = fsome(bo2, 2); note('tie', cmdTie(f, pr2[0].id, pr2[1].id, fpick(['sworn', 'wed']))); } }      // v0.37(12)
     }
   });
   facUnits(f).forEach(function (u) { if (alive(u) && !u.done && u.dest >= 0) { var mr = unitMarch(u); note('march', mr || { ok: true }); } });

@@ -79,6 +79,28 @@ try:
         pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); await c.delete(new URL('bgm/duel.mp3', location.href).href); (await navigator.serviceWorker.ready).active.postMessage('warm'); }''')
         s3 = duel_wait(DUEL, 60)
         check('(되돌림) 일기토 곡을 다시 받아 둠', s3['n'] == DUEL and s3['keys'] == 16, s3)
+        # v0.37: 장면을 고친 시대 영상 네 편(이름은 그대로) — 받아 둔 옛것을 한 번만 지운다. 미리 받지 않는 영상이라, 지운 뒤에는 처음 틀 때 새것을 받는다
+        VS = '''async (drop) => { var sh = await caches.open('chunhado-shell-2'), c = await caches.open('chunhado-video-1'), mark = new URL('__fresh/vid37', location.href).href;
+          var us = ['190', '207', '221', '234'].map(function (y) { return new URL('video/era_' + y + '.mp4', location.href).href; }), keep = new URL('video/era_194.mp4', location.href).href;
+          function old(t) { return new Response(t, { status: 200, headers: { 'Content-Type': 'video/mp4' } }); }
+          if (drop > 0) { for (var i = 0; i < us.length; i++) await c.put(us[i], old('old video')); await c.put(keep, old('other video')); }      // 0.36 때 틀어 보아 받아 둔 옛 영상인 셈(194년 것은 고치지 않았다)
+          if (drop === 2) await sh.delete(mark);
+          if (drop > 0) (await navigator.serviceWorker.ready).active.postMessage('warm');
+          if (drop < 0) { for (var k = 0; k < us.length; k++) await c.delete(us[k]); await c.delete(keep); }
+          var left = 0; for (var j = 0; j < us.length; j++) if (await c.match(us[j])) left++;
+          return { mark: !!(await sh.match(mark)), left: left, keep: !!(await c.match(keep)), keys: (await c.keys()).length }; }'''
+        v0 = pg.evaluate(VS, 0)
+        check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 4편)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 4, v0)
+        pg.evaluate(VS, 2); v1 = None
+        for _i in range(60):
+            v1 = pg.evaluate(VS, 0)
+            if v1['left'] == 0 and v1['mark']: break
+            pg.wait_for_timeout(500)
+        check('v0.37: 옛 영상을 받아 둔 폰(표시 없음) — 고친 네 편만 지운다(고치지 않은 194년 영상은 그대로), 표시를 남긴다', v1['mark'] and v1['left'] == 0 and v1['keep'] and v1['keys'] == 5, v1)
+        pg.evaluate(VS, 1); pg.wait_for_timeout(4000); v2 = pg.evaluate(VS, 0)
+        check('v0.37: 표시가 있으면 다시 지우지 않는다', v2['mark'] and v2['left'] == 4 and v2['keep'], v2)
+        v3 = pg.evaluate(VS, -1)
+        check('(되돌림) 시험으로 넣은 영상을 치움', v3['left'] == 0 and not v3['keep'] and v3['keys'] == 4, v3)
         # 구간 요청(Range): 저장해 둔 곡을 잘라서 답하는가
         raw = open(os.path.join(PWA, 'bgm', 'title.mp3'), 'rb').read()
         rg = pg.evaluate('''async () => { var r = await fetch('bgm/title.mp3', { headers: { Range: 'bytes=1000-1999' } }), b = new Uint8Array(await r.arrayBuffer());
@@ -112,7 +134,7 @@ try:
         pg.wait_for_function("() => MODAL && document.querySelector('#modal .row') && Date.now() - MPAINT > 320", timeout=60000)
         pg.locator('#modal .row').nth(0).tap(); pg.wait_for_timeout(300); pg.locator('#modal [data-a=go]').tap(); pg.wait_for_timeout(900)
         # v0.28: 첫 안내 창은 시작 영상(8초)이 걷힐 때 뜬다. 창이 막 바뀐 뒤 0.2초 안의 누름은 버리게 되어 있어(delegate 의 MPAINT), 뜨자마자 누르면 닫히지 않을 때가 있었다(회귀에서 한 번) → 뜬 지 0.3초 뒤에 누른다
-        pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=30000)
+        pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=75000)      # v0.37: 30초 → 75초 — 0.33 부터 시대 영상(28초쯤)이 먼저 돈다. 30초는 빠듯해서 다른 일이 함께 돌 때 넘겼다
         pg.locator('#modal [data-a=close]').nth(0).tap(); pg.wait_for_timeout(800)
         pg.locator('#btnList').tap(); pg.wait_for_timeout(350); pg.locator('#modal .tabs button[data-v=off]').tap(); pg.wait_for_timeout(300); pg.locator('#modal .row[data-a=off]').nth(1).tap(); pg.wait_for_timeout(400)
         a = state(); back(); b = state(); back(); c = state()

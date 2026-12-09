@@ -30,6 +30,16 @@ def steps(pg):
     st = pg.evaluate('({ n: Object.keys(SCENES).length, need: SCENARIO.officers.filter(function (o) { return !/^g[mcf]\\\\d/.test(o.por) && !SCENES[o.por]; }).map(function (o) { return o.n; }), ver: GAME_VERSION })')
     ok(st['n'] >= 265 and st['need'] == [] and st['ver'] == B.VER,      # v0.24: 그림 묶음(공용 초상 120장)의 장면이 먼저 와 있으면 더 많다
        '페이지가 뜬 뒤 큰 그림 %d장을 받아 왔다(제 초상이 있는 무장은 모두 큰 그림이 있다) %s' % (st['n'], st['need'][:3]))
+    # v0.37: 그림 묶음이 바탕의 그림을 덮을 때(다시 그린 저수) — 받아 오는 차례와 상관없이 뒤 묶음의 것이 남는다(바탕 scenes.json 이 맨 나중에 와도 되덮지 않는다)
+    import re as _re
+    _sp = _re.search(r'data/scn-n37-[0-9a-f]+\.json', html); _pp = _re.search(r'data/por-n37-[0-9a-f]+\.json', html)
+    ok(bool(_sp and _pp), '페이지가 새 그림 묶음 n37(흉상 · 장면)을 받아 오게 되어 있다')
+    ov = pg.evaluate('''async ([su, pu]) => { for (var i = 0; i < 150 && window.PACKS_READY < window.PACKS_WANT; i++) await new Promise(function (r) { setTimeout(r, 200); });
+      var sp = await (await fetch(su)).json(), pp = await (await fetch(pu)).json(), base = await (await fetch('data/scenes.json')).json();
+      var a = SCENES.jushou === sp.jushou, differs = !!base.jushou && base.jushou !== sp.jushou; scnPut(base, 0);      // 바탕이 맨 나중에 온 셈
+      return { ready: [window.PACKS_READY, window.PACKS_WANT], a: a, differs: differs, after: SCENES.jushou === sp.jushou, por: PORTRAITS.jushou === pp.jushou, pri: SCN_PRI.jushou, pri0: SCN_PRI.guanyu, n: Object.keys(SCENES).length, oath: !!SCENES.ev_oath && !!SCENES.ev_wedding, it: Object.keys(pp).filter(function (k) { return k.indexOf('it_') === 0; }).length, itOk: Object.keys(pp).every(function (k) { return PORTRAITS[k] === pp[k]; }) }; }''', [_sp.group(0), _pp.group(0)])
+    ok(ov['ready'] == [6, 6] and ov['differs'] and ov['a'] and ov['after'] and ov['por'] and ov['pri'] == 3 and ov['pri0'] == 0, '다시 그린 저수: 큰 그림 · 초상 모두 새 묶음의 것 — 바탕 그림을 그 뒤에 다시 넣어도 그대로다(순위 %s > 바탕 %s) %s' % (ov['pri'], ov['pri0'], ov['ready']))
+    ok(ov['n'] == 265 + 120 + 253 + 32 and ov['oath'] and ov['it'] == 25 and ov['itOk'], '큰 그림 %d장(바탕 265 + 묶음 120 · 253 · 새 32장 — 저수는 바탕과 겹친다) · 맺는 자리의 두 장면 · 보물 그림 %d장' % (ov['n'], ov['it']))
     pg.evaluate('([f, s]) => { localStorage.clear(); newGame(f, s); saveGame(); }', [10, 1]); pg.reload(); pg.wait_for_function('window.R3 && R3.ready', timeout=60000)
     pg.wait_for_function('window.SCENES_READY === true', timeout=30000); pg.wait_for_timeout(400)
     tapsel(pg, '#tCont'); pg.wait_for_timeout(1300)
@@ -52,7 +62,7 @@ def steps(pg):
     pg.evaluate('talkHide()')
     st = pg.evaluate('({ ready: window.SCENES_READY, n: Object.keys(SCENES).length, turn: G.turn, por: !!POR_URL["wuguotai"] })')
     d = pg.evaluate(SHOW, '오국태')
-    ok(st['ready'] is not True and st['n'] <= 373 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) — 막힌 것은 scenes.json 의 265장
+    ok(st['ready'] is not True and st['n'] <= 406 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) · v0.37: 새 묶음 n37 의 33장도(406) — 막힌 것은 scenes.json 의 265장
        '큰 그림을 받지 못해도 작은 초상으로 판이 돈다 %s' % st); B.shot(pg, 'w3_blocked', 300)
     pg.evaluate('closeDialog()')
     bad = [e for e in B.errors[n_err:] if 'scenes.json' not in e and 'Failed to load resource' not in e and 'net::ERR_FAILED' not in e]

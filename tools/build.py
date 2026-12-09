@@ -21,7 +21,7 @@ assets = rd('assets.js')
 #   아티팩트 판(--split)에는 data/por-<pack>-<지문>.json · data/scn-<pack>-<지문>.json 으로 떼어 페이지가 뜬 뒤에 받아 온다(받기 전에는 그 초상 자리가 빈 종이다).
 #   파일 이름에 내용의 지문이 들어 있어, 그림이 바뀌지 않으면 옛 스냅샷(versions/)도 같은 파일을 쓴다.
 import json, hashlib
-PACKS = [n for n in ('pool', 'p253') if os.path.exists(os.path.join(src, 'assets_%s.js' % n))]
+PACKS = [n for n in ('pool', 'p253', 'n37') if os.path.exists(os.path.join(src, 'assets_%s.js' % n))]
 pack_parts = []; pack_files = []; pack_urls = {'por': [], 'scn': []}
 for _p in PACKS:
     _t = rd('assets_%s.js' % _p)
@@ -44,11 +44,13 @@ if split:
     obj = json.loads(m.group(1))
     scenes_json = '{\n' + ',\n'.join(json.dumps(k) + ':' + json.dumps(obj[k]) for k in sorted(obj)) + '\n}\n'
     # 큰 그림은 페이지가 뜬 뒤에 받아 온다. 받기 전(이나 받지 못했을 때)에는 작은 초상이 그 자리에 나온다(sceneTag · duPor 가 본래 그렇게 한다)
-    LOADER = '''var SCENES={};
+    LOADER = '''var SCENES={}; var SCN_PRI={};
+/* v0.37: 큰 그림은 오는 차례와 상관없이 뒤의 것이 이긴다(바탕 scenes.json 0 < 그림 묶음 1, 2, 3 …) — 묶음이 바탕의 그림을 덮을 때(다시 그린 저수) 늦게 온 바탕이 되덮지 않게 */
+function scnPut(o, pri) { for (var k in o) if (!(SCN_PRI[k] > pri)) { SCENES[k] = o[k]; SCN_PRI[k] = pri; } }
 (function () {
   function go(n) {
     fetch('data/scenes.json').then(function (r) { if (!r.ok) throw new Error('scenes ' + r.status); return r.json(); }).then(function (o) {
-      for (var k in o) SCENES[k] = o[k]; window.SCENES_READY = true;                  // v0.24: 바꿔치지 않고 더한다(그림 묶음의 장면이 먼저 와 있을 수 있다)
+      scnPut(o, 0); window.SCENES_READY = true;                  // v0.24: 바꿔치지 않고 더한다(그림 묶음의 장면이 먼저 와 있을 수 있다)
       if (typeof SCENE_URL !== 'undefined') SCENE_URL = {};                    // 받기 전에 '없음'으로 적어 둔 것을 지운다
       try { if (typeof MODAL !== 'undefined' && MODAL && typeof refreshDialog === 'function') refreshDialog(); } catch (e) { /* */ }
     }).catch(function () { if (n < 3) setTimeout(function () { go(n + 1); }, 2500 * (n + 1)); else window.SCENES_READY = false; });
@@ -61,8 +63,9 @@ window.PACKS_WANT = %d; window.PACKS_READY = 0;
 (function () {
   function get(url, done, n) { n = n || 0; fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }).then(done).catch(function () { if (n < 3) setTimeout(function () { get(url, done, n + 1); }, 2500 * (n + 1)); else window.PACKS_FAIL = (window.PACKS_FAIL || 0) + 1; }); }
   function redraw() { try { if (typeof G !== 'undefined' && G && typeof refreshHud === 'function') { refreshHud(); if (typeof refreshSheet === 'function') refreshSheet(); } if (typeof MODAL !== 'undefined' && MODAL && typeof refreshDialog === 'function') refreshDialog(); } catch (e) { /* */ } }
-  %s.forEach(function (u) { get(u, function (o) { for (var k in o) { PORTRAITS[k] = o[k]; if (window.POR_BUILT) { POR_URL[k] = URL.createObjectURL(b64blob(o[k], 'image/webp')); delete POR_IMG[k]; } } window.PACKS_READY++; redraw(); }); });
-  %s.forEach(function (u) { get(u, function (o) { for (var k in o) SCENES[k] = o[k]; if (typeof SCENE_URL !== 'undefined') SCENE_URL = {}; window.PACKS_READY++; redraw(); }); });
+  var PORP = {};                                       // v0.37: 초상도 뒤 묶음의 것이 이긴다(오는 차례와 상관없이)
+  %s.forEach(function (u, i) { get(u, function (o) { for (var k in o) { if (PORP[k] > i) continue; PORP[k] = i; PORTRAITS[k] = o[k]; if (window.POR_BUILT) { POR_URL[k] = URL.createObjectURL(b64blob(o[k], 'image/webp')); delete POR_IMG[k]; } } window.PACKS_READY++; redraw(); }); });
+  %s.forEach(function (u, i) { get(u, function (o) { scnPut(o, i + 1); if (typeof SCENE_URL !== 'undefined') SCENE_URL = {}; window.PACKS_READY++; redraw(); }); });
 })();''' % (len(pack_files), json.dumps(pack_urls['por']), json.dumps(pack_urls['scn']))
     assets = assets[:m.start()] + LOADER + assets[m.end():]
 # v0.27(49): 그림 자료의 큰 문장(var PORTRAITS={…}; · var SCENES={…}; · 그림 묶음)을 1.2MB 안팎의 문장 여럿으로 나눈다 — 불러오는 막대가 그 사이사이에서 움직인다(아래 ld_split).
