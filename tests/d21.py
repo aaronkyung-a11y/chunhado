@@ -171,7 +171,7 @@ def steps(pg):
     pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
     v2 = view(pg)
     ok(not v1['modal'] and v1['tab'] and not v2['modal'] and v2['tab'], '× 와 Esc 도 한 단계(시설 탭으로)')
-    # 2-5. 흡수합병 · 철거가 전처럼 된다
+    # 2-5. 레벨 올리기(v0.36 — 0.35 까지 흡수합병) · 철거가 전처럼 된다
     mg = pg.evaluate('''(() => { var b = facCities(G.player)[0], i, j, pair = null;
       for (i = 0; i < b.plots.length && !pair; i++) for (j = 0; j < b.plots.length; j++) if (i !== j && !b.plots[i].fac && !b.plots[j].fac && hdist(b.plots[i].c, b.plots[i].r, b.plots[j].c, b.plots[j].r) === 1) { pair = [i, j]; break; }      // 빈 부지 둘(끝나면 다시 빈다)
       var F = function () { return { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; };
@@ -180,12 +180,12 @@ def steps(pg):
     pg.wait_for_timeout(500)
     ok(mg['cand'] >= 1, '(준비) 붙어 있는 농장 둘 %s' % mg['no'])
     tapsel(pg, '#sheet .row[data-a=plot][data-v="%d"]' % mg['pair'][0]); pg.wait_for_timeout(900)
-    tapsel(pg, '#modal [data-a=merge]'); pg.wait_for_timeout(500)
+    tapsel(pg, '#modal [data-a=up]'); pg.wait_for_timeout(500)
     v = view(pg)
-    ok(v['depth'] == 1 and 'seeing' in v['app'] and v['fi'] == mg['pair'][0] and '흡수합병' in v['title'], '흡수합병: 담당 무장 표가 겹쳐 뜨고 고른 시설의 표시는 그대로 [%s]' % v['title'])
+    ok(v['depth'] == 1 and 'seeing' in v['app'] and v['fi'] == mg['pair'][0] and '올리기' in v['title'], '레벨 올리기: 담당 무장 표가 겹쳐 뜨고 고른 시설의 표시는 그대로 [%s]' % v['title'])
     tapsel(pg, '#modal [data-a=auto]'); pg.wait_for_timeout(300); tapsel(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
-    aft = pg.evaluate('([a, b2]) => { var b = facCities(G.player)[0]; return [b.plots[a].fac ? b.plots[a].fac.lv : 0, !!b.plots[b2].fac, !!MODAL]; }', mg['pair'])
-    ok(aft == [2, False, False], '합쳐져 Lv2, 옆 부지는 비고, 창은 닫혔다 %s' % aft)
+    aft = pg.evaluate('([a, b2]) => { var b = facCities(G.player)[0], f = b.plots[a].fac; return [f ? f.lv : 0, !!(f && f.up && f.up.by.length), !!b.plots[b2].fac, !!MODAL, 2400 - b.gold]; }', mg['pair'])
+    ok(aft == [1, True, True, False, 400], '증축이 시작되고(아직 Lv1 · 담당이 묶인다 · 금 400), 옆의 시설은 그대로, 창은 닫혔다 %s' % aft)
     pg.wait_for_timeout(2600); pg.evaluate('talkHide()')
     tapsel(pg, '#sheet .row[data-a=plot][data-v="%d"]' % mg['pair'][0]); pg.wait_for_timeout(900)
     tapsel(pg, '#modal [data-a=demo]'); pg.wait_for_timeout(350)
@@ -193,6 +193,7 @@ def steps(pg):
     tapsel(pg, '#modal [data-a=demo]'); pg.wait_for_timeout(700)
     aft = pg.evaluate('(a) => { var b = facCities(G.player)[0]; return [!!b.plots[a].fac, !!MODAL]; }', mg['pair'][0])
     ok(arm == '정말 철거?' and aft == [False, False], '철거: 한 번 더 묻고 비운다')
+    pg.evaluate('(j) => { var b = facCities(G.player)[0]; b.plots[j].fac = null; reindex(); refreshSheet(); UI.dirty = true; }', mg['pair'][1]); pg.wait_for_timeout(300)      # 옆의 농장(시험하려고 놓은 것)도 치운다 — 0.35 까지는 합쳐져 저절로 비었다
     # 2-6. 거점을 고르지 않은 채 지도에서 시설을 눌러도 표시된다 · 닫으면 덮개도 걷힌다
     pg.evaluate('clearSel()'); pg.wait_for_timeout(700)
     v0 = view(pg); p5 = byNo[5]; c5 = st['pos'][p5]

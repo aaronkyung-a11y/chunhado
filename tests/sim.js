@@ -38,9 +38,10 @@ function invariants() {
       var jb = G.bases[i];
       for (j = 0; j < jb.plots.length; j++) {
         var jf = jb.plots[j].fac;
-        if (!jf || jf.done || !jf.by) continue;
-        for (var q = 0; q < jf.by.length; q++) {
-          var bo = G.officers[jf.by[q]], jj = jobOf(bo);
+        var jw = typeof facWork === 'function' ? facWork(jf) : (jf && !jf.done ? jf : null);   // v0.36: 짓는 중이면 시설 자신, 레벨을 올리는 중이면 jf.up
+        if (!jw || !jw.by) continue;
+        for (var q = 0; q < jw.by.length; q++) {
+          var bo = G.officers[jw.by[q]], jj = jobOf(bo);
           if (!jj || jj.fac !== jf) continue;                      // 떠난 담당(잡혔거나 달아남)은 세지 않는다
           if (jobs[bo.id]) errs.push('builder on two jobs ' + bo.n); jobs[bo.id] = 1;
           if (!bo.acted) errs.push('builder not busy ' + bo.n + ' @' + jb.n);
@@ -48,7 +49,13 @@ function invariants() {
         }
       }
     }
-    for (i = 0; i < G.officers.length; i++) { var po = G.officers[i]; if (po.job && jobOf(po) && !jobs[po.id]) errs.push('job without facility ' + po.n); }
+    for (i = 0; i < G.officers.length; i++) {
+      var po = G.officers[i], pj = po.job && jobOf(po);
+      if (pj && pj.tech) {                                         // v0.36: 연구 담당 — 묶여 있어야 하고(행동 완료), 공사를 함께 맡지 않는다. (담당이 떠나도 연구는 이어진다 — jobOf 가 그 일을 풀어 준다)
+        if (!po.acted) errs.push('researcher not busy ' + po.n);
+        if (jobs[po.id]) errs.push('researcher also builds ' + po.n);
+      } else if (pj && !jobs[po.id]) errs.push('job without facility ' + po.n);
+    }
   }
   for (i = 0; i < G.officers.length; i++) {
     var p = G.officers[i];

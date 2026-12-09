@@ -309,16 +309,20 @@ function aiTies(f) {
   return 0;
 }
 /* v0.31: 기술 연구 — aiFrom 턴부터, 정해진 차례로, 그 시설이 있는 도시의 금이 값의 aiGold 배 이상일 때. 하나를 마치면 aiGap 턴을 쉰다 */
+function aiTechWho(b, t) {                                           // 그 도시에서 연구를 맡길 사람: 자격이 되는 쉬는 무장(군주 말고) 가운데 싸움에 가장 덜 쓰이는 사람
+  var os = idleOfficers(b).filter(function (o) { return !isLord(o) && techFit(o, t); }).sort(function (x, y) { return (x.ldr + x.war) - (y.ldr + y.war) || x.id - y.id; });
+  return os.length ? os[0] : null;
+}
 function aiTech(f) {
   var T = techOf(f); if (T.cur || G.turn < TECH_K.aiFrom || G.factions[f].ap < AP.develop + 20) return 0;
   var last = 0, k; for (k in T.done) if (T.done[k] > last) last = T.done[k];
   if (last && G.turn < last + TECH_K.aiGap) return 0;
   for (var i = 0; i < TECH_K.aiOrder.length; i++) {
     var t = techDef(TECH_K.aiOrder[i]); if (T.done[t.id] || (t.need && !T.done[t.need])) continue;
-    var bs = aiCities(f).filter(function (b) { return hasFac(b, t.fac) && b.gold >= t.gold * TECH_K.aiGold; });
+    var bs = aiCities(f).filter(function (b) { return b.gold >= t.gold * TECH_K.aiGold && !techErr(f, t.id, b) && aiTechWho(b, t); });      // v0.36: 시설의 레벨 · 맡을 무장까지 본다
     if (!bs.length) continue;
     bs.sort(function (x, y) { return y.gold - x.gold || x.id - y.id; });
-    return cmdResearch(bs[0], t.id).ok ? 1 : 0;
+    return cmdResearch(bs[0], t.id, aiTechWho(bs[0], t).id).ok ? 1 : 0;
   }
   return 0;
 }
@@ -373,14 +377,11 @@ function aiInternal(f) {
       var rdev = cmdDevelop(b, pi, type, os.slice(0, Math.min(nOff <= 5 ? 1 : 2, os.length)).map(function (x) { return x.id; }));
       if (rdev.ok) building++; else break;
     }
-    // 흡수합병: 부지가 다 찼으면 붙어 있는 같은 시설을 합친다
-    if (F.ap >= AP.merge + 10 && b.gold >= COST.merge * 2 + 200 && !b.plots.some(function (p) { return !p.fac; })) {
-      for (var mp = 0; mp < b.plots.length; mp++) {
-        var mc = mergeCandidates(b, mp);
-        if (!mc.length) continue;
-        os = idle(); if (os.length) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdMerge(b, mp, mc[0], [os[0].id]); }
-        break;
-      }
+    // v0.36(16) 시설 올리기: 부지가 다 찼으면 금이 넉넉할 때 한 채씩 올린다(시장 · 농장 먼저, 낮은 레벨부터) — 0.35 까지는 흡수합병
+    if (F.ap >= AP.develop + 10 && !b.plots.some(function (p) { return !p.fac; }) && !b.plots.some(function (p) { return p.fac && p.fac.up; })) {
+      var ups = []; for (var mp = 0; mp < b.plots.length; mp++) { var uf = b.plots[mp].fac; if (uf && !upgradeErr(b, mp) && b.gold >= UP_COST[uf.lv] + 300) ups.push(mp); }
+      ups.sort(function (x, y) { var fx = b.plots[x].fac, fy = b.plots[y].fac, px = fx.t === 'market' || fx.t === 'farm' ? 0 : 1, py = fy.t === 'market' || fy.t === 'farm' ? 0 : 1; return px - py || fx.lv - fy.lv || x - y; });
+      if (ups.length) { os = idle(); if (os.length) { os.sort(function (a, c2) { return c2.pol - a.pol; }); cmdUpgrade(b, ups[0], [os[0].id]); } }
     }
     // 징병
     var cap = Math.min(45000, 10000 + baseOfficers(b).length * 3500);

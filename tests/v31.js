@@ -388,7 +388,7 @@ if (!only || only === 'C') {
 }
 
 if (!only || only === 'D') {
-  console.log('D 기술 연구와 상위 병종(32)');
+  console.log('D 기술 연구와 상위 병종(34)');
   const a = run(mk(), PRE + `
     var out = {};
     newGame(0, 11); G.aiOnly = false;
@@ -400,12 +400,19 @@ if (!only || only === 'D') {
     hb.gold = 500; out.errGold = techErr(me, 'xbow', hb); hb.gold = 20000; G.factions[me].ap = 200;
     out.errNeed = techErr(me, 'rep', hb); out.hasSm = !!hasFac(hb, 'smithy'); out.errFac = techErr(me, 'armor', hb); out.errGate = techErr(me, 'xbow', G.bases.filter(function (b) { return b.kind !== 'city'; })[0]);
     out.name0 = typeName(me, 'bow');
-    var r = cmdResearch(hb, 'xbow'); out.start = { ok: r.ok, turns: r.turns, gold: 20000 - hb.gold, ap: 200 - G.factions[me].ap, cur: techOf(me).cur.id, has: techHas(me, 'xbow') };
+    /* v0.36: 맡을 무장을 골라야 한다(지력이나 정치 70 이상) — 끝날 때까지 묶인다 */
+    var tx = techDef('xbow'), fit = idleOfficers(hb).filter(function (o) { return !isLord(o) && techFit(o, tx); })[0], unfit = idleOfficers(hb).filter(function (o) { return !isLord(o) && !techFit(o, tx); })[0];
+    if (!fit) { fit = idleOfficers(hb).filter(function (o) { return !isLord(o); })[0]; fit.int = 75; }
+    if (!unfit) { unfit = idleOfficers(hb).filter(function (o) { return !isLord(o) && o !== fit; })[0]; unfit.int = 50; unfit.pol = 50; }
+    out.errWho = [cmdResearch(hb, 'xbow').msg || '', cmdResearch(hb, 'xbow', unfit.id).msg || '', techWho(tx), techWho(techDef('rep'))]; var fm0 = fit.merit;
+    var r = cmdResearch(hb, 'xbow', fit.id); out.start = { ok: r.ok, turns: r.turns, gold: 20000 - hb.gold, ap: 200 - G.factions[me].ap, cur: techOf(me).cur.id, has: techHas(me, 'xbow'), job: !!(jobOf(fit) && jobOf(fit).tech && jobOf(fit).tech.id === 'xbow'), acted: fit.acted, busy: idleOfficers(hb).indexOf(fit) < 0 };
     out.errBusy = techErr(me, 'pike', hb); out.errSame = techErr(me, 'xbow', hb);
     /* 차례가 올 때마다 나아간다 */
     var n = 0; while (techOf(me).cur && n < 40) { phaseStart(me); n++; }
     out.done = { n: n, has: techHas(me, 'xbow'), name: typeName(me, 'bow'), other: typeName(en, 'bow'), log: G.log.some(function (l) { return /강노.*연구해 냈다/.test(l.t || l.text || ''); }), ev: EVQ.some(function (e) { return e.t === 'news' && /강노 연구를 마쳤습니다/.test(e.text); }) };
-    out.errDone = techErr(me, 'xbow', hb); out.rep = techErr(me, 'rep', hb);
+    out.freed = { job: !jobOf(fit), idle: idleOfficers(hb).indexOf(fit) >= 0, merit: fit.merit - fm0 };
+    out.errDone = techErr(me, 'xbow', hb); out.repLv = techErr(me, 'rep', hb);      /* v0.36: 2단계는 대장간 Lv2 부터 */
+    hb.plots.forEach(function (p) { if (p.fac && p.fac.t === 'smithy' && p.fac.done) p.fac.lv = 2; }); out.rep = techErr(me, 'rep', hb);
     /* 효과: 곱 */
     function duo(ta, td, fa, fd) { clearU(); var P = pair('p', 'p'), A = lead(fa), D = G.officers.filter(function (o) { return o.f === fd && o.st === 'active' && !isLord(o) && o.unit === null && o !== A; })[0]; A.sk = D.sk = ''; var u = mkU(fa, ta, P[0][0], P[0][1], 6000, A), d = mkU(fd, td, P[1][0], P[1][1], 6000, D); return [u, d]; }
     function base(ta, td, fa, fd) { var X = duo(ta, td, fa, fd); return dmgBase(X[0], X[1], 1, false); }
@@ -439,17 +446,20 @@ if (!only || only === 'D') {
     G.factions.forEach(function (F) { delete F.tech; }); out.old = { has: techHas(me, 'xbow'), name: typeName(me, 'bow'), tick: techTick(me), mul: techMul({ type: 'bow', f: me }, { type: 'sword', f: en }) };
     /* AI */
     newGame(0, 11); G.aiOnly = false; var f2 = 2, c2 = facCities(f2)[0]; c2.gold = 9000; G.factions[f2].ap = 200; if (!hasFac(c2, 'smithy')) fac(c2, 'smithy');
+    out.aiWho0 = !!aiTechWho(c2, techDef('xbow')); if (!out.aiWho0) { var w2 = idleOfficers(c2).filter(function (o) { return !isLord(o); })[0]; w2.pol = 75; }      /* v0.36: 맡을 사람이 있어야 시작한다 */
     G.turn = 10; out.aiEarly = aiTech(f2); G.turn = 40; out.ai = aiTech(f2); out.aiCur = techOf(f2).cur ? techOf(f2).cur.id : ''; out.aiAgain = aiTech(f2); out.aiGold = 9000 - c2.gold;
-    var c3 = facCities(3)[0]; c3.gold = 3000; G.factions[3].ap = 200; if (!hasFac(c3, 'smithy')) fac(c3, 'smithy'); facCities(3).forEach(function (b) { if (b !== c3) b.gold = 0; }); out.aiPoor = aiTech(3);
+    var c3 = facCities(3)[0]; c3.gold = 7000; G.factions[3].ap = 200; if (!hasFac(c3, 'smithy')) fac(c3, 'smithy'); facCities(3).forEach(function (b) { if (b !== c3) b.gold = 0; }); out.aiPoor = aiTech(3);
     /* 하나를 마치면 aiGap 턴을 쉰다 */
     var T2 = techOf(f2), n2 = 0; while (T2.cur && n2++ < 40) { G.turn++; techTick(f2); } out.aiDoneAt = T2.done.xbow; out.aiGapK = TECH_K.aiGap;
     c2.gold = 20000; G.factions[f2].ap = 200; if (!hasFac(c2, 'stable')) fac(c2, 'stable');
     G.turn = out.aiDoneAt + TECH_K.aiGap - 1; out.aiRest = aiTech(f2); G.turn = out.aiDoneAt + TECH_K.aiGap; out.aiNext = aiTech(f2); out.aiNextCur = techOf(f2).cur ? techOf(f2).cur.id : '';
     return out;`);
-  ok(a.n === 6 && a.name0 === '노병', `연구 ${a.n}가지: ${a.names.join(' · ')}`);
+  ok(a.n === 10 && a.name0 === '노병', `연구 ${a.n}가지(v0.36: 다섯 병종 모두 두 단계): ${a.names.join(' · ')}`);
+  ok(/맡을 무장/.test(a.errWho[0]) && /70 이상/.test(a.errWho[1]) && a.errWho[2] === 70 && a.errWho[3] === 80, `맡을 무장(v0.36): ${a.errWho[0]} / ${a.errWho[1]} — 2단계는 ${a.errWho[3]} 이상`);
   ok(/금이 부족/.test(a.errGold) && /먼저 강노/.test(a.errNeed) && (a.hasSm ? true : true) && /마구간/.test(a.errFac) && /도시에서/.test(a.errGate), `조건: ${a.errGold} / ${a.errNeed} / ${a.errFac}`);
-  ok(a.start.ok && a.start.turns === 12 && a.start.gold === 2000 && a.start.ap === 20 && a.start.cur === 'xbow' && !a.start.has && /다른 연구/.test(a.errBusy) && /연구하고 있습니다/.test(a.errSame), '시작: 금 2,000 · 행동력 20 · 120일 — 한 번에 하나만');
-  ok(a.done.n === 12 && a.done.has && a.done.name === '강노병' && a.done.other === '노병' && a.done.log && a.done.ev && /이미 마친/.test(a.errDone) && a.rep === '', `12턴 뒤에 끝나고 우리 노병은 강노병이 된다(남의 노병은 그대로) — 다음 단계(연노)가 열린다`);
+  ok(a.start.ok && a.start.turns === 12 && a.start.gold === 6000 && a.start.ap === 20 && a.start.cur === 'xbow' && !a.start.has && /다른 연구/.test(a.errBusy) && /연구하고 있습니다/.test(a.errSame), '시작: 금 6,000(v0.36 — 0.35 까지 2,000) · 행동력 20 · 120일 — 한 번에 하나만');
+  ok(a.start.job && a.start.acted && a.start.busy && a.freed.job && a.freed.idle && a.freed.merit === 90, '맡은 무장은 끝날 때까지 묶였다가 풀려난다(공적: 맡을 때 +30 · 마칠 때 +60)');
+  ok(a.done.n === 12 && a.done.has && a.done.name === '강노병' && a.done.other === '노병' && a.done.log && a.done.ev && /이미 마친/.test(a.errDone) && /대장간 Lv2 이상/.test(a.repLv) && a.rep === '', `12턴 뒤에 끝나고 우리 노병은 강노병이 된다(남의 노병은 그대로) — 다음 단계(연노)는 대장간 Lv2 부터 열린다(${a.repLv})`);
   const near = (x, y) => Math.abs(x - y) < 0.001;
   ok(near(a.xbow, 1.10) && near(a.xbowEnemy, 1), `강노: 노병의 피해 ×${a.xbow.toFixed(2)}`);
   ok(near(a.armor, 0.90) && near(a.pikeA, 1.10) && near(a.pikeD, 0.90) && near(a.pikeOther, 1) && near(a.shield, 0.75) && near(a.shieldMelee, 1), `기갑 ×${a.armor.toFixed(2)} · 장창 ×${a.pikeA.toFixed(2)} / ×${a.pikeD.toFixed(2)}(기병이 아니면 그대로) · 큰방패 ×${a.shield.toFixed(2)}(노병이 아니면 그대로)`);
@@ -458,7 +468,7 @@ if (!only || only === 'D') {
   ok(a.treb.ok && a.treb.dur === Math.round(a.treb.full * 0.6) && a.treb.counter === 0 && a.treb.lost === 0, `두 칸 밖에서 치면 내구 피해 0.6배(${a.treb.dur} / ${a.treb.full}) · 반격 없음 ${a.treb.why}`);
   ok(a.rt.has && a.rt.cur === 'pike5', '저장하고 불러와도 그대로다(마친 것 · 하던 것)');
   ok(!a.old.has && a.old.name === '노병' && a.old.tick === null && a.old.mul === 1, '옛 저장(연구가 없다)에서도 그대로 돈다');
-  ok(a.aiEarly === 0 && a.ai === 1 && a.aiCur === 'xbow' && a.aiAgain === 0 && a.aiGold === 2000 && a.aiPoor === 0, 'AI 는 36턴부터, 금이 값의 두 배 이상일 때, 한 번에 하나씩 연구한다');
+  ok(a.aiEarly === 0 && a.ai === 1 && a.aiCur === 'xbow' && a.aiAgain === 0 && a.aiGold === 6000 && a.aiPoor === 0, 'AI 는 36턴부터, 금이 값의 1.25배(7,500 — v0.36) 이상일 때, 한 번에 하나씩 연구한다(금 7,000 이면 하지 않는다)');
   ok(a.aiDoneAt === 52 && a.aiGapK === 18 && a.aiRest === 0 && a.aiNext === 1 && a.aiNextCur === 'armor', `AI 는 하나를 마치면(${a.aiDoneAt}턴) ${a.aiGapK}턴을 쉰 뒤에 다음 것(${a.aiNextCur})을 시작한다`);
 }
 

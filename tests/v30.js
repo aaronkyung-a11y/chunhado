@@ -133,13 +133,26 @@ ok(c2.miss[0] === false && c2.miss[1] === 0 && c2.miss[2] && c2.refl[0] === true
 ok(c3.alone === 0 && c3.can && c3.victim && c3.p === c3.want && !c3.statused, '이간: 곁에 제 편이 선 적 부대에게만 쓴다(혼란 · 위보 중인 부대에는 못 쓴다) · 성공률 ' + c3.p);
 ok(c3.hit.success && c3.hit.victim && c3.hit.lostQ === c3.hit.dmg && c3.hit.dmg > c3.hit.base * 0.9 && c3.hit.dmg < c3.hit.base * 1.1 && c3.hit.lostT === 0 && c3.hit.mine === 0 && c3.hit.mor[0] === 8 && c3.hit.mor[1] === 8 && c3.hit.vc[0] === c3.hit.vc[2], '이간이 통하면 속은 부대가 곁의 제 편을 친다(' + c3.hit.dmg + ' — 통상 공격의 0.8배 ' + c3.hit.base + ') · 두 부대 기력 −8 · 나는 다치지 않는다');
 
-console.log('D 관직 · 태수 · 군단장(17)');
+console.log('D 관직 · 태수 · 군단장(18)');
 const d = run(mk(), PRE + `
-  var out = { ranks: RANKS.length, names: [0, 399, 400, 1234, 4799, 4800, 99999].map(function (m) { return rankName({ merit: m }); }), next: [rankNext({ merit: 1234 }), rankNext({ merit: 5000 })] };
-  /* 지휘 한도: 0.29 의 셈과 같은가 */
+  /* v0.36: 품계는 교위(3)까지만 공적대로 오르고 그 위는 임명받는 자리다(군주는 공적대로). 줄기가 둘이다 — 무관 · 문관 */
+  G.officers.forEach(function (o) { rankSet(o, 0); });               // 새 판에서 저절로 앉힌 자리를 모두 비우고 본다
+  var mil = { merit: 0, ldr: 80, war: 80, int: 40, pol: 40, f: -1 }, civ = { merit: 0, ldr: 40, war: 40, int: 80, pol: 80, f: -1 }, L0 = off(G.factions[me].lord), keepL = L0.merit;
+  function nm(o, m) { o.merit = m; return rankName(o); }
+  var out = { ranks: RANKS.length, civs: RANKS_CIV.length, names: [0, 399, 400, 1234, 4799, 4800, 99999].map(function (m) { return nm(mil, m); }), cnames: [0, 400, 1234, 99999].map(function (m) { return nm(civ, m); }),
+    lnames: [1234, 4799, 4800, 99999].map(function (m) { return nm(L0, m); }), ltr: trackOf(L0) };
+  mil.merit = 1234; var n1 = rankNext(mil); mil.merit = 5000; var n2 = rankNext(mil); L0.merit = 5000; var n3 = rankNext(L0); L0.merit = keepL;
+  out.next = [n1, n2, n3];
+  /* 지휘 한도: 임명받은 자리가 없을 때 — 군주는 0.29 의 셈 그대로, 다른 무장은 교위까지의 몫만 */
   var bad = 0, n = 0; G.officers.forEach(function (o) { [0, 399, 400, 1234, 2000, 4799, 4800, 9000].forEach(function (m) { var keep = o.merit; o.merit = m;
-    var old = 4000 + (o.ldr >= 90 ? 2000 : o.ldr >= 80 ? 1000 : o.ldr >= 70 ? 500 : 0) + (isLord(o) ? 3000 : 0) + Math.min(6000, Math.floor(m / 400) * 500); n++; if (cmdCap(o) !== old) bad++; o.merit = keep; }); });
+    var old = 4000 + (o.ldr >= 90 ? 2000 : o.ldr >= 80 ? 1000 : o.ldr >= 70 ? 500 : 0) + (isLord(o) ? 3000 : 0) + (isLord(o) ? Math.min(6000, Math.floor(m / 400) * 500) : Math.min(RANK_FREE, Math.floor(m / 400)) * 500); n++; if (cmdCap(o) !== old) bad++; o.merit = keep; }); });
   out.cap = [n, bad];
+  /* 임명: 무관의 자리는 지휘 한도를 올리고, 문관의 자리는 올리지 않는다 */
+  var mine = G.officers.filter(function (o) { return o.f === me && o.st === 'active' && !isLord(o); }), am = mine[0], ac = mine[1];
+  am.merit = 4000; ac.merit = 4000; var cm0 = cmdCap(am), cc0 = cmdCap(ac), lm0 = am.ldr, ic0 = ac.int;
+  var r1 = cmdAppoint(am.id, 8, 'm'), r2 = cmdAppoint(ac.id, 8, 'c');
+  out.app = { ok: [r1.ok, r2.ok], names: [rankName(am), rankName(ac)], cap: [cmdCap(am) - cm0, cmdCap(ac) - cc0], ldr: am.ldr - lm0, int: ac.int - ic0, bonus: RANK_BONUS[8], capM: (am.ldr >= 90) !== (lm0 >= 90) || (am.ldr >= 80) !== (lm0 >= 80) || (am.ldr >= 70) !== (lm0 >= 70) };
+  cmdAppoint(am.id, 0); cmdAppoint(ac.id, 0); out.app.back = [am.ldr - lm0, ac.int - ic0, cmdCap(am) - cm0, cmdCap(ac) - cc0];
   /* 작위: 도시 수 */
   var cities = G.bases.filter(function (b) { return b.kind === 'city'; }), own0 = cities.map(function (b) { return b.owner; }), mineC = facCities(me)[0];
   function withN(k) { cities.forEach(function (b, i) { b.owner = own0[i] === me ? me : (own0[i] === me ? me : own0[i]); }); var got = facCities(me).length, i = 0; while (got < k && i < cities.length) { if (cities[i].owner !== me) { cities[i].owner = me; got++; } i++; } var t = titleOf(me); cities.forEach(function (b, i) { b.owner = own0[i]; }); return t; }
@@ -182,8 +195,11 @@ const d2 = run(mk(), `newGame(4, 4242); G.aiOnly = false;
   out.dep = [u ? u.morale : -1, u2 ? u2.morale : -1, u ? u.corps === cp.id : false];
   return out;`);
 dump.d = d; dump.d2 = d2;
-ok(d.ranks === 13 && d.names.join() === '무관,무관,사마,교위,거기장군,대장군,대장군' && d.next[0].name === '중랑장' && d.next[0].need === 366 && d.next[1] === null, '관직: 공적 400 마다 한 품계(무관 → 사마 → … → 대장군) — 공적 1,234 는 교위, 다음 중랑장까지 366');
-ok(d.cap[1] === 0 && d.cap[0] > 3000, '지휘 한도는 0.29 까지의 셈과 같은 값이다(무장 ' + (d.cap[0] / 8) + '명 × 공적 여덟 가지 — 어긋남 ' + d.cap[1] + ')');
+ok(d.ranks === 13 && d.civs === 13 && d.names.join() === '무관,무관,사마,교위,교위,교위,교위' && d.cnames.join() === '서좌,주부,공조,공조' && d.lnames.join() === (d.ltr === 'm' ? '교위,거기장군,대장군,대장군' : '공조,사도,승상,승상') && d.next[0].name === '중랑장' && d.next[0].need === 366 && d.next[0].seat === true && d.next[1].need === 0 && d.next[2] === null,
+  '관직(v0.36): 공적 400 마다 한 품계이되 교위 · 공조(3)까지만 저절로 오른다 — 무관 ' + d.names.join(' ') + ' · 문관 ' + d.cnames.join(' ') + ' · 군주는 공적대로(' + d.lnames.join(' ') + ') · 공적 1,234 는 다음 중랑장까지 366(임명받는 자리)');
+ok(d.cap[1] === 0 && d.cap[0] > 3000, '지휘 한도: 임명받은 자리가 없으면 군주는 0.29 의 셈 그대로, 다른 무장은 교위까지의 몫만(무장 ' + (d.cap[0] / 8) + '명 × 공적 여덟 가지 — 어긋남 ' + d.cap[1] + ')');
+ok(d.app.ok.join() === 'true,true' && d.app.names.join() === '정로장군,시중' && d.app.ldr === d.app.bonus && d.app.int === d.app.bonus && d.app.cap[1] === 0 && (d.app.capM || d.app.cap[0] === 5 * 500) && d.app.back.join() === '0,0,0,0',
+  '임명(v0.36): 무관 자리(정로장군)는 지휘 한도 +' + d.app.cap[0] + ' · 통솔 +' + d.app.ldr + ', 문관 자리(시중)는 지휘 한도 그대로 · 지력 +' + d.app.int + ' — 해임하면 모두 되돌아간다');
 ok(d.titles.join() === '태수,자사,자사,주목,주목,공,공,왕,왕,황제,황제', '군주의 작위는 도시 수를 따른다(1 태수 · 2 자사 · 4 주목 · 7 공 · 12 왕 · 20 황제)');
 ok(d.lord[0] && d.lord[1] && d.lord[2] === false, '군주가 머무는 성은 군주가 다스린다(다른 사람을 임명할 수 없다)');
 ok(d.auto[0] && d.auto[1] && d.auto[2] === false, '임명하지 않으면 통솔 + 정치가 가장 높은 무장이 태수다(0.29 까지의 표시와 같다)');

@@ -146,15 +146,15 @@ def steps(pg):
     mg = pg.evaluate('''() => { var b = G.bases[baseByName("업")], i, j;
       for (i = 0; i < b.plots.length; i++) for (j = 0; j < b.plots.length; j++) { if (i === j || b.plots[i].fac || b.plots[j].fac) continue;
         b.plots[i].fac = { t: 'market', lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; b.plots[j].fac = { t: 'market', lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP };      // v0.18: 조폐는 레벨이 없어 합칠 수 없다 → 시장으로
-        if (mergeCandidates(b, i).length) { syncScene(); refreshSheet(); return [i, j]; }
+        if (mergeCandidates(b, i).length) { b.gold = Math.max(b.gold, 2000); syncScene(); refreshSheet(); return [i, j]; }
         b.plots[i].fac = null; b.plots[j].fac = null; }
       return null; }''')
     if mg:
         tap(pg, '#sheet .row[data-a=plot][data-v="%d"]' % mg[0]); s = st(pg); t1 = s['modal']; check('시설 창(시장)', s['modal'] is not None, s)
-        tap(pg, '#modal [data-a=merge]'); s = st(pg); check('흡수합병 → 담당 무장 표가 그 위에', s['modal'] and '흡수합병' in s['modal'] and s['depth'] == 1, s)
+        tap(pg, '#modal [data-a=up]'); s = st(pg); check('레벨 올리기(v0.36 — 0.35 까지 흡수합병) → 담당 무장 표가 그 위에', s['modal'] and '올리기' in s['modal'] and s['depth'] == 1, s)
         X(pg); s = st(pg); check('담당 무장 표 × → 시설 창으로', s['modal'] == t1, s)
         X(pg); s = st(pg); check('시설 창 × → 거점 창 시설 탭', s['modal'] is None and s['tab'] == 'fac', s)
-    else: NOTE.append('흡수합병: 이웃한 빈 부지 두 곳을 찾지 못해 건너뜀')
+    else: NOTE.append('레벨 올리기: 이웃한 빈 부지 두 곳을 찾지 못해 건너뜀')
 
     reset(pg)
     fo = pg.evaluate('''() => { var b = G.bases[baseByName("업")], o = G.officers.filter(function (x) { return x.st === 'hidden'; })[0]; o.st = 'free'; o.loc = b.id; o.f = -1; return o.n; }''')

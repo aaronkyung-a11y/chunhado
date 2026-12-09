@@ -98,7 +98,7 @@ def steps(pg):
     ok(pg.evaluate('!ocardOn() && !!MODAL'), 'Esc 는 카드부터 닫는다(창은 남는다)'); pg.evaluate('closeDialog()')
     ok(pg.evaluate('(() => { ocardOpen(off(UMAP[T.d].off[0])); var r = appBack(); var a = [r, ocardOn()]; return a; })()') == [True, False], '휴대폰의 뒤로: 카드부터 닫는다')
     # 무장을 고르는 표에서: 얼굴 = 카드, 줄 = 고르기. 고른 것은 그대로 남는다
-    pg.evaluate('() => { clearSel(); selectBase(G.bases[T.b]); }'); pg.wait_for_timeout(400)
+    pg.evaluate('() => { var b = G.bases[T.b]; if (typeof draftCap === "function") b.troops = Math.min(b.troops, draftCap(b) - 5000); clearSel(); selectBase(b); }'); pg.wait_for_timeout(400)      # v0.36(2): 병력이 한도에 차 있으면 징병 창이 열리지 않는다
     tapsel(pg, '#sheet .cmd[data-a=draft]'); pg.wait_for_timeout(400)
     rows = pg.evaluate('''() => Array.prototype.map.call(document.querySelectorAll('#modal .tr'), function (r) { var c2 = r.querySelector('.c-2'), sk = c2 ? c2.querySelector('.sk2') : null, id = +r.getAttribute('data-v'), o = off(id);
       return { n: o.n, sk: o.sk, ap: c2 ? c2.querySelectorAll('.ap5 > span').length : 0, apt: c2 ? Array.prototype.map.call(c2.querySelectorAll('.ap5 b'), function (b) { return b.textContent; }).join('') : '', real: o.apt, skTx: sk ? sk.textContent : '', gist: SKILL_TAG[o.sk] || '', h: r.offsetHeight, fit: r.scrollWidth <= r.clientWidth + 1, oid: r.querySelector('.por').getAttribute('data-oid') == id }; })''')
@@ -255,16 +255,16 @@ def more(pg):
     rows = pg.evaluate('Array.from(document.querySelectorAll("#sheet .row[data-a=plot]")).map(function (r) { return r.querySelector(".nm").textContent.replace(/^\\d+/, "") + " | " + r.querySelector(".ds").textContent + " | " + (r.querySelector(".rt") ? r.querySelector(".rt").textContent : ""); })')
     print('  시설 줄:', rows); B.shot(pg, 'g1_fac_rows', 200)
     ok(sum(1 for r in rows if r.startswith('조폐 | 옆 시장의 수입 +50% | ')) == 2 and any(r.startswith('곡창 | 옆 농장의 수입 +50%') for r in rows) and sum(1 for r in rows if r.startswith('공방 | 충차 생산 | ')) == 2, '조폐 · 곡창 · 공방의 줄에는 레벨이 없다')
-    ok(any(r.startswith('시장 Lv2 | 금 +') for r in rows) and not any('합병 가능' in r for r in rows if not r.startswith('시장')), '시장은 전처럼 Lv2 — 붙어 있는 조폐 둘에도 "합병 가능"이 뜨지 않는다')
+    ok(any(r.startswith('시장 Lv2 | 금 +') for r in rows) and not any(('합병 가능' in r or '올릴 수 있음' in r) for r in rows if not r.startswith('시장')), '시장은 전처럼 Lv2 — 조폐 · 곡창 · 공방의 줄에는 "올릴 수 있음"(0.35 까지 "합병 가능")이 뜨지 않는다')
     pg.evaluate('([i]) => flowFacility(G.bases[T.b], i)', [fc['mint']]); pg.wait_for_timeout(400)
-    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=merge]"), !!m.querySelector("[data-a=demo]"), m.querySelector(".note.nolv") ? m.querySelector(".note.nolv").textContent : ""]; })()')
-    ok('Lv' not in d[0] and '조폐' in d[0] and not d[1] and d[2] and '조폐는 레벨이 없는 시설입니다' in d[3], '조폐의 창: 레벨도 흡수합병 단추도 없다 [%s | %s]' % (d[0], d[3])); B.shot(pg, 'g2_mint', 150)
+    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=up]"), !!m.querySelector("[data-a=demo]"), m.querySelector(".note.nolv") ? m.querySelector(".note.nolv").textContent : ""]; })()')
+    ok('Lv' not in d[0] and '조폐' in d[0] and not d[1] and d[2] and '조폐는 레벨이 없는 시설입니다' in d[3], '조폐의 창: 레벨도 [레벨 올리기] 단추도 없다 [%s | %s]' % (d[0], d[3])); B.shot(pg, 'g2_mint', 150)
     pg.evaluate('closeDialog()'); pg.evaluate('([i]) => flowFacility(G.bases[T.b], i)', [fc['ws']]); pg.wait_for_timeout(300)
-    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=merge]"), (m.querySelector(".fcn") || {}).textContent || ""]; })()')
+    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=up]"), (m.querySelector(".fcn") || {}).textContent || ""]; })()')
     ok('Lv' not in d[0] and not d[1] and '하나면 충분합니다' in d[2], '공방의 창: 레벨이 없고, 둘이면 하나는 쓸모없다고 알린다 [%s]' % d[2])
     pg.evaluate('closeDialog()'); pg.evaluate('([i]) => flowFacility(G.bases[T.b], i)', [fc['market']]); pg.wait_for_timeout(300)
-    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=merge]")]; })()')
-    ok('시장 Lv2' in d[0] and d[1], '시장의 창은 전처럼 레벨과 흡수합병 단추가 있다'); pg.evaluate('closeDialog()')
+    d = pg.evaluate('(() => { var m = $("modal"); return [m.querySelector(".dlg-h h2").textContent, !!m.querySelector("[data-a=up]")]; })()')
+    ok('시장 Lv2' in d[0] and d[1], '시장의 창에는 레벨과 [레벨 올리기] 단추(v0.36 — 0.35 까지 흡수합병)가 있다'); pg.evaluate('closeDialog()')
     # ---------- 11-2. 행군: 먼 땅을 누르면 곧바로 ----------
     pg.evaluate(RESET); pg.wait_for_timeout(300)
     pg.evaluate('() => { selectUnit(UMAP[T.a], true); }'); pg.wait_for_timeout(300)

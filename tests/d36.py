@@ -275,9 +275,9 @@ def steps2(pg):
     ok(fin['shown'] == str(a[3]) and fin['x'] is None and fin['held'] == [0, 0] and fin['done'] and '우리 거점을 잃었습니다' in fin['cap'], '함락 장면("우리 거점을 잃었습니다")이 나온 뒤에 새 주인의 빛깔이 되고, 붙잡아 둔 것이 남지 않는다')
 
 def steps3(pg):
-    """④ 합병 — 이각(홍농)으로."""
+    """④ 레벨 올리기(v0.36 — 0.35 까지 합병) — 이각(홍농)으로."""
     B.start(pg, 0)
-    print('④ 합병 — 홍농의 붙어 있는 두 농장')
+    print('④ 레벨 올리기 — 홍농의 붙어 있는 두 농장')
     r = pg.evaluate('''() => { newGame(15, 3); G.aiOnly = false; syncScene(); refreshHud(); clearSel(); talkHide(); UI.talk = false; G.factions[15].ap = 250;
       var hn = G.bases[baseByName('홍농')], ia = PAT[K(113, 97)].i, ib = PAT[K(114, 98)].i; hn.gold = 9000;
       hn.plots.forEach(function (p) { p.fac = null; }); [ia, ib].forEach(function (i) { hn.plots[i].fac = { t: 'farm', lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; });
@@ -285,14 +285,14 @@ def steps3(pg):
       syncScene(); selectBase(hn, false, 'fac'); flowFacility(hn, ia); window.T = { b: hn.id, ia: ia, ib: ib };
       return { owner: hn.owner, idle: idleOfficers(hn).length, cand: mergeCandidates(hn, ia) }; }''')
     pg.wait_for_timeout(900)
-    btn = pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('흡수합병') >= 0; })[0]; return m ? [m.className, m.textContent, m.getAttribute('data-a')] : null; }''')
+    btn = pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('레벨 올리기') >= 0; })[0]; return m ? [m.className, m.textContent, m.getAttribute('data-a')] : null; }''')
     print('     ', r, btn); B.shot(pg, 'f1_merge', 100)
-    ok(r['cand'] == [pg.evaluate('T.ib')] and btn and 'off' not in btn[0] and '인접한 같은 시설 필요' not in btn[1], '(113,97) · (114,98)의 두 농장: [흡수합병]이 켜져 있다 — %s' % (btn[1] if btn else btn))
+    ok(r['cand'] == [pg.evaluate('T.ib')] and btn and 'off' not in btn[0] and btn[2] == 'up' and '금 400' in btn[1], '(113,97) · (114,98)의 두 농장: [레벨 올리기]가 켜져 있다(옆 시설이 없어도 된다 — v0.36) — %s' % (btn[1] if btn else btn))
     if btn and btn[2]:
-        pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('흡수합병') >= 0; })[0]; m.click(); }'''); pg.wait_for_timeout(600)
+        pg.evaluate('''() => { var bs = [].slice.call(document.querySelectorAll('#sheet .cmd, #modal .cmd, #sheet .act, #modal .act')), m = bs.filter(function (b) { return b.textContent.indexOf('레벨 올리기') >= 0; })[0]; m.click(); }'''); pg.wait_for_timeout(600)
         st = pg.evaluate('''() => { return { modal: !!MODAL, rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal .dlg-h h2') ? document.querySelector('#modal .dlg-h h2').textContent : '' }; }''')
         print('     ', st)
-        ok(st['modal'], '누르면 합병할 무장을 고르는 창이 열린다 [%s]' % st['h'])
+        ok(st['modal'] and '올리기' in st['h'], '누르면 맡을 무장을 고르는 창이 열린다 [%s]' % st['h'])
 
 class Rec:
     pass

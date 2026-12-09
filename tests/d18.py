@@ -142,7 +142,7 @@ def steps(pg):
     ok(want['adj']['market'] >= 1 and want['mint'][0] > 0 and C['mint'][2] == '금 +{:,}/월'.format(want['mint'][0]) and C['mint'][3] == '', '조폐 카드(시장 옆 칸): %s' % C['mint'][2])
     ok((C['granary'][2] == '옆에 농장 없음' and C['granary'][3] == 'no') if want['granary'][1] == 0 else C['granary'][2] == '병량 +{:,}/분기'.format(want['granary'][1]), '곡창 카드: %s [%s]' % (C['granary'][2], C['granary'][3]))
     for t, nm in [('barracks', '병영'), ('smithy', '대장간')]:
-        exp = ('옆 %s과 합병 가능' % nm, 'ok') if (want['lv'][t] and want['adj'][t]) else (('이미 있음 (Lv%d)' % want['lv'][t], 'warn') if want['lv'][t] else None)
+        exp = ('이미 있음 (Lv%d)' % want['lv'][t], 'warn') if want['lv'][t] else None      # v0.36: 흡수합병이 없어져 옆에 같은 시설이 있어도 '이미 있음'
         ok(exp is None or (C[t][2], C[t][3]) == exp, '%s 카드: %s [%s]' % (nm, C[t][2], C[t][3]))
     ok(C['stable'][2] == '군마 생산' and C['workshop'][2] == '충차 생산' and want['lv']['stable'] == 0, '없는 시설의 카드는 쓰임만: 마구간 [%s] · 공방 [%s]' % (C['stable'][2], C['workshop'][2]))
     ok(all(c[5].startswith('금 ') for c in d['cards']) and all(len(c[2]) <= 13 for c in d['cards']), '카드의 풀이는 한 줄(가장 긴 것 %d자)' % max(len(c[2]) for c in d['cards']))
