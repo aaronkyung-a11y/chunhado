@@ -185,7 +185,7 @@ def steps(pg):
     ok(v['depth'] == 1 and 'seeing' in v['app'] and v['fi'] == mg['pair'][0] and '올리기' in v['title'], '레벨 올리기: 담당 무장 표가 겹쳐 뜨고 고른 시설의 표시는 그대로 [%s]' % v['title'])
     tapsel(pg, '#modal [data-a=auto]'); pg.wait_for_timeout(300); tapsel(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
     aft = pg.evaluate('([a, b2]) => { var b = facCities(G.player)[0], f = b.plots[a].fac; return [f ? f.lv : 0, !!(f && f.up && f.up.by.length), !!b.plots[b2].fac, !!MODAL, 9000 - b.gold]; }', mg['pair'])
-    ok(aft == [1, True, True, False, 3000], '증축이 시작되고(아직 Lv1 · 담당이 묶인다 · 금 3,000 — v0.38), 옆의 시설은 그대로, 창은 닫혔다 %s' % aft)
+    ok(aft == [1, True, True, False, 400], '증축이 시작되고(아직 Lv1 · 담당이 묶인다 · 금 400 — v0.39 에서 0.37 의 값으로), 옆의 시설은 그대로, 창은 닫혔다 %s' % aft)
     pg.wait_for_timeout(2600); pg.evaluate('talkHide()')
     tapsel(pg, '#sheet .row[data-a=plot][data-v="%d"]' % mg['pair'][0]); pg.wait_for_timeout(900)
     tapsel(pg, '#modal [data-a=demo]'); pg.wait_for_timeout(350)

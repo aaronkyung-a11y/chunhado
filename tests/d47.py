@@ -127,8 +127,8 @@ def steps(pg):
     # 군주가 있는 성: 군주가 다스린다(임명 단추 없음)        — 직할 거점의 태수 줄은 [인재] 탭에 있다(창 맨 위에 두면 명령 단추가 밀려 내려간다 — d44)
     T0 = pg.evaluate('''() => { var b = G.bases[off(G.factions[G.player].lord).loc]; selectBase(b); var r = { top: !!document.querySelector('#sheet .note.govn'), tab: (document.querySelector('#sheet .tabs button.on') || {}).textContent }; return r; }''')
     ok(not T0['top'] and T0['tab'] == '내정', '직할 거점을 고르면 처음 탭(내정)에는 태수 줄이 없다 — 명령 단추가 밀리지 않는다')
-    V = pg.evaluate('''() => { var b = G.bases[off(G.factions[G.player].lord).loc]; gotoBase(b, 'men'); var n = document.querySelector('#sheet .note.govn'); return { t: n ? n.textContent : '', btn: !!document.querySelector('#sheet [data-a=gov]'), sub: document.querySelector('#sheet .sh-sub').textContent }; }''')
-    ok(V['t'].startswith('군주 ') and '수입' in V['t'] and '성의 방어' in V['t'] and not V['btn'], '군주가 머무는 성: "%s" — 임명 단추가 없다' % V['t'])
+    V = pg.evaluate('''() => { var b = G.bases[off(G.factions[G.player].lord).loc]; gotoBase(b, 'men'); var n = document.querySelector('#sheet .note.govn'); var gb = document.querySelector('#sheet .cmds [data-a=gov]'); return { t: n ? n.textContent : '', btn: !!gb, off: !!gb && gb.classList.contains('off'), inline: n ? n.querySelectorAll('button').length : -1, sub: document.querySelector('#sheet .sh-sub').textContent }; }''')
+    ok(V['t'].startswith('군주 ') and '수입' in V['t'] and '성의 방어' in V['t'] and V['btn'] and V['off'] and V['inline'] == 0, '군주가 머무는 성: "%s" — 명령 줄의 [태수] 단추가 흐리다(v0.39: 태수 줄의 작은 [임명] 단추는 없어졌다)' % V['t'])
     # 군주가 없는 내 성: 자동 → 임명 → 자동으로
     W0 = pg.evaluate('''() => { var me = G.player, L = off(G.factions[me].lord), home = G.bases[L.loc], b2 = G.bases.filter(function (b) { return b.kind === 'city' && b.owner !== me; }).sort(function (x, y) { return hdist(x.c, x.r, home.c, home.r) - hdist(y.c, y.r, home.c, home.r); })[0];
       baseOfficers(b2).forEach(function (o) { o.loc = G.bases.filter(function (x) { return x.owner === o.f && x.id !== b2.id; })[0] ? G.bases.filter(function (x) { return x.owner === o.f && x.id !== b2.id; })[0].id : o.loc; });
@@ -137,7 +137,7 @@ def steps(pg):
       return { id: b2.id, name: b2.n, t: n ? n.textContent : '', btn: !!document.querySelector('#sheet [data-a=gov]'), gov: g ? g.n : '', best: best.n, n: mv.length, inc: goldIncome(b2), in: n ? n.getBoundingClientRect().right <= innerWidth : false }; }''')
     pg.wait_for_timeout(400); B.shot(pg, '4_gov_auto', 200)
     print('    ', W0)
-    ok(W0['gov'] == W0['best'] and ('태수 ' + W0['gov'] + ' 자동') in W0['t'] and W0['btn'] and W0['in'], '군주가 없는 내 성: 통솔 + 정치가 가장 높은 %s 이(가) 태수(자동) — [임명] 단추가 있다' % W0['gov'])
+    ok(W0['gov'] == W0['best'] and ('태수 ' + W0['gov'] + ' 자동') in W0['t'] and W0['btn'] and W0['in'], '군주가 없는 내 성: 통솔 + 정치가 가장 높은 %s 이(가) 태수(자동) — [태수] 단추가 있다' % W0['gov'])
     pg.locator('#sheet [data-a=gov]').tap(); pg.wait_for_timeout(400)
     PK = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .tr')); return { title: document.querySelector('#modal h2').textContent, n: rows.length, rt: rows.map(function (r) { return r.querySelector('.c-x').textContent; }), names: rows.map(function (r) { return r.querySelector('.c-n').textContent; }), alt: (document.querySelector('#modal [data-a=alt]') || {}).textContent, ok: (document.querySelector('#modal [data-a=ok]') || {}).textContent }; }''')
     B.shot(pg, '4_gov_pick', 100)

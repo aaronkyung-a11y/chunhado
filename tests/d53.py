@@ -109,10 +109,10 @@ def steps(pg):
     ok(f3['lv'] == 2 and f3['inc'] > 0 and f3['n'] == 6, '%d턴 뒤 Lv2 — 금 수입 +%d/월 · 시설 여섯 채 그대로' % (f3['t'], f3['inc']))
 
     print('50 · 15. 관직 · 보수')
-    pg.evaluate('''() => { X.os.forEach(function (o, i) { o.acted = false; o.merit = [5200, 5000, 3300, 2100, 1700, 900, 300][i] || 0; }); var a = X.os[0], b = X.os[1]; a.ldr = 92; a.war = 90; a.int = 55; a.pol = 50; b.ldr = 45; b.war = 40; b.int = 90; b.pol = 93; G.factions[G.player].rankAuto = 0; selectBase(X.A); }''')
+    pg.evaluate('''() => { X.os.forEach(function (o, i) { o.acted = false; o.merit = [5200, 5000, 3300, 2100, 1700, 900, 300][i] || 0; }); var a = X.os[0], b = X.os[1]; a.ldr = 92; a.war = 90; a.int = 55; a.pol = 50; b.ldr = 45; b.war = 40; b.int = 90; b.pol = 93; G.factions[G.player].rankAuto = 0; G.court = 0; selectBase(X.A); }''')      # G.court = 0(v0.39 — 59): 조정이 없는 판으로 본다(군주의 작위가 정하는 임명의 한계는 tests/d56.py 가 본다)
     tab(pg, 'men')
     bt = pg.evaluate('''() => { var e = document.querySelector('#sheet [data-a=ranks]'), s = document.querySelector('#sheet [data-a=summon]'); return [e ? e.textContent : '', e ? e.getBoundingClientRect().bottom <= innerHeight : false, s ? s.textContent : '']; }''')
-    ok(bt[0] == '관직' and bt[1] and '소환' in bt[2], '인재 탭: 무장 목록 위에 [관직] 단추, 명령 줄에 [소환]')
+    ok(bt[0].startswith('관직') and bt[1] and '소환' in bt[2], '인재 탭: 명령 줄에 [관직](v0.39 — 60) · [소환]')
     B.shot(pg, '50_men_tab', 150)
     for w in (360, 412):
         pg.set_viewport_size({'width': w, 'height': 780 if w == 360 else 915}); pg.wait_for_timeout(300)

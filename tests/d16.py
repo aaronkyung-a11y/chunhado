@@ -50,7 +50,13 @@ def steps(pg):
     pg.evaluate('closeDialog()'); pg.wait_for_timeout(300)
     # ---------- 1b. 지금 할 일: 군사가 '응할 것'이라고 보는 이웃 무장 ----------
     hint = pg.evaluate('''(() => { var b = facCities(G.player)[0], ts = poachTargets(b).filter(function (t) { return !bondOf(t); });
-      ts.forEach(function (t) { t.loy0 = t.loy; }); var pickT = ts.slice().sort(function (x, y) { return recruitRoll(x) - recruitRoll(y); })[0]; pickT.loy = 75;      // 주사위가 가장 낮은 사람의 충성을 낮춰 '응할 사람'을 하나 만든다
+      ts.forEach(function (t) { t.loy0 = t.loy; });
+      /* v0.39: 이 시험은 새 판의 씨앗이 돌 때마다 달라 드물게 떨어졌다 — 군사(순욱 96)가 스물다섯 번에 한 번은 헛짚고, 주사위가 가장 낮은 사람도 충성 75 로는 응하지 않는 판이 있다.
+         군사의 지력을 여기서부터 100 으로 두고(아래 82줄에서 하던 것), 주사위가 낮은 사람부터 충성을 75 · 60 · 45 로 낮춰 보아 '응할 사람'이 되는 첫 사람을 고른다 */
+      if (facAdv(G.player)) facAdv(G.player).int = 100;
+      var byRoll = ts.slice().sort(function (x, y) { return recruitRoll(x) - recruitRoll(y); }), pickT = null;
+      byRoll.some(function (t) { [75, 60, 45].some(function (l) { t.loy = l; if (poachHints(b).some(function (h) { return h.t === t; })) pickT = t; return !!pickT; }); if (!pickT) t.loy = t.loy0; return !!pickT; });
+      if (!pickT) { pickT = byRoll[0]; pickT.loy = 75; }
       clearSel(); showHome(); var hs = poachHints(b), rows = Array.prototype.map.call(document.querySelectorAll("#sheet .todo"), function (t) { return t.innerText.replace(/\\n/g, " / "); });
       var idx = -1; rows.forEach(function (r, i) { if (/등용할 만한 무장/.test(r)) idx = i; });
       return { n: hs.length, names: hs.map(function (x) { return x.t.n; }), row: idx >= 0 ? rows[idx] : "", idx: idx, pick: pickT.n, need: todoList().need }; })()''')

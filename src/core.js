@@ -664,6 +664,7 @@ function rankErr(o, r, tr) {                                          // o 를 t
   if (!o || o.f < 0 || isLord(o) || (o.st !== 'active' && o.st !== 'travel')) return '임명할 수 없는 사람입니다';
   if (tr !== 'm' && tr !== 'c') return '무관 · 문관 가운데 고르세요';
   if (!(r > RANK_FREE) || r >= RANKS.length) return '임명하는 자리가 아닙니다';
+  if (r > rankCap(o.f) && !(o.rk === r && o.tr === tr)) return '군주가 ' + titleOf(o.f) + '입니다 — ' + josa(rankTitle(tr, r), '은는') + ' 군주가 ' + josa(rankNeedTitle(r), '이가') + ' 되어야 임명할 수 있습니다';      // v0.39(59)
   if (rankMerit(o) < r) return '공적이 모자랍니다 (' + nf(r * RANK_STEP) + ' 필요 · 지금 ' + nf(o.merit || 0) + ')';
   if (!(o.rk === r && o.tr === tr) && rankSeatsLeft(o.f, tr, r) <= 0) return rankTitle(tr, r) + ' 자리가 찼습니다 (' + RANK_SEATS[r] + '자리)';
   return '';
@@ -678,7 +679,7 @@ function cmdAppoint(oid, r, tr) {                                     // 임명(
 function rankAuto(f) {
   var pool = rankPool(f), n = 0;
   ['m', 'c'].forEach(function (tr) {
-    for (var r = RANKS.length - 1; r > RANK_FREE; r--) {
+    for (var r = rankCap(f); r > RANK_FREE; r--) {                  // v0.39(59): 군주의 작위가 허락하는 자리까지
       var left = rankSeatsLeft(f, tr, r); if (left <= 0) continue;
       var cand = pool.filter(function (o) { return trackOf(o) === tr && rankOf(o) < r && rankMerit(o) >= r; }).sort(function (x, y) { return (y.merit || 0) - (x.merit || 0) || x.id - y.id; });
       for (var i = 0; i < left && i < cand.length; i++) { rankSet(cand[i], r, tr); n++; }
@@ -735,12 +736,63 @@ function captiveMonth() {
 function captiveNear(b, t) { return !!t && t.st === 'captive' && t.capF === b.owner && G.bases[t.loc] && G.bases[t.loc].owner === b.owner && (t.loc === b.id || isNeighbor(b, t.loc)); }      // 이 성이나 길로 이어진 옆 성에 가둔 포로
 function captivesNear(b) { var out = []; ADJ[b.id].forEach(function (e) { var nb = G.bases[e.to]; if (nb.owner === b.owner && nb.id !== b.id) nb.captives.forEach(function (id) { var t = off(id); if (t && t.capF === b.owner && out.indexOf(t) < 0) out.push(t); }); }); return out; }
 /* v0.36 징병 한도(2) */
-function draftCap(b) { return b.kind === 'city' ? Math.round(TROOP_CAP[b.sz] * TROOP_CAP_LV[Math.max(1, bestFacLv(b, 'barracks'))]) : 0; }
+function facCount(b, type) { var n = 0; for (var i = 0; i < b.plots.length; i++) { var f = b.plots[i].fac; if (f && f.done && f.t === type) n++; } return n; }      // 다 지은 그 시설의 수
+/* v0.39(58): 성의 크기 × 가장 높은 병영의 단계 × (1 + TROOP_CAP_MORE × (다 지은 병영의 수 − 1)) — 병영을 더 지으면 한도가 는다(징병량은 가장 높은 한 곳만 센다) */
+function draftCapOf(b, lv, n) { return Math.round(TROOP_CAP[b.sz] * TROOP_CAP_LV[Math.max(1, lv)] * (1 + TROOP_CAP_MORE * Math.max(0, n - 1))); }
+function draftCap(b) { return b.kind === 'city' ? draftCapOf(b, bestFacLv(b, 'barracks'), facCount(b, 'barracks')) : 0; }
 function titleOf(f) {                                                 // v0.32: 시대가 준 작위(F.tt — 221년의 조비 · 유비는 황제, 손권은 왕)보다 낮아지지 않는다
   var n = facCities(f).length, F = G.factions[f], k = TITLES.length - 1, i;
   for (i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) { k = i; break; }
   if (F && F.tt) for (i = 0; i < k; i++) if (TITLES[i][1] === F.tt) { k = i; break; }
   return TITLES[k][1];
+}
+/* v0.39(59) 조정과 임명의 한계 */
+function courtOn() {                                                  // 조정이 있는가: COURT_END 년 전이고, 황제를 칭한 세력이 없다. 한번 사라진 조정(G.court = 0)은 돌아오지 않는다
+  if (G.court === 0 || G.year >= COURT_END) return false;
+  for (var i = 0; i < G.factions.length; i++) if (G.factions[i].alive && titleOf(i) === '황제') return false;
+  return true;
+}
+function rankCap(f) { var v = courtOn() ? RANK_BY_TITLE[titleOf(f)] : undefined; return v === undefined ? RANKS.length - 1 : Math.min(RANKS.length - 1, v); }      // 그 세력이 지금 임명할 수 있는 가장 높은 품계
+function rankNeedTitle(r) { for (var i = TITLES.length - 1; i >= 0; i--) if (RANK_BY_TITLE[TITLES[i][1]] >= r) return TITLES[i][1]; return TITLES[0][1]; }      // r 품계를 임명하려면 군주가 적어도 이 작위
+function titleIdx(t) { for (var i = 0; i < TITLES.length; i++) if (TITLES[i][1] === t) return i; return TITLES.length - 1; }      // 0 = 황제 … 5 = 태수
+function titleInit() {                                                // 알린 작위(F.tl) · 조정이 있는가(G.court)를 지금 값으로 — 새 판 · 옛 저장
+  for (var i = 0; i < G.factions.length; i++) if (G.factions[i].alive && G.factions[i].tl === undefined) G.factions[i].tl = titleOf(i);
+  if (G.court === undefined) G.court = courtOn() ? 1 : 0;
+}
+/* 턴마다: 작위가 오르내린 것 · 조정이 사라진 것을 알린다(내 세력의 것 — 황제를 칭한 것은 누구의 것이든) */
+function titleTick() {
+  var pl = G.player, say = !G.aiOnly && G.factions[pl] && G.factions[pl].alive, was = G.court, emp = -1, i, F, t;
+  var cap = say ? (facCities(pl)[0] || facBases(pl)[0]) : null, pc = cap ? cap.c : 0, pr = cap ? cap.r : 0;
+  function lordN(f) { var L = off(G.factions[f].lord); return L ? L.n : G.factions[f].name; }
+  function ro(w) { return w + (josa(w, 'YN').slice(-1) === 'Y' ? '으로' : '로'); }
+  for (i = 0; i < G.factions.length; i++) {
+    F = G.factions[i]; if (!F.alive) continue; t = titleOf(i);
+    if (F.tl === undefined) { F.tl = t; continue; }
+    if (t === F.tl) continue;
+    var up = titleIdx(t) < titleIdx(F.tl); F.tl = t;
+    if (up && t === '황제') { emp = i; continue; }                 // 아래에서 조정이 사라진 것과 함께 알린다
+    if (i !== pl || !say) continue;
+    var on = courtOn(), rc = rankCap(pl), lim = rankTitle('m', rc) + ' · ' + rankTitle('c', rc);
+    if (up) {
+      var txt = on ? '<b>조정의 사신이 와서 ' + josa(lordN(pl), '을를') + ' ' + t + '에 봉했습니다</b> — 이제 ' + lim + '까지 임명할 수 있습니다' : '<b>' + josa(lordN(pl), '이가') + ' ' + t + '에 올랐습니다</b>';
+      logMsg(on ? '조정이 ' + josa(lordN(pl), '을를') + ' ' + t + '에 봉했다 — ' + lim + '까지 임명할 수 있다' : josa(lordN(pl), '이가') + ' ' + t + '에 올랐다', pc, pr, pl, 2);
+      ev({ t: 'news', hold: on ? 1 : 0, f: pl, c: pc, r: pr, text: txt });
+    } else if (on) {
+      logMsg('작위가 ' + ro(t) + ' 내려갔다 — 새로 임명할 수 있는 자리는 ' + lim + '까지(이미 앉은 사람은 그대로)', pc, pr, pl, 2);
+      ev({ t: 'news', f: pl, c: pc, r: pr, warn: 1, text: '<b>작위가 ' + ro(t) + ' 내려갔습니다</b> — 새로 임명할 수 있는 자리는 ' + lim + '까지입니다(이미 앉은 사람은 그대로)' });
+    }
+  }
+  var now = courtOn() ? 1 : 0;
+  if (was === undefined) { G.court = now; return; }
+  if (emp >= 0 && say) {
+    var ec = facCities(emp)[0] || facBases(emp)[0] || cap;
+    logMsg(josa(lordN(emp), '이가') + ' 황제를 칭했다' + (was && !now ? ' — 조정이 사라져 누구나 작위와 관계없이 임명한다' : ''), ec ? ec.c : pc, ec ? ec.r : pr, pl, 2);
+    ev({ t: 'news', hold: 1, f: emp, c: ec ? ec.c : pc, r: ec ? ec.r : pr, warn: emp !== pl ? 1 : 0, text: '<b>' + josa(lordN(emp), '이가') + ' 황제를 칭했습니다</b>' + (was && !now ? ' — 한의 조정은 사라졌습니다. 이제 모든 세력이 작위와 관계없이 끝까지 임명합니다' : '') });
+  } else if (was && !now && say) {
+    logMsg('한 황실의 명이 더는 닿지 않는다 — 이제 작위와 관계없이 끝까지 임명한다', pc, pr, pl, 2);
+    ev({ t: 'news', hold: 1, f: pl, c: pc, r: pr, text: '<b>한 황실의 명이 더는 닿지 않습니다</b> — 이제 작위와 관계없이 끝까지 임명할 수 있습니다' });
+  }
+  G.court = now;
 }
 function cmdCap(o) {
   var v = 4000 + (o.ldr >= 90 ? 2000 : o.ldr >= 80 ? 1000 : o.ldr >= 70 ? 500 : 0);
@@ -1376,7 +1428,9 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   G.peace = { until: 1 + peaceTurns(G.player), broken: {}, v: 2 };      // 초반 보호: until 턴부터 AI 가 플레이어의 거점을 칠 수 있다. v = 기간 표의 판(2 = v0.9.1 의 18/12/9턴)
   for (i = 0; i < G.factions.length; i++) autoAdvisor(i);          // 군사: 처음에는 지력이 가장 높은 무장(군주 제외)
   for (i = 0; i < G.factions.length; i++) rankAuto(i); G.rk36 = 1;    // v0.36(50): 관직 — 처음의 공적대로 자리를 채운다
+  titleInit();                                                          // v0.39(59): 처음의 작위 · 조정
   G.r38 = 1;                                                            // v0.38: 명부의 나이는 이미 새 값이다
+  G.up39 = 1;                                                           // v0.39(61): 레벨 올리기는 이미 되돌린 값이다
   reindex();
   REPORT = []; EVQ = [];
   phaseStart(G.player);
@@ -1570,6 +1624,7 @@ function roundEnd() {
     durHeal(b);
   }
   for (i = 0; i < G.bases.length; i++) { var gb = G.bases[i]; if (gb.kind === 'gate' && gb.owner >= 0) durHeal(gb); }
+  titleTick();                                                        // v0.39(59): 작위가 오르내린 것 · 조정이 사라진 것
   if (newMonth) {                                                     // v0.36: 보수(15) · 포로(39) · 자동 임명(50)
     payMonth(); captiveMonth();
     for (i = 0; i < G.factions.length; i++) if (G.factions[i].alive && (i !== G.player || G.aiOnly || G.factions[i].rankAuto !== 0)) rankAuto(i);
@@ -2144,6 +2199,20 @@ function cmdMerge(b, pi, pj, ids) {
   markActed(os, 30); jot('merge', b, f.lv, f.t);
   return { ok: true, lv: f.lv };
 }
+/* v0.39(61): 0.38 의 값(UP_K38)으로 올리던 시설을 새 값에 맞춘다 — 공사량을 줄이고(이미 한 만큼은 그대로), 더 낸 금을 그 성에 돌려준다 → 내 세력의 { n: 시설 수, gold: 돌려받은 금 } */
+function upFix39() {
+  var out = { n: 0, gold: 0 };
+  G.bases.forEach(function (b) {
+    (b.plots || []).forEach(function (p) {
+      var f = p.fac; if (!f || !f.up) return;
+      var ob = (UP_K38.build[f.t] || UP_K38.build.def)[f.lv], oc = (UP_K38.cost[f.t] || UP_K38.cost.def)[f.lv], nb = upBuild(f.t, f.lv);
+      if (f.up.need !== ob || !(nb < ob)) return;                    // 0.37 에서 시작한 것(공사량 500 · 800)은 그대로
+      f.up.need = nb; var back = Math.max(0, oc - upCost(f.t, f.lv));
+      if (b.owner >= 0) { b.gold += back; if (b.owner === G.player) { out.n++; out.gold += back; } }
+    });
+  });
+  return out;
+}
 /* v0.36(16) 시설 올리기: 옆의 시설을 삼키지 않는다. 금 · 공사량(짓기와 같은 셈) — 올리는 동안에도 지금 레벨로 돌아간다.
    v0.38(53): 값은 시설의 갈래 · 레벨마다(UP_K), 시장 · 농장은 맡는 무장 가운데 한 사람의 정치가 upPol 이상이어야 한다 */
 function upCost(t, lv) { return (UP_K.cost[t] || UP_K.cost.def)[lv] || 0; }
@@ -2197,7 +2266,7 @@ function cmdDraft(b, ids) {
   if (b.gold < COST.draft) return ERR('금이 부족합니다 (' + COST.draft + ' 필요)');
   if (b.order < 20) return ERR('치안이 너무 낮습니다');
   if (!needAP(b.owner, AP.draft)) return ERR('행동력이 부족합니다');
-  var cap = draftCap(b); if (b.troops >= cap) return ERR('병력이 이 성의 한도에 찼습니다 (' + nf(cap) + ' — 성의 크기와 병영 단계)');      // v0.36(2)
+  var cap = draftCap(b); if (b.troops >= cap) return ERR('병력이 이 성의 한도에 찼습니다 (' + nf(cap) + ' — 성의 크기 · 병영의 단계와 수)');      // v0.36(2)
   var n = Math.min(draftAmount(b, os), cap - b.troops);
   b.gold -= COST.draft; useAP(b.owner, AP.draft); jot('draft', b, n);
   b.morale = Math.round((b.troops * b.morale + n * 35) / Math.max(1, b.troops + n));
@@ -4319,6 +4388,17 @@ function deserialize(s) {
     G.rk36 = 1; var rkN = 0; for (var rf = 0; rf < G.factions.length; rf++) if (G.factions[rf].alive) { var rn = rankAuto(rf); if (rf === G.player) rkN = rn; }
     var rcap = facCities(G.player)[0] || facBases(G.player)[0];
     logMsg('관직이 바뀌었습니다(v0.36) — 높은 자리는 수가 정해져 있고 [인재] 탭의 [관직]에서 임명합니다' + (rkN ? ' · 공적대로 ' + rkN + '명을 앉혔습니다' : '') + ' · 달마다 보수가 나갑니다', rcap ? rcap.c : undefined, rcap ? rcap.r : undefined, G.player, 2);
+  }
+  if (!G.up39) {                                                     // v0.39(61): 레벨 올리기를 0.37 의 값으로 되돌렸다 — 0.38 의 비싼 값으로 올리던 시설은 공사량을 줄이고 더 낸 금을 돌려준다
+    G.up39 = 1; var u39 = upFix39(), u39b = facCities(G.player)[0] || facBases(G.player)[0];
+    logMsg('레벨 올리기를 전의 값으로 되돌렸습니다(v0.39) — 모든 시설 금 ' + nf(upCost('market', 1)) + ' · ' + nf(upCost('market', 2)) + ', 정치 조건 없음' + (u39.n ? ' · 올리던 시설 ' + u39.n + '곳의 공사를 줄이고 더 낸 금 ' + nf(u39.gold) + '을 돌려받았습니다' : ''), u39b ? u39b.c : undefined, u39b ? u39b.r : undefined, G.player, 2);
+  }
+  if (G.court === undefined) {                                       // v0.39(59): 임명의 한계(옛 저장에는 없다 — 이미 앉은 사람은 그대로 두고, 지금의 작위 · 조정을 적어 둔다)
+    titleInit();
+    if (courtOn() && G.factions[G.player] && G.factions[G.player].alive && rankCap(G.player) < RANKS.length - 1) {
+      var c39 = facCities(G.player)[0] || facBases(G.player)[0], k39 = rankCap(G.player);
+      logMsg('임명의 한계가 생겼습니다(v0.39) — 조정이 있는 동안은 군주의 작위(' + titleOf(G.player) + ')가 임명할 수 있는 자리의 위를 정합니다: 지금은 ' + rankTitle('m', k39) + ' · ' + rankTitle('c', k39) + '까지. 이미 앉은 사람은 그대로입니다', c39 ? c39.c : undefined, c39 ? c39.r : undefined, G.player, 2);
+    }
   }
   if (!G.r38) {                                                      // v0.38: 명부에서 고친 일곱 사람의 나이를 이 판에도 맞춘다
     G.r38 = 1; var r38 = rosterFix38(), r38b = facCities(G.player)[0] || facBases(G.player)[0];
