@@ -30,7 +30,7 @@ def steps(pg):
     one = pg.evaluate('''(() => { var b = facCities(G.player)[0]; selectBase(b); return { n: facBases(G.player).length, strip: !!document.querySelector("#sheet .hm-corps"), tabs: Array.prototype.map.call(document.querySelectorAll("#sheet .tabs button"), function (t) { return t.textContent; }) }; })()''')
     pg.evaluate('clearSel(); showHome()'); pg.wait_for_timeout(200)
     one['strip'] = pg.evaluate('!!document.querySelector("#sheet .hm-corps")')
-    ok(one['n'] == 1 and not one['strip'] and one['tabs'] == ['내정', '출진', '인재', '건설'], '거점이 하나뿐이면 STATUS 창에 군단 줄이 없고 거점 창에 군단 탭도 없다 %s' % one['tabs'])
+    ok(one['n'] == 1 and not one['strip'] and one['tabs'] == ['내정', '출진', '인재', '건설', '외교›'], '거점이 하나뿐이면 STATUS 창에 군단 줄이 없고 거점 창에 군단 탭도 없다 %s' % one['tabs'])
 
     # ================= 1. 군단 만들기 =================
     pg.evaluate('() => { newGame(4, 4242); saveGame(); }')   # 원소: 남피 · 평원 · 업(군주)
@@ -140,7 +140,7 @@ def steps(pg):
     pg.evaluate('closeDialog()'); pg.wait_for_timeout(200)
     tapsel(pg, '#sheet [data-a=direct]'); pg.wait_for_timeout(400)
     c3 = cp(pg); t = tk(pg)
-    ok(c3 and c3['bases'] == [info['others'][1][1]] and pg.evaluate('(id) => !G.bases[id].corps', bid) and '직할로 되돌렸습니다' in t['toast'] and pg.evaluate('document.querySelectorAll("#sheet .tabs button").length') == 5, '[직할로] → 바로 직할(명령 탭이 돌아온다: 다섯째는 군단) [%s]' % t['toast'])
+    ok(c3 and c3['bases'] == [info['others'][1][1]] and pg.evaluate('(id) => !G.bases[id].corps', bid) and '직할로 되돌렸습니다' in t['toast'] and pg.evaluate('document.querySelectorAll("#sheet .tabs button[data-a=tab]").length') == 5, '[직할로] → 바로 직할(명령 탭이 돌아온다: 다섯째는 군단) [%s]' % t['toast'])
     # 직할 거점의 '군단' 탭 → 다시 맡기기        (v0.30: 거점 창의 첫 안내 줄이 태수 줄이 되었다 — 안내 줄을 모두 읽는다)
     tapsel(pg, '#sheet .tabs button[data-v=corps]'); pg.wait_for_timeout(300)
     ct = pg.evaluate('''(() => { var s = document.getElementById("sheet"); return { rows: Array.prototype.map.call(s.querySelectorAll(".rows .row"), function (e) { return e.innerText.replace(/\\n+/g, " / "); }), nw: !!s.querySelector("[data-a=cnew]"), note: Array.prototype.map.call(s.querySelectorAll(".note"), function (e) { return e.textContent; }).join(" | ") }; })()''')

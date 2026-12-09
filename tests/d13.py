@@ -52,9 +52,9 @@ try:
         n = 0
         for i in range(120):
             n = pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); return (await c.keys()).length; }''')
-            if n >= 8: break
+            if n >= 16: break
             pg.wait_for_timeout(1000)
-        check('음악 8곡을 미리 받아 둠', n == 8, n)
+        check('음악 16곡을 모두 미리 받아 둠(v0.34 — 0.33 까지는 여덟 곡)', n == 16, n)
         # 구간 요청(Range): 저장해 둔 곡을 잘라서 답하는가
         raw = open(os.path.join(PWA, 'bgm', 'title.mp3'), 'rb').read()
         rg = pg.evaluate('''async () => { var r = await fetch('bgm/title.mp3', { headers: { Range: 'bytes=1000-1999' } }), b = new Uint8Array(await r.arrayBuffer());
@@ -83,7 +83,10 @@ try:
         def state(): return pg.evaluate('''() => ({ modal: MODAL ? (document.querySelector('#modal .dlg-h h2') || {}).textContent : null, depth: MSTACK.length, sheet: !SHEET ? null : (SHEET.home ? 'home' : 'sel'), title: !$('title').classList.contains('off'), toast: $('toast').classList.contains('on') ? $('toast').textContent : '' })''')
         pg.locator('#tHelp').tap(); pg.wait_for_timeout(400); s0 = state(); back(); s1 = state()
         check("제목 화면에서 도움말을 연 채 '뒤로' → 도움말만 닫힘", s0['modal'] == '도움말' and s1['modal'] is None and s1['title'], [s0, s1])
-        pg.locator('#tNew').tap(); pg.wait_for_timeout(350); pg.locator('#modal .row').nth(0).tap(); pg.wait_for_timeout(300); pg.locator('#modal [data-a=go]').tap(); pg.wait_for_timeout(900)
+        pg.locator('#tNew').tap(); pg.wait_for_timeout(350)
+        # v0.34: 여기서는 영상을 끄지 않아 [새 게임]을 처음 누르면 첫 오프닝이 먼저 돈다 — 세력 창은 그 뒤에 뜬다. 창이 뜬 지 0.2초 안의 누름은 버려지므로(delegate 의 MPAINT) 뜬 지 0.32초 뒤에 누른다
+        pg.wait_for_function("() => MODAL && document.querySelector('#modal .row') && Date.now() - MPAINT > 320", timeout=60000)
+        pg.locator('#modal .row').nth(0).tap(); pg.wait_for_timeout(300); pg.locator('#modal [data-a=go]').tap(); pg.wait_for_timeout(900)
         # v0.28: 첫 안내 창은 시작 영상(8초)이 걷힐 때 뜬다. 창이 막 바뀐 뒤 0.2초 안의 누름은 버리게 되어 있어(delegate 의 MPAINT), 뜨자마자 누르면 닫히지 않을 때가 있었다(회귀에서 한 번) → 뜬 지 0.3초 뒤에 누른다
         pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=30000)
         pg.locator('#modal [data-a=close]').nth(0).tap(); pg.wait_for_timeout(800)

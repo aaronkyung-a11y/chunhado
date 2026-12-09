@@ -150,15 +150,15 @@ var FORM_MS = 190, FORM_BACK = 240;                             // v0.29: 대형
 function fxDir(p, q) { var dx = q[0] - p[0], dz = q[2] - p[2], l = Math.sqrt(dx * dx + dz * dz) || 1; return [dx / l, dz / l]; }
 function fxLerp(p, q, t) { var x = p[0] + (q[0] - p[0]) * t, z = p[2] + (q[2] - p[2]) * t; return [x, groundY(x, z), z]; }
 /* 맞아서 떨리고 붉게 물드는 길 */
-function fxHurt(tracks, a, o, home, amp) {
+function fxHurt(tracks, a, o, home, amp, still) {      // still(v0.34): 자리는 건드리지 않고 물들이기만 — 밀려나거나 끌려가는 대상(자리는 그 길이 옮긴다)
   if (!o) return;
   tracks.push({ a: a, b: a + 330,
     step: function (u) {
       var k = 1 - u, dx = Math.sin(u * 20) * k * (amp || 0.13);
-      o.g.position.set(home[0] + dx, home[1], home[2]);
+      if (!still) o.g.position.set(home[0] + dx, home[1], home[2]);
       if (o.sp) o.sp.material.color.setRGB(1, 1 - 0.55 * k, 1 - 0.62 * k);
     },
-    off: function () { o.g.position.set(home[0], home[1], home[2]); if (o.sp) o.sp.material.color.setRGB(1, 1, 1); } });
+    off: function () { if (!still) o.g.position.set(home[0], home[1], home[2]); if (o.sp) o.sp.material.color.setRGB(1, 1, 1); } });
 }
 /* 흩어지며 사라지는 길(궤멸) */
 function fxVanish(tracks, a, o, p) {
@@ -326,7 +326,7 @@ function animAct(res, done, onImpact) {
     }
     // 타격
     if (!bowLike && tac !== 'seonpung') slashAt(hit, TH, big || crit ? FX_SEAL : FX_INK, big ? 2.5 : (crit ? 2.3 : 1.8));
-    if (TO) fxHurt(tracks, hit + 20, TO, TH, big || crit ? 0.2 : (B && !T ? 0.09 : 0.13));
+    if (TO) fxHurt(tracks, hit + 20, TO, TH, big || crit ? 0.2 : (B && !T ? 0.09 : 0.13), !!(T && res.tAlive && (pt1[0] !== pt[0] || pt1[2] !== pt[2])));      // v0.34(32): 밀려나는 부대는 제자리로 되돌리지 않는다
     if (B && !T) for (i = 0; i < 3; i++) fxMark(tracks, hit + 40 + i * 70, 620, 'puff', FX_WASH, [TH[0] + (i - 1) * 0.9, TH[1], TH[2] + 0.2], 0.7, 1.8, 0, { dy: 0.25, rise: 0.5, alpha: 0.9, order: 2.6 });
     tracks.push({ a: hit, b: hit, on: function () { impact(); if (big || crit || res.fell) fxShake(big ? 5 : 3.5, 240); } });
     end = hit + 420;

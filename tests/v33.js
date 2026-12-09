@@ -83,7 +83,7 @@ console.log('D 서비스 워커 — 처음 틀 때 받아 두기');
 {
   const sw = fs.readFileSync(path.join(base, 'pwa', 'sw.js'), 'utf8'), m = /function keepWhole\(e, c, url, r, type\) \{[\s\S]*?\n\}/.exec(sw);
   ok(!!m && /media\(req, BGM, 'audio\/mpeg', e\)/.test(sw) && /'video\/mp4', e\)/.test(sw), '음악 · 영상의 답을 keepWhole 에 넘긴다');
-  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat'\]/.test(sw) && /var VIDEO_FILES = \['title', 'opening', 'win', 'lose'\]/.test(sw), '미리 받아 두는 것은 전과 같다(옛 여덟 곡 · 옛 네 편) — 새 것은 처음 틀 때');
+  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', /.test(sw) && /var VIDEO_FILES = \['title', 'opening', 'win', 'lose'\]/.test(sw), '미리 받아 두는 영상은 전과 같다(옛 네 편 — 긴 영상은 처음 틀 때) · 음악은 옛 여덟 곡이 앞(v0.34 부터 16곡을 모두 미리 받는다 — tests/v34.js)');
   const run1 = (status, cr, len, bodyLen) => new Promise(res => {
     const puts = [], jobs = [];
     class Resp { constructor(buf, init) { this.buf = buf; this.status = init.status; this.h = init.headers || {}; } }

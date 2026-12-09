@@ -90,16 +90,16 @@ function wxRoll(key, e) {                                             // omenRol
   t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); t = Math.imul(t ^ (t >>> 13), 0x5bd1e995 | 1);
   return ((t ^ (t >>> 15)) >>> 0) / 4294967296 * 100;
 }
-/* 턴 t 의 날씨 → { t, m 달, s 계절, rain, snow, dir 바람이 부는 쪽(0 ~ 5), str 세기(1 ~ 3) } */
+/* 턴 t 의 날씨 → { t, m 달, s 계절, rain, snow, dir 바람이 부는 쪽(0 ~ 5), str 세기(0 없음 · 1 ~ 3) } */
 function wxAt(t) {
   var m = turnMonth(t), s = seasonOf(m), o = { t: t, m: m, s: s, rain: false, snow: false, dir: 0, str: 1 };
   o.dir = Math.min(5, Math.floor(wxRoll('wd', Math.floor(t / WX_K.dirSpan)) / 100 * 6));
-  var r = wxRoll('ws', Math.floor(t / WX_K.strSpan)), P = WX_K.windP[s]; o.str = r < P[0] ? 1 : (r < P[0] + P[1] ? 2 : 3);
+  var r = wxRoll('ws', Math.floor(t / WX_K.strSpan)), P = WX_K.windP[s]; o.str = r < WX_K.calmP[s] ? 0 : (r < P[0] ? 1 : (r < P[0] + P[1] ? 2 : 3));      // v0.34(17): 0 = 바람 없음(미풍의 몫에서 떼어 낸다)
   var pr = wxRoll('wr', t); if (s === 3) o.snow = pr < WX_K.snowP; else o.rain = pr < WX_K.rainP[s];
   return o;
 }
 function wxNow() { return wxAt(G.turn); }
-function wxText(x) { return SEASONS[x.s] + ' · ' + (x.snow ? '눈' : (x.rain ? '비' : '맑음')) + ' · ' + WIND_NAME[x.dir] + '(' + WIND_TO[x.dir] + '쪽으로) ' + WIND_STR[x.str]; }
+function wxText(x) { return SEASONS[x.s] + ' · ' + (x.snow ? '눈' : (x.rain ? '비' : '맑음')) + ' · ' + (x.str ? WIND_NAME[x.dir] + '(' + WIND_TO[x.dir] + '쪽으로) ' + WIND_STR[x.str] : WIND_STR[0]); }
 /* 칸 (c1, r1) 에서 (c2, r2) 를 보는 쪽(0 ~ 5). 이웃이면 그 자리, 아니면 가장 가까운 쪽. 같은 칸이면 -1 */
 function hexDir(c1, r1, c2, r2) {
   var d = (r1 & 1) ? NB_ODD : NB_EVEN, i;
@@ -795,6 +795,7 @@ function techTop(f, type) {                                           // 그 세
 }
 function typeName(f, type) { var t = techTop(f, type); return t ? t.unit : UNIT_TYPES[type].name; }      // 세력 f 의 그 병종 이름(연구에 따라 강노병 · 철기병 …)
 function uTypeName(u) { return typeName(u.f, u.type); }
+function wpName(f, k) { return k === 'ram' ? typeName(f >= 0 ? f : G.player, 'ram') : WEAPON_NAMES[k]; }      // v0.34(34): 병기의 이름 — 벽력거를 연구한 세력의 충차는 '벽력거'
 function techMul(a, d) {                                              // 치는 쪽 · 맞는 쪽 세력의 연구에 따른 피해의 곱
   var m = 1;
   if (a.type === 'bow' && techHas(a.f, 'xbow')) m *= TECH_K.xbow;
@@ -826,7 +827,7 @@ function techTick(f) {                                                // 세력�
   if (--T.cur.left > 0) return null;
   var t = techDef(T.cur.id), b = G.bases[T.cur.b]; T.done[t.id] = G.turn; T.cur = null;
   logMsg(facName(f) + '군이 ' + josa(t.n, '을를') + ' 연구해 냈다 — ' + UNIT_TYPES[t.type].name + ' → ' + t.unit, b ? b.c : undefined, b ? b.r : undefined, f, f === G.player ? 2 : 0);
-  if (f === G.player && !G.aiOnly) ev({ t: 'news', f: f, c: b ? b.c : 0, r: b ? b.r : 0, text: '<b>' + t.n + ' 연구를 마쳤습니다</b> — 우리 ' + josa(UNIT_TYPES[t.type].name, '이가') + ' 이제 <b>' + t.unit + '</b>입니다. ' + t.desc });
+  if (f === G.player && !G.aiOnly) ev({ t: 'news', hold: 1, f: f, c: b ? b.c : 0, r: b ? b.r : 0, text: '<b>' + t.n + ' 연구를 마쳤습니다</b> — 우리 ' + josa(UNIT_TYPES[t.type].name, '이가') + ' 이제 <b>' + t.unit + '</b>입니다. ' + t.desc });
   return t;
 }
 
@@ -2191,13 +2192,13 @@ function cmdDeploy(b, spec) {
   if (troops < 100) return ERR('병력은 100명 이상이어야 합니다');
   if (troops > b.troops) return ERR('도시 병력이 부족합니다');
   if (spec.type !== 'trans' && troops > cmdCap(os[0])) return ERR('주장의 지휘 한도(' + cmdCap(os[0]) + ')를 넘습니다');
-  if (T.weapon === 'ram') { if (b.w.ram < 1) return ERR('충차가 없습니다'); }
+  if (T.weapon === 'ram') { if (b.w.ram < 1) return ERR(josa(wpName(b.owner, 'ram'), '이가') + ' 없습니다'); }
   else if (T.weapon && b.w[T.weapon] < troops) return ERR(josa(WEAPON_NAMES[T.weapon], '이가') + ' 부족합니다 (' + b.w[T.weapon] + ')');
   var food = Math.floor(spec.food || 0), gold = Math.floor(spec.gold || 0);
   if (food > b.food) return ERR('병량이 부족합니다');
   if (gold > b.gold) return ERR('금이 부족합니다');
   var cargo = null, k;
-  if (spec.cargo) { cargo = { spear: 0, halberd: 0, bow: 0, horse: 0, ram: 0 }; for (k in cargo) { cargo[k] = Math.floor(spec.cargo[k] || 0); if (cargo[k] > b.w[k]) return ERR(WEAPON_NAMES[k] + ' 재고가 부족합니다'); } }
+  if (spec.cargo) { cargo = { spear: 0, halberd: 0, bow: 0, horse: 0, ram: 0 }; for (k in cargo) { cargo[k] = Math.floor(spec.cargo[k] || 0); if (cargo[k] > b.w[k]) return ERR(wpName(b.owner, k) + ' 재고가 부족합니다'); } }
   if (!needAP(b.owner, AP.deploy)) return ERR('행동력이 부족합니다');
   var spot = null;
   if (spec.at) {
@@ -3919,6 +3920,7 @@ function deserialize(s) {
   if (!g.corps) { g.corps = []; g.nextCorps = 1; }                         // v0.10: 군단(옛 저장에는 없다)
   for (var fb = 0; fb < g.bases.length; fb++) (g.bases[fb].plots || []).forEach(function (pq) { if (pq.fac && !facHasLv(pq.fac.t) && pq.fac.lv !== 1) pq.fac.lv = 1; });      // v0.18: 레벨이 없는 시설(공방 · 조폐 · 곡창)
   var grown = rosterGrow(g);                                             // v0.17: 무장이 늘었다 — 옛 저장에 새 무장을 덧붙인다
+  g.officers.forEach(function (o) { if ((o.n === '하후돈' && o.sk === '기장') || (o.n === '관색' && o.sk === '창장')) o.sk = '극장'; });      // v0.34(35): 특기를 적성에 맞췄다
   // v0.23: 집안 · 후계 · 수명(옛 저장에는 없다). 이미 수명이 지난 사람은 한꺼번에 떠나지 않도록 1 ~ LIFE.old 년에 걸쳐 흩는다
   for (var hf = 0; hf < g.factions.length; hf++) {
     var HF = g.factions[hf], hs = SCENARIO.factions[hf];

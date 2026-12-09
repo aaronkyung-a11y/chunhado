@@ -5,12 +5,13 @@
    · 음악(bgm/*.mp3): 화면이 뜬 뒤에 차례로 받아 둔다(페이지가 'warm' 을 보낸다). 받아 둔 곡은 구간 요청(Range)에도 잘라서 답한다.
      곡을 바꾸면 BGM 의 번호를 올린다.
    · 영상(video/*.mp4 — v0.19): 음악과 같이 받아 두고 구간 요청에도 답한다(영상이 먼저, 그다음 음악). 영상을 바꾸면 VID 의 번호를 올린다.
-   · v0.33: 새 음악(field3 ~ 5 · tense2 · battle3 · 4 · duel · siege)과 긴 영상(era_* · end_* · intro)은 미리 받지 않고, 처음 틀 때 받아 둔다(keepWhole).
+   · v0.33: 긴 영상(era_* · end_* · intro)은 미리 받지 않고, 처음 틀 때 받아 둔다(keepWhole).
+   · v0.34: 음악은 16곡을 모두 미리 받아 둔다(0.33 에서는 새 여덟 곡을 처음 틀 때 받았다 — 인터넷이 없을 때 성을 치면 공성 곡 대신 코드로 낸 음악이 났다).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
-var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });
+var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });
 var VIDEO_FILES = ['title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 
 self.addEventListener('install', function (e) {

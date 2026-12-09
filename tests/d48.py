@@ -116,7 +116,7 @@ def steps(pg):
       var btn = document.querySelector('#modal [data-a=tie]'); return { a: A.n, b: Bo.n, c: Cm.n, w: Wm.n, btn: btn ? [btn.classList.contains('off'), btn.textContent] : null, gold: hb.gold, hb: hb.id }; }''')
     ok(T['btn'] and not T['btn'][0] and '의형제 · 혼인' in T['btn'][1] and '금 1,000' in T['btn'][1], '맺을 사람이 있으면 [인연 맺기]가 켜진다("%s")' % (T['btn'][1] if T['btn'] else ''))
     dtap(pg, '#modal [data-a=tie]'); pg.wait_for_timeout(200)
-    TL = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .rows .row')); return { title: document.querySelector('#modal h2').textContent, rows: rows.map(function (r) { return [r.getAttribute('data-a'), +r.getAttribute('data-v'), r.querySelector('.nm').textContent]; }), note: document.querySelector('#modal .note').textContent }; }''')
+    TL = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .rows .row')); return { title: document.querySelector('#modal h2').textContent, rows: rows.map(function (r) { return [r.getAttribute('data-a'), +r.getAttribute('data-v'), r.querySelector('.nm').textContent]; }), note: document.querySelector('#modal .note').textContent + ' ' + ((document.querySelector('#modal details.tiem') || {}).textContent || '') }; }''')      # v0.34(11): 풀이의 뒤쪽은 [자세히]에 접어 두었다
     B.shot(pg, '2_tie', 100)
     swb = [i for i, r in enumerate(TL['rows']) if r[0] == 'sworn' and r[1] == pg.evaluate('() => __T.b')]
     wed = [i for i, r in enumerate(TL['rows']) if r[0] == 'wed']

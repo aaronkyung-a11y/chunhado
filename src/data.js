@@ -1,6 +1,7 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.33';
+var GAME_VERSION = 'v0.34';
 var SAVE_KEY = 'chunhado_save_v2';
+var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
 /* SHARE_URL 의 QR(33×33, 줄마다 16진수 · 왼쪽이 높은 자리). 주소를 바꾸면 다시 만들어야 한다(segno 로 만들고 OpenCV 로 읽어 확인) */
 var SHARE_QR = ['1fdd8aa7f', '104419d41', '17476ce5d', '17489065d', '1752c425d', '105194141', '1fd55557f', 'd60d00', 'fe189731', '14199266d', '1162454d6', '23bf0a5f', '19d4e47ba', '91f38263', '144c618fe', '991dbfec', 'c5a2e5b9', '16282b66d', '463f9976', '69cc5bbd', '1dc96a5bb', '121beea4d', '13f1ddc06', '1389dfe8f', '10c4667f1', '1b8ab15', '1fda59b54', '1058c7f1e', '1754005f9', '175eb7391', '175044564', '1055d98dc', '1fc6c05ea'];
@@ -307,8 +308,8 @@ var WIND_TO = ['동', '서', '북동', '북서', '남동', '남서'];
 var WIND_NAME = ['서풍', '동풍', '남서풍', '남동풍', '북서풍', '북동풍'];
 var WIND_OPP = [1, 0, 5, 4, 3, 2];
 var WIND_ANG = [0, 180, -60, -120, 60, 120];                       // 화면에서의 각도(동 = 0, 시계 방향이 +)
-var WIND_STR = ['', '미풍', '바람', '강풍'];
-var WX_K = { on: typeof document !== 'undefined' ? 1 : 0, snowMp: 0.85, rainP: [18, 32, 14, 0], snowP: 30, windP: [[50, 35, 15], [60, 30, 10], [50, 35, 15], [45, 37, 18]],
+var WIND_STR = ['바람 없음', '미풍', '바람', '강풍'];
+var WX_K = { on: typeof document !== 'undefined' ? 1 : 0, snowMp: 0.85, rainP: [18, 32, 14, 0], snowP: 30, windP: [[50, 35, 15], [60, 30, 10], [50, 35, 15], [45, 37, 18]], calmP: [12, 15, 12, 8],      // calmP(v0.34): 바람이 없는 때의 몫(%) — 미풍의 몫 안에서
   dirSpan: 3, strSpan: 2, rainFire: 20, windFire: 5, rainBurn: 2, windSpread: 40, galeSpread: 60, galeForest: 90 };
 
 /* 인연: 군주와 깊은 사이인 무장(군주 이름 → { 무장 이름: 사이 }). 그 군주를 모시는 동안 충성이 100 에서 내려가지 않는다.

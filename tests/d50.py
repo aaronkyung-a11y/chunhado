@@ -156,7 +156,9 @@ def steps(pg):
     print('    일기토:', du)
     ok(du['open'] == 'duel' and du['name'] == 'duel' and du['file'] == 'duel' and du['close'] == du['state'] and du['dd'] == 1, '일기토 화면이 뜨면 일기토의 곡(%s) — 닫히면 그때의 장면(%s)으로' % (du['file'], du['close']))
     sg = pg.evaluate('''() => { var out = {}; UI.battleTurn = undefined; UI.battleKind = undefined; out.calm = bgmForState();
-      battleBgm(false); out.field = [BGM.want, bgmForState()]; battleBgm(true); out.siege = [BGM.want, bgmForState(), UI.battleTurn === G.turn];
+      battleBgm(false); out.field = [BGM.want, bgmForState()]; battleBgm(true); out.keep1 = BGM.want;      // v0.34(22): 싸움곡이 흐르는 동안에는 성을 쳐도 곡을 바꾸지 않는다
+      UI.battleTurn = undefined; UI.battleKind = undefined; playBgm('field');
+      battleBgm(true); out.siege = [BGM.want, bgmForState(), UI.battleTurn === G.turn]; battleBgm(false); out.keep2 = BGM.want;
       UI.battleTurn = undefined; UI.battleKind = undefined;
       var b = facBases(G.player)[0], foe = -1; for (var i = 0; i < G.factions.length; i++) if (i !== G.player && G.factions[i].alive) { foe = i; break; }
       var o = G.officers.filter(function (x) { return x.f === foe && x.st === 'active' && x.unit === null && !isLord(x); })[0], spot = null;
@@ -165,7 +167,7 @@ def steps(pg):
       var u = { id: G.nextUnit++, f: foe, type: 0, troops: 3000, max: 3000, off: [o.id], c: spot[0], r: spot[1], morale: 80, food: 5000, dest: -1, mp: 0, done: false, status: null, stT: 0 }; o.unit = u.id; addUnit(u);
       out.near = bgmForState(); out.dist = hdist(b.c, b.r, spot[0], spot[1]); removeUnit(u); out.after = bgmForState(); return out; }''')
     print('    공성:', sg)
-    ok(sg['calm'] in ('field', 'tense') and sg['field'] == ['battle', 'battle'] and sg['siege'] == ['siege', 'siege', True], '들판의 싸움은 전투곡 · 성을 치거나 막는 싸움은 공성곡(한 턴 동안 이어진다)')
+    ok(sg['calm'] in ('field', 'tense') and sg['field'] == ['battle', 'battle'] and sg['siege'] == ['siege', 'siege', True] and sg['keep1'] == 'battle' and sg['keep2'] == 'siege', '들판의 싸움은 전투곡 · 성을 치거나 막는 싸움은 공성곡(한 턴 동안 이어진다) · 싸움이 이어지는 동안에는 처음 튼 곡 그대로(v0.34)')
     ok(sg['near'] == 'siege' and sg['dist'] <= 2 and sg['after'] in ('field', 'tense'), '적이 내 성 두 칸 안에 오면 공성곡(거리 %d) — 물러가면 %s' % (sg['dist'], sg['after']))
     dk = pg.evaluate('''async () => { stopBgm(); playBgm('field'); await new Promise(function (r) { setTimeout(r, 2600); }); var a = BGM.el, v0 = a ? a.volume : -1;
       bgmDuck(0, 200); await new Promise(function (r) { setTimeout(r, 500); }); var v1 = a ? a.volume : -1, d1 = BGM.duck;
