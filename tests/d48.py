@@ -241,20 +241,26 @@ def steps(pg):
 
     # ---------- 4. 기술 연구 ----------
     print('4. 기술 연구(32)')
-    R0 = pg.evaluate('() => { ' + PREP + ''' var hb = home(); boost(hb); G.factions[G.player].ap = 200; gotoBase(hb, 'home'); var b = document.querySelector('#sheet [data-a=tech]');
+    R0 = pg.evaluate('() => { ' + PREP + ''' var hb = home(); boost(hb); G.factions[G.player].ap = 200; var w36 = idleOfficers(hb).filter(function (x) { return !isLord(x); })[0]; w36.int = Math.max(w36.int, 80); window.W36 = w36.id;      // v0.36: 연구를 맡을 사람(지력이나 정치 70 이상)
+      gotoBase(hb, 'home'); var b = document.querySelector('#sheet [data-a=tech]');
       return { btn: b ? b.textContent : '', sm: !!hasFac(hb, 'smithy'), st: !!hasFac(hb, 'stable'), ws: !!hasFac(hb, 'workshop'), gold: hb.gold, cmdsBottom: Math.round(document.querySelector('#sheet .cmds').getBoundingClientRect().bottom), barTop: Math.round($('bar') ? $('bar').getBoundingClientRect().top : innerHeight) }; }''')
     pg.wait_for_timeout(300)
-    ok('연구' in R0['btn'] and '상위 병종 · 6가지' in R0['btn'] and R0['sm'] and R0['cmdsBottom'] <= R0['barTop'], '[내정] 탭에 [연구] 단추("%s") — 명령 단추는 밀려 내려가지 않는다(단추 끝 %d ≤ 아래 줄 %d)' % (R0['btn'], R0['cmdsBottom'], R0['barTop']))
+    ok('연구' in R0['btn'] and '상위 병종 · 10가지' in R0['btn'] and R0['sm'] and R0['cmdsBottom'] <= R0['barTop'], '[내정] 탭에 [연구] 단추("%s") — 명령 단추는 밀려 내려가지 않는다(단추 끝 %d ≤ 아래 줄 %d)' % (R0['btn'], R0['cmdsBottom'], R0['barTop']))
     tapsel(pg, '#sheet [data-a=tech]'); pg.wait_for_timeout(300)
-    R1 = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .row.tcr')); return { title: document.querySelector('#modal h2').textContent, rows: rows.map(function (r) { return [r.getAttribute('data-v'), r.querySelector('.nm').textContent, r.querySelector('.rt').textContent, r.querySelector('.tcc').textContent]; }), fit: document.querySelector('#modal .dlg-b').scrollWidth <= document.querySelector('#modal .dlg-b').clientWidth + 1 }; }''')
+    R1 = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .row.tcr')); return { title: document.querySelector('#modal h2').textContent, rows: rows.map(function (r) { return [r.getAttribute('data-v'), r.querySelector('.nm').textContent, r.querySelector('.rt').textContent, r.querySelector('.tcc').textContent.replace(/[ \u00a0]+/g, ' ')]; }), fit: document.querySelector('#modal .dlg-b').scrollWidth <= document.querySelector('#modal .dlg-b').clientWidth + 1 }; }''')
     B.shot(pg, '4_tech', 200); print('    ', [(r[0], r[2]) for r in R1['rows']])
     by = dict((r[0], r) for r in R1['rows'])
-    ok('기술 연구' in R1['title'] and len(R1['rows']) == 6 and '강노병' in by['xbow'][1] and by['xbow'][2] == '연구' and '강노' in by['rep'][2] and '금 2,000 · 120일 · 대장간' in by['xbow'][3] and R1['fit'], '[연구] 창: 여섯 가지가 값 · 기간 · 시설과 함께 적힌다 — 강노는 [연구], 연노는 강노 다음')
+    ok('기술 연구' in R1['title'] and len(R1['rows']) == 10 and '강노병' in by['xbow'][1] and by['xbow'][2] == '연구' and '강노' in by['rep'][2] and '금 6,000 · 120일 · 대장간' in by['xbow'][3] and '담당 지력/정치 70+' in by['xbow'][3] and '대장간 Lv2' in by['rep'][3] and R1['fit'],
+       '[연구] 창(v0.36): 열 가지가 값 · 기간 · 시설 · 맡을 사람의 조건과 함께 적힌다 — 강노는 [연구], 연노는 강노 다음 [%s]' % by['xbow'][3])
     ok((R0['st'] or '마구간' in by['armor'][2]) and (R0['ws'] or '공방' in by['treb'][2]), '시설이 없는 연구는 까닭이 적힌다(기갑 "%s" · 벽력거 "%s")' % (by['armor'][2], by['treb'][2]))
-    dtap(pg, '#modal .row.tcr', 0); pg.wait_for_timeout(400)
-    R2 = pg.evaluate('''() => { var T = techOf(G.player), rows = [].slice.call(document.querySelectorAll('#modal .row.tcr')); return { cur: T.cur ? [T.cur.id, T.cur.left] : null, rt: rows[0].querySelector('.rt').textContent, rt2: rows[3].querySelector('.rt').textContent, toast: $('toast').textContent, sub: (document.querySelector('#sheet [data-a=tech]') || {}).textContent || '', gold: G.bases[off(G.factions[G.player].lord).loc].gold }; }''')
-    print('    ', R2)
-    ok(R2['cur'] == ['xbow', 12] and '120일' in R2['rt'] and '남음' in R2['rt'] and '강노 중' in R2['rt2'] and '연구를 시작했습니다' in R2['toast'] and '노병 → 강노병' in R2['toast'] and '강노 · 120일 남음' in R2['sub'] and R0['gold'] - R2['gold'] == 2000, '강노를 누르면 연구가 시작된다(금 2,000 · 120일) — 다른 연구는 그동안 못 한다')
+    dtap(pg, '#modal .row.tcr[data-v=xbow]'); pg.wait_for_timeout(450)
+    pk36 = pg.evaluate('''() => ({ head: (document.querySelector('#modal .dlg-h h2') || {}).textContent || '', has: !!document.querySelector('#modal .tr[data-v="' + W36 + '"]') })''')
+    ok('강노 연구 — 맡을 무장' in pk36['head'] and pk36['has'], '강노를 누르면 맡을 무장을 고른다(v0.36) [%s]' % pk36['head'])
+    dtap(pg, '#modal .tr[data-v="%d"]' % pg.evaluate('W36')); dtap(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(600)
+    t36 = pg.evaluate('$("toast").textContent'); pg.evaluate('() => { if (!MODAL) flowTech(G.bases[off(G.factions[G.player].lord).loc]); }'); pg.wait_for_timeout(400)
+    R2 = pg.evaluate('''() => { var T = techOf(G.player), q = function (id) { var r = document.querySelector('#modal .row.tcr[data-v=' + id + '] .rt'); return r ? r.textContent : ''; }; return { cur: T.cur ? [T.cur.id, T.cur.left] : null, by: T.cur ? T.cur.by === W36 : false, rt: q('xbow'), rt2: q('pike'), sub: (document.querySelector('#sheet [data-a=tech]') || {}).textContent || '', gold: G.bases[off(G.factions[G.player].lord).loc].gold }; }''')
+    R2['toast'] = t36; print('    ', R2)
+    ok(R2['cur'] == ['xbow', 12] and R2['by'] and '120일' in R2['rt'] and '남음' in R2['rt'] and '강노 중' in R2['rt2'] and '연구를 시작했습니다' in R2['toast'] and '노병 → 강노병' in R2['toast'] and '강노 · 120일 남음' in R2['sub'] and R0['gold'] - R2['gold'] == 6000, '맡을 무장을 고르면 연구가 시작된다(금 6,000 · 120일) — 다른 연구는 그동안 못 한다')
     clean(pg)
     N = pg.evaluate('() => { ' + PREP + ''' var hb = home(), E = foe(), P = pair('p', 'p'); drop(); EVQ.length = 0;
       var a = mk(hb, 'bow', 6000, P[0][0], P[0][1]), e = mk(E, 'bow', 6000, P[1][0], P[1][1]);
@@ -301,7 +307,7 @@ def small(pg):
     tapsel(pg, '#sheet [data-a=tech]'); pg.wait_for_timeout(300)
     S4 = pg.evaluate('''() => { var body = document.querySelector('#modal .dlg-b'), rows = [].slice.call(document.querySelectorAll('#modal .row.tcr')); return { fit: body.scrollWidth <= body.clientWidth + 1, over: rows.filter(function (r) { return r.getBoundingClientRect().right > innerWidth + 1; }).length, n: rows.length }; }''')
     B.shot(pg, '5_small_tech', 200)
-    ok(S4['fit'] and S4['n'] == 6 and S4['over'] == 0, '[연구] 창의 여섯 줄이 화면 폭 안에 든다')
+    ok(S4['fit'] and S4['n'] == 10 and S4['over'] == 0, '[연구] 창의 열 줄이 화면 폭 안에 든다')
     clean(pg); errs_here(pg, '5')
 
 B.run(steps, 393, 852, 2)

@@ -27,7 +27,7 @@ PREP = ("function boost(b) { b.troops = 900000; b.food = 9000000; for (var k in 
 print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
 ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var DIFF = {' in html and 'var RANKS = [' in html and "id: 'ambush'" in html, '판 번호 %s · 난이도 · 관직 · 새 계략이 들어 있다' % B.VER)
-ok('<b>태수</b> — 성마다 그 성에 있는 무장 한 사람이 다스립니다' in html and '<b>관직</b> — 공적이' in html and '<b>복병</b>은 숲·구릉에 선 부대가' in html and '강에서는 쓸 수 없습니다' in html, '도움말에 태수 · 관직 · 새 계략 · 기병 전법과 강이 적혀 있다')
+ok('<b>태수</b> — 성마다 그 성에 있는 무장 한 사람이 다스립니다' in html and '<b>관직(v0.36)</b> — ' in html and '<b>복병</b>은 숲·구릉에 선 부대가' in html and '강에서는 쓸 수 없습니다' in html, '도움말에 태수 · 관직 · 새 계략 · 기병 전법과 강이 적혀 있다')
 
 def steps(pg):
     # ---------- 1. 난이도 ----------
@@ -118,9 +118,11 @@ def steps(pg):
     print('4. 관직 · 태수(17)')
     O = pg.evaluate('''() => { var L = off(G.factions[G.player].lord), o = facOfficers(G.player).filter(function (x) { return !isLord(x) && x.unit === null; })[0]; o.merit = 1234;
       function card(x) { showOfficer(x); var m = document.querySelector('#modal .dlg'), cells = [].slice.call(m.querySelectorAll('.stats div')).map(function (d) { return d.textContent; }), n = m.querySelector('.note.rkn'); var r = { cells: cells, note: n ? n.textContent : '' }; closeDialog(); return r; }
-      return { o: card(o), L: card(L), cap: cmdCap(o), title: titleOf(G.player), name: o.n }; }''')
+      return { o: card(o), L: card(L), cap: cmdCap(o), title: titleOf(G.player), name: o.n, tr: trackOf(o), pay: payOf(o) }; }''')
     print('    ', O['o']['cells'][-3:], O['o']['note'], '|', O['L']['cells'][-1])
-    ok('관직교위' in O['o']['cells'] and '공적1,234' in O['o']['cells'] and '다음 관직 중랑장까지 공적 366' in O['o']['note'] and '지휘 한도 +500' in O['o']['note'], '무장 카드에 관직과 다음 관직까지의 공적이 적힌다(%s)' % O['o']['note'])
+    rk36 = ('교위', '중랑장', '무관') if O['tr'] == 'm' else ('공조', '별가', '문관')      # v0.36: 줄기가 둘(무관 · 문관) — 교위 · 공조(3)까지는 공적대로, 그 위는 임명받아야 오른다
+    ok(('관직' + rk36[0]) in O['o']['cells'] and '공적1,234' in O['o']['cells'] and ('다음 관직 %s — 공적 366 더' % rk36[1]) in O['o']['note'] and '임명받아야 오릅니다' in O['o']['note'] and rk36[2] in O['o']['note'] and ('보수 달마다 금 %d' % O['pay']) in O['o']['note'] and O['pay'] == 8 + 4 * 3,
+       '무장 카드에 관직 · 줄기 · 보수와 다음 관직까지의 공적이 적힌다(%s)' % O['o']['note'])
     ok(('작위' + O['title']) in O['L']['cells'] and O['L']['note'] == '', '군주의 카드에는 관직 대신 작위(%s)가 적힌다' % O['title'])
     # 군주가 있는 성: 군주가 다스린다(임명 단추 없음)        — 직할 거점의 태수 줄은 [인재] 탭에 있다(창 맨 위에 두면 명령 단추가 밀려 내려간다 — d44)
     T0 = pg.evaluate('''() => { var b = G.bases[off(G.factions[G.player].lord).loc]; selectBase(b); var r = { top: !!document.querySelector('#sheet .note.govn'), tab: (document.querySelector('#sheet .tabs button.on') || {}).textContent }; return r; }''')

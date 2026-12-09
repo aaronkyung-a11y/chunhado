@@ -30,7 +30,7 @@ function fuzzTurn() {
     for (var n = 0; n < 6; n++) {
       var idle = idleOfficers(b); if (!idle.length) break;
       var os = fsome(idle, 1 + Math.floor(fr() * 3)).map(function (o) { return o.id; });
-      var k = Math.floor(fr() * 16);
+      var k = Math.floor(fr() * 19);      // v0.36: 16 → 19(시설 올리기 · 연구 · 임명)
       // 자동 추천: 고른 무장이 모두 대기 중인 무장이어야 한다
       var ak = fpick(['develop', 'draft', 'patrol', 'train', 'search', 'merge', 'produce', 'recruit']), actx = null;
       if (ak === 'produce') actx = { kind: fpick(['spear', 'halberd', 'bow', 'horse', 'ram']) };
@@ -55,6 +55,9 @@ function fuzzTurn() {
       else if (k === 12 && fr() < 0.1) { var has = []; b.plots.forEach(function (p, pi2) { if (p.fac) has.push(pi2); }); if (has.length) note('demolish', cmdDemolish(b, fpick(has))); }
       else if (k === 13 || k === 14) { var t = fpick(COMBAT_TYPES), tr = Math.floor(fr() * 70) * 100; if (fr() < 0.5) { os = autoTeam(b, t, tr); note('autoTeam', { ok: os.length >= 1 && os.length <= 3 }); } var dsp = { type: t, ids: os, troops: tr, food: Math.floor(fr() * 4000) }; if (fr() < 0.5) { var db = fpick(G.bases), eta = deployEta(b, t, os, K(db.c, db.r)); if (!(eta >= 0)) throw new Error('deployEta ' + eta); note('deployEta', { ok: eta > 0 }); dsp.toward = db; dsp.dest = K(db.c, db.r); } var dr = cmdDeploy(b, dsp); note('deploy', dr); if (dr.ok && dsp.dest !== undefined) { if (dr.unit.dest !== dsp.dest) throw new Error('dest not set'); var m1 = unitMarch(dr.unit); note('deployMarch', m1 || { ok: true }); if (m1 && !m1.ok && m1.front === undefined && !m1.lost) throw new Error('bad march result'); } }
       else if (k === 15) note('trans', cmdDeploy(b, { type: 'trans', ids: [os[0]], troops: 100 + Math.floor(fr() * 20) * 100, food: Math.floor(fr() * 3000), gold: Math.floor(fr() * 300), cargo: { spear: Math.floor(fr() * 5) * 100, halberd: 0, bow: Math.floor(fr() * 3) * 100, horse: 0, ram: 0 } }));
+      else if (k === 16 && typeof cmdUpgrade === 'function') { var ups = []; b.plots.forEach(function (p, pi3) { if (p.fac && p.fac.done) ups.push(pi3); }); if (ups.length) note('upgrade', cmdUpgrade(b, fpick(ups), os)); }      // v0.36(16)
+      else if (k === 17 && typeof techFit === 'function') note('research', cmdResearch(b, fpick(TECHS).id, os[0]));      // v0.36(8 · 9)
+      else if (k === 18 && typeof cmdAppoint === 'function') { var ao2 = fpick(baseOfficers(b)); note('appoint', cmdAppoint(ao2.id, fr() < 0.2 ? 0 : RANK_FREE + 1 + Math.floor(fr() * (RANKS.length - RANK_FREE - 1)), fpick(['m', 'c']))); }      // v0.36(50)
     }
   });
   facUnits(f).forEach(function (u) { if (alive(u) && !u.done && u.dest >= 0) { var mr = unitMarch(u); note('march', mr || { ok: true }); } });

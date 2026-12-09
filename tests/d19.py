@@ -166,22 +166,22 @@ def steps(pg):
     tapsel(pg, '#modal .row[data-a=d]', 0); pg.wait_for_timeout(450)
     t = tk(pg); ls = lines(pg, mv, 'move')
     ok(t['on'] and t['who'] == mv and t['say'] in ls and re.match(r'^1명 출발 — \S+로 \d+일 뒤 도착$', t['sub']) is not None and not pg.evaluate('!!MODAL'), '이동: 떠나는 무장(%s)이 답한다 ["%s" / %s]' % (mv, t['say'], t['sub']))
-    # --- 흡수합병
+    # --- 레벨 올리기(v0.36 — 0.35 까지 흡수합병)
     reset(pg, bid)
     mg = pg.evaluate('''((id) => { var b = G.bases[id], pair = null, i, j;
       for (i = 0; i < b.plots.length && !pair; i++) for (j = 0; j < b.plots.length && !pair; j++) if (i !== j && !b.plots[i].fac && !b.plots[j].fac && hdist(b.plots[i].c, b.plots[i].r, b.plots[j].c, b.plots[j].r) === 1) pair = [i, j];
       if (!pair) return null;
-      pair.forEach(function (k) { b.plots[k].fac = { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; });
+      pair.forEach(function (k) { b.plots[k].fac = { t: "farm", lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; }); b.gold = Math.max(b.gold, 2000);
       flowFacility(b, pair[0]); return pair; })''', bid)
     pg.wait_for_timeout(400)
     if mg:
-        tapsel(pg, '#modal [data-a=merge]'); pg.wait_for_timeout(350)
+        tapsel(pg, '#modal [data-a=up]'); pg.wait_for_timeout(350)
         who = pick_auto_ok(pg); t = tk(pg); ls = lines(pg, t['who'], 'merge', '농장')
-        lv = pg.evaluate('([id, i]) => G.bases[id].plots[i].fac.lv', [bid, mg[0]])
-        ok(t['on'] and t['who'] == who and t['say'] in ls and clean(t['say']) and t['sub'] == '농장 Lv2로 올랐습니다' and lv == 2, '흡수합병: %s ["%s" / %s]' % (who, t['say'], t['sub']))
+        lv = pg.evaluate('([id, i]) => { var f = G.bases[id].plots[i].fac; return [f.lv, !!f.up]; }', [bid, mg[0]])
+        ok(t['on'] and t['who'] == who and t['say'] in ls and clean(t['say']) and re.match(r'^농장 Lv2로 올립니다 — 약 \d+일$', t['sub']) is not None and lv == [1, True], '레벨 올리기: %s ["%s" / %s]' % (who, t['say'], t['sub']))
         pg.evaluate('if (MODAL) closeDialog()')
     else:
-        print('  (흡수합병: 맞붙은 빈 부지 두 칸이 없어 건너뜀)')
+        print('  (레벨 올리기: 맞붙은 빈 부지 두 칸이 없어 건너뜀)')
     # --- 포로 해방: 풀려나는 무장이 답한다
     cp = pg.evaluate('''((id) => { var b = G.bases[id], o = G.officers.filter(function (x) { return x.f >= 0 && x.f !== G.player && x.st === "active" && x.unit === null && !isLord(x) && facBases(x.f).length >= 1; })[0];
       captureOfficer(o, G.player, b); refreshSheet(); return { id: o.id, n: o.n, f: G.factions[o.f].name }; })''', bid)

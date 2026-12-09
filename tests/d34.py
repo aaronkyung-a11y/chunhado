@@ -118,7 +118,8 @@ def steps(pg):
     ROWS = '''() => ({ srt: [].map.call(document.querySelectorAll('#modal .srt button'), function (b) { return [b.getAttribute('data-v'), b.textContent, b.classList.contains('on')]; }),
       secs: [].map.call(document.querySelectorAll('#modal .rows'), function (rs) { return [].map.call(rs.querySelectorAll('.row'), function (r) { var o = off(+r.getAttribute('data-v')); return { n: o.n, war: o.war, sum: o.ldr + o.war + o.int + o.pol + o.cha, a0: APT_RANK[o.apt.charAt(0)], hi: (r.querySelector('.st5 b.hi') || {}).textContent || '', ap: [].findIndex.call(r.querySelectorAll('.ap5 span'), function (s) { return s.classList.contains('on'); }) }; }); }) })'''
     r0 = pg.evaluate(ROWS)
-    ok([s[0] for s in r0['srt']] == ['p', 'sum', 'ldr', 'war', 'int', 'pol', 'cha', 'a0', 'a1', 'a2', 'a3', 'a4'] and [s[2] for s in r0['srt']].count(True) == 1 and r0['srt'][0][2] and sum(len(s) for s in r0['secs']) >= 4, '정렬 줄: 가능성 · 능력 · 통솔 · 무력 · 지력 · 정치 · 매력 · 창 · 극 · 노 · 기 · 병기 (처음은 가능성) — 대상 %d명' % sum(len(s) for s in r0['secs']))
+    ok([s[0] for s in r0['srt']] == ['ldr', 'war', 'int', 'pol', 'cha', 'p', 'a0', 'a1', 'a2', 'a3', 'a4', 'sum'] and [s[2] for s in r0['srt']].count(True) == 1 and [s[0] for s in r0['srt'] if s[2]] == ['p'] and sum(len(s) for s in r0['secs']) >= 4,
+       '정렬(v0.36: 줄 위의 열 제목): 통 · 무 · 지 · 정 · 매 · 가능성 / 창 · 극 · 노 · 기 · 병기 · 능력 합 (처음은 가능성) — 대상 %d명' % sum(len(s) for s in r0['secs']))
     desc = lambda xs: all(xs[i] >= xs[i + 1] for i in range(len(xs) - 1))
     tapsel(pg, '#modal [data-a=srt][data-v=war]'); r1 = pg.evaluate(ROWS)
     ok(all(desc([o['war'] for o in s]) for s in r1['secs']) and all(o['hi'] == str(o['war']) for s in r1['secs'] for o in s) and [s[0] for s in r1['srt'] if s[2]] == ['war'], '[무력]: 묶음마다 무력이 높은 순 · 그 능력치가 짙게 %s' % [o['n'] + str(o['war']) for o in r1['secs'][-1][:4]])

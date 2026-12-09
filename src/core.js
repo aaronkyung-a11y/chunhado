@@ -588,21 +588,27 @@ function idleOfficers(b) { return baseOfficers(b).filter(function (o) { return !
    시설을 짓는 무장은 완공될 때까지 그 일에 묶인다: 다른 명령도 출진도 이동도 못 한다(o.acted 가 턴이 바뀌어도 풀리지 않는다).
    o.job = { b: 거점, i: 부지 }, 시설 쪽에는 fac.by = [무장 id…], fac.t0 = 착공한 턴.
    완공·공사 중단(철거)·파괴·함락으로 풀린다. 시설이 어떻게 없어졌든 jobOf 가 그 자리에서 알아채고 풀어 준다. */
+function facWork(f) { return f ? (f.done ? (f.up || null) : f) : null; }      // v0.36(16): 그 시설에서 벌어지고 있는 공사 — 짓는 중이면 시설 자신, 올리는 중이면 f.up, 없으면 null
 function jobOf(o) {
   var j = o.job; if (!j) return null;
-  var b = G.bases[j.b], p = b && b.plots[j.i], f = p && p.fac;
-  if (!f || f.done || !f.by || f.by.indexOf(o.id) < 0 || o.st !== 'active' || o.unit !== null || o.loc !== j.b || o.f !== b.owner) { o.job = null; return null; }
-  return { b: b, i: j.i, fac: f, left: Math.max(1, Math.ceil((f.need - f.prog) / f.rate)) };
+  if (j.tech) {                                                       // v0.36(9): 연구를 맡았다 — 그 연구가 끝나거나, 그 도시를 떠나게 되면 풀린다(연구는 이어진다)
+    var TF = o.f >= 0 ? G.factions[o.f] : null, cur = TF && TF.tech ? TF.tech.cur : null;
+    if (!cur || cur.id !== j.tech || cur.by !== o.id || o.st !== 'active' || o.unit !== null || o.loc !== cur.b) { o.job = null; return null; }
+    return { tech: techDef(cur.id), left: cur.left, b: G.bases[cur.b] };
+  }
+  var b = G.bases[j.b], p = b && b.plots[j.i], f = p && p.fac, wk = facWork(f);
+  if (!wk || !wk.by || wk.by.indexOf(o.id) < 0 || o.st !== 'active' || o.unit !== null || o.loc !== j.b || o.f !== b.owner) { o.job = null; return null; }
+  return { b: b, i: j.i, fac: f, up: f.done ? wk : null, left: Math.max(1, Math.ceil((wk.need - wk.prog) / wk.rate)) };
 }
 function builders(f) {                          // 지금 이 공사를 맡고 있는 무장들
-  var out = [];
-  if (f && !f.done && f.by) for (var i = 0; i < f.by.length; i++) { var o = off(f.by[i]), j = o && jobOf(o); if (j && j.fac === f) out.push(o); }
+  var out = [], wk = facWork(f);
+  if (wk && wk.by) for (var i = 0; i < wk.by.length; i++) { var o = off(wk.by[i]), j = o && jobOf(o); if (j && j.fac === f) out.push(o); }
   return out;
 }
 function freeBuilders(f, rest) {                // 담당 무장을 풀어 준다. rest = 이번 턴은 이미 일한 것으로 둔다(행동 완료 유지)
-  if (!f || !f.by) return;
-  for (var i = 0; i < f.by.length; i++) { var o = off(f.by[i]); if (o && o.job && G.bases[o.job.b] && G.bases[o.job.b].plots[o.job.i] && G.bases[o.job.b].plots[o.job.i].fac === f) { o.job = null; if (!rest) o.acted = false; } }
-  f.by = [];
+  var wk = facWork(f); if (!wk || !wk.by) return;
+  for (var i = 0; i < wk.by.length; i++) { var o = off(wk.by[i]); if (o && o.job && !o.job.tech && G.bases[o.job.b] && G.bases[o.job.b].plots[o.job.i] && G.bases[o.job.b].plots[o.job.i].fac === f) { o.job = null; if (!rest) o.acted = false; } }
+  wk.by = [];
 }
 function freeOfficers(b) { return G.officers.filter(function (o) { return o.st === 'free' && o.loc === b.id; }); }
 function hiddenOfficers(b) { return G.officers.filter(function (o) { return o.st === 'hidden' && o.loc === b.id && o.y <= G.year && !o.j; }); }
@@ -619,9 +625,109 @@ function bestOf(os, stat) { var m = 0; for (var i = 0; i < os.length; i++) if (o
 function sumOthers(os, stat) { var s = 0, m = 0; for (var i = 0; i < os.length; i++) { s += os[i][stat]; if (os[i][stat] > m) m = os[i][stat]; } return s - m; }
 
 /* v0.30 관직(공적으로 오른다) · 작위(군주 — 도시 수) */
-function rankOf(o) { return Math.min(RANKS.length - 1, Math.max(0, Math.floor((o.merit || 0) / RANK_STEP))); }
-function rankName(o) { return RANKS[rankOf(o)]; }
-function rankNext(o) { var r = rankOf(o); return r >= RANKS.length - 1 ? null : { name: RANKS[r + 1], need: (r + 1) * RANK_STEP - (o.merit || 0) }; }
+function rankMerit(o) { return Math.min(RANKS.length - 1, Math.max(0, Math.floor((o.merit || 0) / RANK_STEP))); }      // 공적으로 오를 수 있는 가장 높은 품계(0.35 까지의 rankOf)
+/* v0.36(50): 품계 = RANK_FREE 까지는 공적대로, 그 위는 임명받은 자리(o.rk — 임명한 세력 o.rkF, 줄기 o.tr, 더해 둔 능력의 덤 o.rb). 군주는 공적대로(자리를 차지하지 않는다).
+   세력을 옮겼거나 공적이 모자라게 된 사람의 자리는 여기서 거둔다 */
+function rankOf(o) {
+  if (isLord(o)) return rankMerit(o);
+  if (o.rk && (o.rkF !== o.f || o.st === 'dead' || o.st === 'free' || rankMerit(o) < o.rk)) rankSet(o, 0);
+  return Math.max(Math.min(RANK_FREE, rankMerit(o)), o.rk || 0);
+}
+function trackNat(o) {                                                // 타고난 줄기: 통솔 · 무력의 큰 쪽이 지력 · 정치의 큰 쪽보다 낮지 않으면 무관(관직의 덤은 빼고 본다)
+  function v(k) { return o[k] - ((o.rb && o.tr && RANK_STAT[o.tr].indexOf(k) >= 0) ? o.rb : 0); }
+  return Math.max(v('ldr'), v('war')) >= Math.max(v('int'), v('pol')) ? 'm' : 'c';
+}
+function trackOf(o) { return o.tr || trackNat(o); }
+function rankTitle(tr, r) { return (tr === 'c' ? RANKS_CIV : RANKS)[r]; }
+function rankName(o) { return rankTitle(trackOf(o), rankOf(o)); }
+function rankBonus(o, k) { return (o.rb && o.tr && RANK_STAT[o.tr].indexOf(k) >= 0) ? o.rb : 0; }      // 관직이 더해 준 값(능력값에 이미 들어 있다)
+function rankSet(o, r, tr) {                                          // 자리에 앉히고(r > RANK_FREE) 내린다(r = 0) — 능력의 덤을 되돌리고 새로 더한다
+  var k;
+  if (o.rb && o.tr) for (k = 0; k < RANK_STAT[o.tr].length; k++) o[RANK_STAT[o.tr][k]] -= o.rb;
+  delete o.rb; delete o.rk; delete o.rkF;
+  if (!(r > RANK_FREE)) { if (tr) o.tr = tr; return; }
+  o.tr = tr || trackOf(o); o.rk = r; o.rkF = o.f; o.rb = RANK_BONUS[r];
+  if (o.rb) for (k = 0; k < RANK_STAT[o.tr].length; k++) o[RANK_STAT[o.tr][k]] += o.rb;
+}
+function rankHolders(f, tr, r) { return G.officers.filter(function (o) { return o.f === f && o.st !== 'dead' && o.rk === r && o.rkF === f && o.tr === tr && !isLord(o); }); }
+function rankSeatsLeft(f, tr, r) { return RANK_SEATS[r] ? RANK_SEATS[r] - rankHolders(f, tr, r).length : 99; }
+function rankPool(f) { return G.officers.filter(function (o) { return o.f === f && (o.st === 'active' || o.st === 'travel') && !isLord(o); }); }      // 임명할 수 있는 사람들
+function rankErr(o, r, tr) {                                          // o 를 tr 줄기의 r 품계에 앉힐 수 없는 까닭('' = 된다)
+  if (!o || o.f < 0 || isLord(o) || (o.st !== 'active' && o.st !== 'travel')) return '임명할 수 없는 사람입니다';
+  if (tr !== 'm' && tr !== 'c') return '무관 · 문관 가운데 고르세요';
+  if (!(r > RANK_FREE) || r >= RANKS.length) return '임명하는 자리가 아닙니다';
+  if (rankMerit(o) < r) return '공적이 모자랍니다 (' + nf(r * RANK_STEP) + ' 필요 · 지금 ' + nf(o.merit || 0) + ')';
+  if (!(o.rk === r && o.tr === tr) && rankSeatsLeft(o.f, tr, r) <= 0) return rankTitle(tr, r) + ' 자리가 찼습니다 (' + RANK_SEATS[r] + '자리)';
+  return '';
+}
+function cmdAppoint(oid, r, tr) {                                     // 임명(r > RANK_FREE) · 해임(r = 0). 행동력은 들지 않는다
+  var o = off(oid); if (!o || o.f < 0) return ERR('대상이 없습니다');
+  if (!r) { var was = o.rk ? rankTitle(o.tr, o.rk) : ''; rankSet(o, 0); return { ok: true, off: true, was: was, name: rankName(o) }; }
+  var why = rankErr(o, r, tr); if (why) return ERR(why);
+  rankSet(o, r, tr); return { ok: true, name: rankTitle(tr, r), bonus: RANK_BONUS[r] };
+}
+/* 자동 임명: 빈 자리를, 줄기마다(타고난 줄기 — 이미 줄기를 정해 준 사람은 그 줄기), 높은 자리부터 공적이 높은 사람으로 채운다. 앉아 있는 사람을 내리지는 않는다(올리기만 한다) → 바뀐 사람 수 */
+function rankAuto(f) {
+  var pool = rankPool(f), n = 0;
+  ['m', 'c'].forEach(function (tr) {
+    for (var r = RANKS.length - 1; r > RANK_FREE; r--) {
+      var left = rankSeatsLeft(f, tr, r); if (left <= 0) continue;
+      var cand = pool.filter(function (o) { return trackOf(o) === tr && rankOf(o) < r && rankMerit(o) >= r; }).sort(function (x, y) { return (y.merit || 0) - (x.merit || 0) || x.id - y.id; });
+      for (var i = 0; i < left && i < cand.length; i++) { rankSet(cand[i], r, tr); n++; }
+    }
+  });
+  return n;
+}
+function rankNext(o) {                                                // 다음 품계와 거기까지 모자란 공적(자리를 받아야 하는 품계면 seat: true)
+  var r = rankOf(o); if (r >= RANKS.length - 1) return null;
+  return { name: rankTitle(trackOf(o), r + 1), need: Math.max(0, (r + 1) * RANK_STEP - (o.merit || 0)), seat: r + 1 > RANK_FREE };
+}
+/* v0.36 보수(15) */
+function payOf(o) { return (!o || o.f < 0 || isLord(o)) ? 0 : PAY_K.base + PAY_K.per * rankOf(o); }
+function payBase(o) {                                                 // 그 무장의 보수가 나가는 도시(없으면 null)
+  var b = (o.st === 'active' && o.unit === null) ? G.bases[o.loc] : null;
+  if (b && b.owner === o.f && b.kind === 'city') return b;
+  var p = offAt(o), best = null, bd = 1e9;
+  for (var i = 0; i < G.bases.length; i++) { var x = G.bases[i]; if (x.owner !== o.f || x.kind !== 'city') continue; var dd = p ? hdist(p.c, p.r, x.c, x.r) : 0; if (dd < bd) { bd = dd; best = x; } }
+  return best;
+}
+function payMonth() {                                                 // 달이 바뀔 때: 세력마다 보수를 준다 → 내 세력에서 못 받은 사람 수
+  var by = {}, i, miss = 0;
+  for (i = 0; i < G.officers.length; i++) {
+    var o = G.officers[i]; if (o.f < 0 || (o.st !== 'active' && o.st !== 'travel') || isLord(o) || !G.factions[o.f] || !G.factions[o.f].alive) continue;
+    var b = payBase(o); if (!b) continue;
+    (by[b.id] || (by[b.id] = [])).push(o);
+  }
+  for (var bid in by) {
+    var pb = G.bases[bid], L = by[bid].sort(function (x, y) { return rankOf(y) - rankOf(x) || (y.merit || 0) - (x.merit || 0) || x.id - y.id; }), unpaid = [];
+    for (i = 0; i < L.length; i++) { var pay = payOf(L[i]); if (pb.gold >= pay) pb.gold -= pay; else { unpaid.push(L[i]); if (L[i].loy < 100 || !bondOf(L[i])) L[i].loy = Math.max(0, L[i].loy - PAY_K.loy); } }
+    if (unpaid.length && pb.owner === G.player && !G.aiOnly) { miss += unpaid.length; logMsg(pb.n + ' — 금이 모자라 ' + unpaid.length + '명의 보수를 주지 못했다 (충성 −' + PAY_K.loy + ': ' + unpaid.slice(0, 4).map(function (x) { return x.n; }).join(' · ') + (unpaid.length > 4 ? ' …' : '') + ')', pb.c, pb.r, pb.owner, 2); }
+  }
+  return miss;
+}
+/* v0.36 포로(39): 달이 바뀔 때 — 유지비를 내고, 아주 드물게 달아난다 */
+function captiveMonth() {
+  for (var i = 0; i < G.bases.length; i++) {
+    var b = G.bases[i]; if (b.owner < 0 || !b.captives || !b.captives.length) continue;
+    var cost = b.captives.length * CAPTIVE_K.keep, broke = b.gold < cost;
+    b.gold = Math.max(0, b.gold - cost);
+    b.captives.slice().forEach(function (id) {
+      var t = off(id); if (!t || t.st !== 'captive') return;
+      if (t.capT === undefined) t.capT = G.turn;                      // 옛 저장: 지금부터 센다
+      var months = Math.floor((G.turn - t.capT) / 3), p = broke ? CAPTIVE_K.broke : Math.min(CAPTIVE_K.hi, months * CAPTIVE_K.per);
+      if (!(rnd() * 100 < p)) return;
+      var hadF = t.f, holder = b.owner; releaseCaptive(t);
+      var back = t.f >= 0 && t.st === 'active', txt = '<b>' + b.n + '의 포로 ' + josa(t.n, '이가') + ' 달아났습니다</b>' + (back ? ' — ' + facName(t.f) + '군으로 돌아갔습니다' : ' — 자취를 감췄습니다') + (broke ? ' (금이 떨어져 옥을 지키지 못했습니다)' : '');
+      logMsg(b.n + '의 포로 ' + josa(t.n, '이가') + ' 달아났다' + (back ? ' (' + facName(t.f) + '군으로)' : ''), b.c, b.r, holder, holder === G.player ? 2 : 0);
+      if (!G.aiOnly && holder === G.player) ev({ t: 'news', hold: 1, warn: 1, f: holder, c: b.c, r: b.r, text: txt });
+      else if (!G.aiOnly && hadF === G.player && back) ev({ t: 'news', hold: 1, f: G.player, c: b.c, r: b.r, text: '<b>' + josa(t.n, '이가') + ' ' + facName(holder) + '군의 옥(' + b.n + ')에서 빠져나와 돌아왔습니다!</b>' });
+    });
+  }
+}
+function captiveNear(b, t) { return !!t && t.st === 'captive' && t.capF === b.owner && G.bases[t.loc] && G.bases[t.loc].owner === b.owner && (t.loc === b.id || isNeighbor(b, t.loc)); }      // 이 성이나 길로 이어진 옆 성에 가둔 포로
+function captivesNear(b) { var out = []; ADJ[b.id].forEach(function (e) { var nb = G.bases[e.to]; if (nb.owner === b.owner && nb.id !== b.id) nb.captives.forEach(function (id) { var t = off(id); if (t && t.capF === b.owner && out.indexOf(t) < 0) out.push(t); }); }); return out; }
+/* v0.36 징병 한도(2) */
+function draftCap(b) { return b.kind === 'city' ? Math.round(TROOP_CAP[b.sz] * TROOP_CAP_LV[Math.max(1, bestFacLv(b, 'barracks'))]) : 0; }
 function titleOf(f) {                                                 // v0.32: 시대가 준 작위(F.tt — 221년의 조비 · 유비는 황제, 손권은 왕)보다 낮아지지 않는다
   var n = facCities(f).length, F = G.factions[f], k = TITLES.length - 1, i;
   for (i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) { k = i; break; }
@@ -631,7 +737,7 @@ function titleOf(f) {                                                 // v0.32: 
 function cmdCap(o) {
   var v = 4000 + (o.ldr >= 90 ? 2000 : o.ldr >= 80 ? 1000 : o.ldr >= 70 ? 500 : 0);
   if (isLord(o)) v += 3000;
-  v += rankOf(o) * RANK_CAP;                                         // v0.30: 관직의 품계 × 500(0.29 까지 min(6000, floor(공적 ÷ 400) × 500) — 같은 값)
+  v += ((isLord(o) || trackOf(o) === 'm') ? rankOf(o) : Math.min(RANK_FREE, rankOf(o))) * RANK_CAP;      // v0.30: 품계 × 500 · v0.36: 임명받는 자리의 몫은 무관만
   return v;
 }
 /* v0.30 태수: 군주가 그 성에 있으면 군주가 다스린다. 임명한 사람(b.gov)이 그 성에 있으면 그 사람, 아니면 그 성에서 통솔 + 정치가 가장 높은 사람(0.29 까지의 표시와 같다). 아무도 없으면 null */
@@ -874,6 +980,7 @@ function tieSupport(u, d) {
 /* ====================== 기술 연구(v0.31) ======================
    세력 F.tech = { done: { 연구 id: 마친 턴 }, cur: { id, left(남은 턴), b(시작한 도시), t0 } | null } — 옛 저장에는 없다(없으면 아무것도 연구하지 않은 것) */
 function techOf(f) { var F = G.factions[f]; if (!F) return { done: {}, cur: null }; return F.tech || (F.tech = { done: {}, cur: null }); }
+function trebK(f) { return techHas(f, 'treb2') ? TECH_K.trebMul2 : TECH_K.trebMul; }
 function techDef(id) { for (var i = 0; i < TECHS.length; i++) if (TECHS[i].id === id) return TECHS[i]; return null; }
 function techHas(f, id) { var F = f >= 0 ? G.factions[f] : null; return !!(F && F.tech && F.tech.done[id]); }
 function techTop(f, type) {                                           // 그 세력이 그 병종에서 마친 가장 높은 단계의 연구(없으면 null)
@@ -890,6 +997,9 @@ function techMul(a, d) {                                              // 치는 
   if (a.type === 'spear' && d.type === 'cav' && techHas(a.f, 'pike')) m *= TECH_K.pikeAtk;
   if (a.type === 'cav' && d.type === 'spear' && techHas(d.f, 'pike')) m *= TECH_K.pikeDef;
   if (a.type === 'bow' && d.type === 'halberd' && techHas(d.f, 'shield')) m *= TECH_K.shield;
+  if (a.type === 'spear' && techHas(a.f, 'phalanx')) m *= TECH_K.phalanx;      // v0.36(8): 2단계
+  if (a.type === 'cav' && techHas(a.f, 'charge')) m *= TECH_K.charge;
+  if (d.type === 'halberd' && techHas(d.f, 'heavy')) m *= TECH_K.heavy;
   return m;
 }
 function techErr(f, id, b) {                                          // 지금 b 에서 id 를 연구할 수 없는 까닭('' = 할 수 있다)
@@ -899,20 +1009,30 @@ function techErr(f, id, b) {                                          // 지금 
   if (t.need && !T.done[t.need]) return '먼저 ' + josa(techDef(t.need).n, '을를') + ' 연구해야 합니다';
   if (!b || b.owner !== f || b.kind !== 'city') return '도시에서 시작합니다';
   if (!hasFac(b, t.fac)) return josa(FAC[t.fac].name, '이가') + ' 있는 도시에서 시작합니다';
-  if (b.gold < t.gold) return '금이 부족합니다 (' + t.gold + ' 필요)';
+  if (t.flv) {                                                        // v0.36(9): 2단계는 시설이 Lv2 이상(레벨이 없는 공방은 그 도시의 대장간을 본다)
+    var lf = t.fac2 || t.fac;
+    if (bestFacLv(b, lf) < t.flv) return FAC[lf].name + ' Lv' + t.flv + ' 이상이 있는 도시에서 시작합니다' + (t.fac2 ? ' (' + FAC[t.fac].name + '도 함께)' : '');
+  }
+  if (b.gold < t.gold) return '금이 부족합니다 (' + nf(t.gold) + ' 필요)';
   return '';
 }
-function cmdResearch(b, id) {
+function techWho(t) { return TECH_K.who[t.lv] || 0; }                 // 맡을 무장의 지력이나 정치가 이만큼은 되어야 한다
+function techFit(o, t) { return !!o && Math.max(o.int, o.pol) >= techWho(t); }
+function cmdResearch(b, id, oid) {
   var f = b ? b.owner : -1, why = techErr(f, id, b); if (why) return ERR(why);
+  var t = techDef(id), os = getIdle(b, [oid]); if (!os || os.length !== 1) return ERR('맡을 무장을 고르세요');
+  if (!techFit(os[0], t)) return ERR('지력이나 정치가 ' + techWho(t) + ' 이상인 무장이 맡아야 합니다');
   if (!needAP(f, AP.develop)) return ERR('행동력이 부족합니다');
-  var t = techDef(id); b.gold -= t.gold; useAP(f, AP.develop);
-  techOf(f).cur = { id: id, left: t.turns, b: b.id, t0: G.turn };
-  return { ok: true, id: id, turns: t.turns };
+  b.gold -= t.gold; useAP(f, AP.develop);
+  techOf(f).cur = { id: id, left: t.turns, b: b.id, t0: G.turn, by: os[0].id };
+  os[0].job = { tech: id }; markActed(os, 30);                        // 끝날 때까지 이 일에 묶인다
+  return { ok: true, id: id, turns: t.turns, who: os[0].n };
 }
 function techTick(f) {                                                // 세력의 차례가 올 때마다: 연구가 하루치 나아간다
   var F = G.factions[f], T = F && F.tech; if (!T || !T.cur) return null;
   if (--T.cur.left > 0) return null;
-  var t = techDef(T.cur.id), b = G.bases[T.cur.b]; T.done[t.id] = G.turn; T.cur = null;
+  var t = techDef(T.cur.id), b = G.bases[T.cur.b], who = T.cur.by >= 0 ? off(T.cur.by) : null; T.done[t.id] = G.turn; T.cur = null;
+  if (who && who.job && who.job.tech === t.id) { who.job = null; who.acted = false; who.merit += 60; }      // v0.36(9): 맡았던 무장이 풀려난다
   logMsg(facName(f) + '군이 ' + josa(t.n, '을를') + ' 연구해 냈다 — ' + UNIT_TYPES[t.type].name + ' → ' + t.unit, b ? b.c : undefined, b ? b.r : undefined, f, f === G.player ? 2 : 0);
   if (f === G.player && !G.aiOnly) ev({ t: 'news', hold: 1, f: f, c: b ? b.c : 0, r: b ? b.r : 0, text: '<b>' + t.n + ' 연구를 마쳤습니다</b> — 우리 ' + josa(UNIT_TYPES[t.type].name, '이가') + ' 이제 <b>' + t.unit + '</b>입니다. ' + t.desc });
   return t;
@@ -1213,6 +1333,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   for (i = 0; i < G.officers.length; i++) { var lo = G.officers[i]; if (lo.f >= 0 && G.factions[lo.f].lord !== lo.id) lo.loy = loyNat(lo); }   // 군주가 정해진 뒤에 매긴다
   G.peace = { until: 1 + peaceTurns(G.player), broken: {}, v: 2 };      // 초반 보호: until 턴부터 AI 가 플레이어의 거점을 칠 수 있다. v = 기간 표의 판(2 = v0.9.1 의 18/12/9턴)
   for (i = 0; i < G.factions.length; i++) autoAdvisor(i);          // 군사: 처음에는 지력이 가장 높은 무장(군주 제외)
+  for (i = 0; i < G.factions.length; i++) rankAuto(i); G.rk36 = 1;    // v0.36(50): 관직 — 처음의 공적대로 자리를 채운다
   reindex();
   REPORT = []; EVQ = [];
   phaseStart(G.player);
@@ -1293,6 +1414,14 @@ function phaseStart(f) {
     for (var j = 0; j < b.plots.length; j++) {
       var fc = b.plots[j].fac;
       if (fc && fc.done && fc.hp < FAC_HP && !G.fires[K(b.plots[j].c, b.plots[j].r)]) fc.hp = Math.min(FAC_HP, fc.hp + 100);
+      if (fc && fc.done && fc.up) {                                  // v0.36(16): 올리는 공사
+        fc.up.prog += fc.up.rate;
+        if (fc.up.prog >= fc.up.need) {
+          var whoU = builders(fc).map(function (x) { return x.n; });
+          freeBuilders(fc, false); delete fc.up; fc.lv++;
+          if (f === G.player) logMsg(b.n + '의 ' + FAC[fc.t].name + ' Lv' + fc.lv + '로 증축 완료' + (whoU.length ? ' — ' + whoU.join('·') + ' 복귀' : ''), b.plots[j].c, b.plots[j].r, f, 1);
+        }
+      }
       if (fc && !fc.done) {
         fc.prog += fc.rate;
         if (fc.prog >= fc.need) {
@@ -1398,6 +1527,10 @@ function roundEnd() {
     durHeal(b);
   }
   for (i = 0; i < G.bases.length; i++) { var gb = G.bases[i]; if (gb.kind === 'gate' && gb.owner >= 0) durHeal(gb); }
+  if (newMonth) {                                                     // v0.36: 보수(15) · 포로(39) · 자동 임명(50)
+    payMonth(); captiveMonth();
+    for (i = 0; i < G.factions.length; i++) if (G.factions[i].alive && (i !== G.player || G.aiOnly || G.factions[i].rankAuto !== 0)) rankAuto(i);
+  }
   if (newMonth && pg) logMsg('금 수입 +' + nf(pg), undefined, undefined, G.player, 1);
   if (newQuarter && pfood) logMsg('병량 수확 +' + nf(pfood), undefined, undefined, G.player, 1);
   if (newQuarter) {
@@ -1546,7 +1679,7 @@ function releaseCaptive(o) {
    등용에 응하지 않은 포로는 그 성을 되찾으면 구출되고(captureBase), 풀려나면 가까운 제 거점으로 돌아간다(releaseCaptive). */
 function captureOfficer(o, byF, holdBase) {
   itemsSeize(o, byF);                                                // v0.31: 가진 보물은 잡은 세력이 거둔다
-  o.unit = null; o.st = 'captive'; o.capF = byF; o.loc = holdBase.id; o.acted = true;
+  o.unit = null; o.st = 'captive'; o.capF = byF; o.loc = holdBase.id; o.acted = true; o.capT = G.turn;      // capT(v0.36): 갇힌 때
   holdBase.captives.push(o.id);
   return 'cap';
 }
@@ -1864,7 +1997,7 @@ function corpsStart(cp) {
   return true;
 }
 function corpsNoteText(J) {
-  var d = { draft: 0, patrol: 0, train: 0, search: 0, reward: 0, trade: 0, fights: 0, sieges: 0 }, prod = {}, built = [], merged = [], joined = [], out = [], sent = 0, sentN = 0, sup = 0, supN = 0, moved = 0, shyAt = '', i;
+  var d = { draft: 0, patrol: 0, train: 0, search: 0, reward: 0, trade: 0, fights: 0, sieges: 0 }, prod = {}, built = [], merged = [], upped = [], joined = [], out = [], sent = 0, sentN = 0, sup = 0, supN = 0, moved = 0, shyAt = '', i;
   for (i = 0; i < J.length; i++) {
     var e = J[i];
     if (e.k === 'draft') d.draft += e.n;
@@ -1873,6 +2006,7 @@ function corpsNoteText(J) {
     else if (e.k === 'produce') prod[e.x] = (prod[e.x] || 0) + e.n;
     else if (e.k === 'develop') built.push(FAC[e.x].name);
     else if (e.k === 'merge') merged.push(FAC[e.x].name + ' Lv' + e.n);
+    else if (e.k === 'upgrade') upped.push(FAC[e.x].name + ' Lv' + e.n);      // v0.36(16)
     else if (e.k === 'search') d.search++;
     else if (e.k === 'recruit') { if (e.n) joined.push(off(e.x).n); }
     else if (e.k === 'reward') d.reward++;
@@ -1892,6 +2026,7 @@ function corpsNoteText(J) {
   for (var k in prod) out.push(WEAPON_NAMES[k] + ' +' + nf(prod[k]));
   if (built.length) out.push(built.join('·') + ' 착공');
   if (merged.length) out.push(merged.join('·') + ' 합병');
+  if (upped.length) out.push(upped.join('·') + ' 증축');
   if (joined.length) out.push(joined.join('·') + ' 등용');
   if (d.train) out.push('훈련' + (d.train > 1 ? ' ' + d.train : ''));
   if (d.patrol) out.push('순찰' + (d.patrol > 1 ? ' ' + d.patrol : ''));
@@ -1961,9 +2096,33 @@ function cmdMerge(b, pi, pj, ids) {
   markActed(os, 30); jot('merge', b, f.lv, f.t);
   return { ok: true, lv: f.lv };
 }
+/* v0.36(16) 시설 올리기: 옆의 시설을 삼키지 않는다. 금 UP_COST · 공사량 UP_BUILD(짓기와 같은 셈) — 올리는 동안에도 지금 레벨로 돌아간다 */
+function upgradeErr(b, pi) {
+  var p = b.plots[pi], f = p && p.fac;
+  if (!f || !f.done) return '다 지은 시설이 아닙니다';
+  if (!facHasLv(f.t)) return FAC[f.t].name + '에는 레벨이 없습니다';
+  if (f.lv >= 3) return '가장 높은 레벨입니다';
+  if (f.up) return '이미 올리고 있습니다';
+  if (b.gold < UP_COST[f.lv]) return '금이 부족합니다 (' + UP_COST[f.lv] + ' 필요)';
+  return '';
+}
+function cmdUpgrade(b, pi, ids) {
+  var why = upgradeErr(b, pi); if (why) return ERR(why);
+  var f = b.plots[pi].fac, os = getIdle(b, ids); if (!os || !os.length || os.length > 3) return ERR('담당 무장을 고르세요');
+  if (!needAP(b.owner, AP.develop)) return ERR('행동력이 부족합니다');
+  b.gold -= UP_COST[f.lv]; useAP(b.owner, AP.develop);
+  var rate = 60 + Math.round((bestOf(os, 'pol') + sumOthers(os, 'pol') * 0.5) * 0.6);
+  if (anyHas(os, '축성')) rate *= 2;
+  f.up = { prog: 0, need: UP_BUILD[f.lv], rate: rate, by: os.map(function (o) { return o.id; }), t0: G.turn };
+  jot('upgrade', b, f.lv + 1, f.t);
+  for (var i = 0; i < os.length; i++) os[i].job = { b: b.id, i: pi };
+  markActed(os, 30);
+  return { ok: true, lv: f.lv + 1, turns: Math.ceil(f.up.need / rate) };
+}
 function cmdDemolish(b, pi) {
   if (!b.plots[pi] || !b.plots[pi].fac) return ERR('시설이 없습니다');
   var f = b.plots[pi].fac, freed = builders(f).map(function (o) { return o.id; });
+  if (f.done && f.up) freeBuilders(f, f.up.t0 === G.turn);
   if (!f.done) freeBuilders(f, f.t0 === G.turn);
   b.plots[pi].fac = null;
   return { ok: true, freed: freed };
@@ -1983,7 +2142,8 @@ function cmdDraft(b, ids) {
   if (b.gold < COST.draft) return ERR('금이 부족합니다 (' + COST.draft + ' 필요)');
   if (b.order < 20) return ERR('치안이 너무 낮습니다');
   if (!needAP(b.owner, AP.draft)) return ERR('행동력이 부족합니다');
-  var n = draftAmount(b, os);
+  var cap = draftCap(b); if (b.troops >= cap) return ERR('병력이 이 성의 한도에 찼습니다 (' + nf(cap) + ' — 성의 크기와 병영 단계)');      // v0.36(2)
+  var n = Math.min(draftAmount(b, os), cap - b.troops);
   b.gold -= COST.draft; useAP(b.owner, AP.draft); jot('draft', b, n);
   b.morale = Math.round((b.troops * b.morale + n * 35) / Math.max(1, b.troops + n));
   b.troops += n;
@@ -2181,7 +2341,7 @@ function recruitChance(b, o, t) { return recruitTerms(b, o, t).p; }
 /* 등용에 응한 무장 t 가 b 의 세력으로 넘어온다(v0.31: cmdRecruit 에서 떼어 냈다 — 붙잡지 못한 빼가기도 같은 일을 한다) → 떠나온 세력(재야 · 포로였으면 −1) */
 function recruitJoin(b, o, t, far) {
   var from = far ? t.f : -1, fb = far ? G.bases[t.loc] : null;
-  if (t.st === 'captive') { var i = b.captives.indexOf(t.id); if (i >= 0) b.captives.splice(i, 1); }
+  if (t.st === 'captive') { var hb0 = G.bases[t.loc] || b, i = hb0.captives.indexOf(t.id); if (i >= 0) hb0.captives.splice(i, 1); }      // v0.36(39): 옆 성에 가둔 포로면 그 성의 옥에서 나와 그 성의 무장이 된다
   if (far) {                                                          // 맡던 공사·군사 자리를 두고 이쪽으로 넘어온다
     t.job = null; t.loc = b.id; if (G.factions[from].adv === t.id) G.factions[from].adv = -1;
     for (var qi = 0; qi < G.officers.length; qi++) { var q = G.officers[qi]; if (q.f === from && q !== t && (q.st === 'active' || q.st === 'travel') && G.factions[from].lord !== q.id && q.loy < 100) q.loy = Math.min(100, q.loy + POACH.tighten); }   // 남은 무장들이 마음을 다잡는다(주군의 단속)
@@ -2198,7 +2358,7 @@ function recruitJoin(b, o, t, far) {
 function cmdRecruit(b, id, tid, S) {
   var os = getIdle(b, [id]); if (!os) return ERR('담당 무장을 고르세요');
   var t = off(tid), far = canPoach(b, t);
-  if (!t || !(far || (t.loc === b.id && ((t.st === 'free') || (t.st === 'captive' && t.capF === b.owner))))) return ERR('등용할 수 없는 대상입니다');
+  if (!t || !(far || (t.loc === b.id && t.st === 'free') || captiveNear(b, t))) return ERR('등용할 수 없는 대상입니다');      // v0.36(39): 길로 이어진 옆 성의 포로도
   if (askWait(t)) return ERR('이번 달에는 이미 권했습니다 — 다음 달에 다시 권할 수 있습니다');
   if (S && (S.kind !== 'talk' || !S.over || S.used || S.rb !== b.id || S.ro !== id || S.rt !== tid)) return ERR('설전의 결과가 맞지 않습니다');
   if (!needAP(b.owner, AP.recruit)) return ERR('행동력이 부족합니다');
@@ -3207,7 +3367,7 @@ function unitAttack0(u, t) {
   }
   if (t.kind === 'base') {
     var b = t.b, td = dmgUB(u, b), dd = durDmgUB(u), ranged2 = hdist(u.c, u.r, b.c, b.r) > 1;
-    if (ranged2 && u.type === 'ram') dd = Math.round(dd * TECH_K.trebMul);      // v0.31: 벽력거가 두 칸 밖에서 칠 때
+    if (ranged2 && u.type === 'ram') dd = Math.round(dd * trebK(u.f));      // v0.31: 벽력거가 떨어져서 칠 때 · v0.36: 대벽력거는 0.9배
     td = Math.min(td, b.troops);
     b.troops -= td; b.dur = Math.max(0, b.dur - dd); b.hitT = G.turn;                 // v0.21: 맞은 턴(내구의 회복이 멈춘다)
     res.dmg = td; res.dur = dd; res.tname = b.n;
@@ -4067,6 +4227,11 @@ function deserialize(s) {
   corpsFix();
   pastSweep();                                                           // v0.11: 섬겼던 세력(옛 저장에는 없다 — 시나리오의 세력으로 미루어 채운다)
   if (peaceCut) { var pcap = facCities(G.player)[0] || facBases(G.player)[0]; if (pcap) logMsg('초반 보호 기간이 짧아졌습니다(v0.9.1) — 이 판의 보호는 ' + dateOfTurn(G.peace.until - 1) + '까지입니다(전에는 ' + dateOfTurn(peaceCut - 1) + '까지)', pcap.c, pcap.r, G.player, 2); REPORT = []; }
+  if (!G.rk36) {                                                     // v0.36(50): 관직(옛 저장에는 없다 — 공적대로 자리를 채운다. 자리가 모자라 내려앉는 사람이 있을 수 있다)
+    G.rk36 = 1; var rkN = 0; for (var rf = 0; rf < G.factions.length; rf++) if (G.factions[rf].alive) { var rn = rankAuto(rf); if (rf === G.player) rkN = rn; }
+    var rcap = facCities(G.player)[0] || facBases(G.player)[0];
+    logMsg('관직이 바뀌었습니다(v0.36) — 높은 자리는 수가 정해져 있고 [인재] 탭의 [관직]에서 임명합니다' + (rkN ? ' · 공적대로 ' + rkN + '명을 앉혔습니다' : '') + ' · 달마다 보수가 나갑니다', rcap ? rcap.c : undefined, rcap ? rcap.r : undefined, G.player, 2);
+  }
   var hadItems = !!G.items; itemsInit();                                 // v0.31: 보물과 명마(옛 저장에는 없다 — 새 판과 같은 법으로 나눈다. 뒤에 물건이 늘면 그것만 더한다)
   if (!hadItems) {
     var icap = facCities(G.player)[0] || facBases(G.player)[0], imine = ITEMS.filter(function (x) { var ih = itemHolder(x); return ih && ih.f === G.player; }).length;

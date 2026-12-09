@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.35';
+var GAME_VERSION = 'v0.36';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -50,6 +50,23 @@ var TERR_K = { cover: 0.85, forestShot: 0.85, riverDef: 1.2, riverAtk: 0.7, cavP
 /* v0.30 관직: 공적 RANK_STEP 마다 한 품계, 품계마다 지휘 한도 +RANK_CAP(0.29 까지의 '공적 400마다 +500, 6000까지'와 같은 값). 군주는 관직이 아니라 작위(TITLES — [도시 수 이상, 이름], 표시뿐) */
 var RANKS = ['무관', '사마', '도위', '교위', '중랑장', '비장군', '편장군', '아문장군', '정로장군', '진군장군', '전장군', '거기장군', '대장군'];
 var RANK_STEP = 400, RANK_CAP = 500;
+/* v0.36 관직(50): 두 줄기 — 무관(RANKS) · 문관(RANKS_CIV). RANK_FREE 품계까지는 공적만 차면 저절로 오르고(자리 수 없음), 그 위는 임명한다.
+   RANK_SEATS = 품계마다 줄기마다의 자리 수(0 = 제한 없음) · RANK_BONUS = 그 품계의 능력 덤(무관은 통솔 · 무력, 문관은 지력 · 정치 — 능력값에 그대로 더하고 뺀다, 보물과 같다)
+   지휘 한도의 덤(품계 × RANK_CAP)은 무관만 끝까지 받는다(문관은 RANK_FREE 품계의 몫까지). 군주는 관직이 없다(공적만큼의 지휘 한도는 그대로). */
+var RANKS_CIV = ['서좌', '주부', '종사', '공조', '별가', '장사', '간의대부', '태사령', '시중', '어사중승', '상서령', '사도', '승상'];
+var RANK_FREE = 3;
+var RANK_SEATS = [0, 0, 0, 0, 6, 4, 4, 3, 3, 2, 2, 1, 1];
+var RANK_BONUS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 5];
+var RANK_STAT = { m: ['ldr', 'war'], c: ['int', 'pol'] };
+/* v0.36 보수(15): 달마다 무장 한 사람에게 base + per × 품계(군주는 받지 않는다). 그 무장이 있는 도시의 금에서 나가고(관문 · 출진 · 이동 중이면 가장 가까운 내 도시),
+   모자라면 품계가 높은 사람부터 주고 못 받은 사람은 충성 −loy */
+var PAY_K = { base: 8, per: 4, loy: 2 };
+/* v0.36 포로(39): 달마다 한 사람에 keep 의 금(가둔 성에서). 달아날 확률(%/달) = 가둔 달수 × per(hi 까지), 그 성이 유지비를 대지 못한 달에는 broke */
+var CAPTIVE_K = { keep: 10, per: 0.5, hi: 4, broke: 25 };
+/* v0.36 징병 한도(2): 성의 크기마다의 기본 × 병영 단계의 곱. 이 위로는 징병하지 못한다(부대가 들어와 넘는 것은 된다) */
+var TROOP_CAP = { S: 30000, M: 40000, L: 50000 }, TROOP_CAP_LV = [0, 1, 1.25, 1.5];
+/* v0.36 시설 올리기(16): 옆의 시설을 삼키지 않고 금과 시일로 — UP_COST[지금 레벨] 의 금, UP_BUILD[지금 레벨] 의 공사량(짓기와 같은 셈) */
+var UP_COST = [0, 400, 800], UP_BUILD = [0, 500, 800];
 var TITLES = [[20, '황제'], [12, '왕'], [7, '공'], [4, '주목'], [2, '자사'], [0, '태수']];
 /* v0.30 태수: 능력이 70 을 넘는 만큼 × k(lo ~ hi) — 정치 → 금 · 병량 수입, 통솔 → 성의 방어. 매력이 chaOrder 이상이면 징병으로 깎이는 치안이 orderCut 만큼 덜하다 */
 var GOV_K = { k: 0.004, lo: 0, hi: 0.12, chaOrder: 80, orderCut: 3 };      // lo 0: 깎이지는 않는다(능력이 70 아래인 태수는 덤이 없을 뿐)
@@ -282,20 +299,26 @@ var TALK_K = { ask: 10, refuse: 5, accBase: 50, accK: 3, morLose: 20, koMor: 30,
    cool = 거절당한 뒤 다시 권할 때까지(턴) · refuse = 거절당하면 내리는 우호 · loy = 항복한 무장의 충성 · merit = 사신의 공적 */
 var YIELD_K = { cities: 1, ratio: 5, base: 10, perRatio: 2, powHi: 20, envoyK: 0.4, hi: 40, talkMin: 10, talkHp: 60, cool: 9, refuse: 15, loy: 70, merit: 300 };
 
-/* v0.31 기술 연구. type = 바뀌는 병종 · lv = 그 병종의 몇째 단계 · need = 먼저 마쳐야 하는 연구 · fac = 시작하는 도시에 있어야 하는 시설 · gold · turns = 드는 금 · 걸리는 턴 · unit = 마친 뒤의 병종 이름 · sol = 병사 그림(soldiers.js 의 열쇠) */
+/* v0.31 기술 연구. type = 바뀌는 병종 · lv = 그 병종의 몇째 단계 · need = 먼저 마쳐야 하는 연구 · fac = 시작하는 도시에 있어야 하는 시설 · gold · turns = 드는 금 · 걸리는 턴 · unit = 마친 뒤의 병종 이름 · sol = 병사 그림(soldiers.js 의 열쇠)
+   v0.36(8 · 9): 다섯 병종 모두 두 단계. 금은 1단계 6,000 · 2단계 12,000(0.35 까지 2,000 ~ 3,500). flv = 그 시설의 레벨이 이만큼은 되어야 한다(2단계 — 레벨이 없는 공방은 fac2 의 레벨을 본다).
+   맡는 무장: 지력이나 정치가 TECH_K.who[단계] 이상 — 끝날 때까지 그 일에 묶인다(공사와 같다). 2단계의 병사 그림은 1단계의 것을 그대로 쓴다. */
 var TECHS = [
-  { id: 'xbow',   n: '강노',   type: 'bow',     lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '강노병', sol: 'bow1',     desc: '노병의 피해 +10%' },
-  { id: 'rep',    n: '연노',   type: 'bow',     lv: 2, need: 'xbow', fac: 'smithy', gold: 3500, turns: 18, unit: '연노병', sol: 'bow2', desc: '노병이 쏜 뒤 35% 확률로 한 번 더 쏜다(0.5배)' },
-  { id: 'armor',  n: '기갑',   type: 'cav',     lv: 1, fac: 'stable',   gold: 2500, turns: 15, unit: '철기병', sol: 'cav1',     desc: '기병이 받는 피해 -10%' },
-  { id: 'pike',   n: '장창',   type: 'spear',   lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '장창병', sol: 'spear1',   desc: '창병이 기병에게 주는 피해 +10%, 기병에게 받는 피해 -10%' },
-  { id: 'shield', n: '큰방패', type: 'halberd', lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '대순병', sol: 'halberd1', desc: '극병이 노병에게 받는 피해 -25%' },
-  { id: 'treb',   n: '벽력거', type: 'ram',     lv: 1, fac: 'workshop', gold: 3500, turns: 18, unit: '벽력거', sol: 'ram1',     desc: '충차가 세 칸 밖에서도 돌을 던진다(반격을 받지 않는다 · 산을 넘긴다). 떨어져서 칠 때 성의 내구 피해는 0.6배' }
+  { id: 'xbow',    n: '강노',     type: 'bow',     lv: 1, fac: 'smithy',   gold: 6000,  turns: 12, unit: '강노병',   sol: 'bow1',     desc: '노병의 피해 +10%' },
+  { id: 'rep',     n: '연노',     type: 'bow',     lv: 2, need: 'xbow',   fac: 'smithy', flv: 2, gold: 12000, turns: 18, unit: '연노병', sol: 'bow2', desc: '노병이 쏜 뒤 35% 확률로 한 번 더 쏜다(0.5배)' },
+  { id: 'armor',   n: '기갑',     type: 'cav',     lv: 1, fac: 'stable',   gold: 6000,  turns: 15, unit: '철기병',   sol: 'cav1',     desc: '기병이 받는 피해 -10%' },
+  { id: 'charge',  n: '돌기',     type: 'cav',     lv: 2, need: 'armor',  fac: 'stable', flv: 2, gold: 12000, turns: 18, unit: '돌기병', sol: 'cav1', desc: '기병이 주는 피해 +8%' },
+  { id: 'pike',    n: '장창',     type: 'spear',   lv: 1, fac: 'smithy',   gold: 6000,  turns: 12, unit: '장창병',   sol: 'spear1',   desc: '창병이 기병에게 주는 피해 +10%, 기병에게 받는 피해 -10%' },
+  { id: 'phalanx', n: '창진',     type: 'spear',   lv: 2, need: 'pike',   fac: 'smithy', flv: 2, gold: 12000, turns: 18, unit: '철창병', sol: 'spear1', desc: '창병이 주는 피해 +8%' },
+  { id: 'shield',  n: '큰방패',   type: 'halberd', lv: 1, fac: 'smithy',   gold: 6000,  turns: 12, unit: '대순병',   sol: 'halberd1', desc: '극병이 노병에게 받는 피해 -25%' },
+  { id: 'heavy',   n: '중갑',     type: 'halberd', lv: 2, need: 'shield', fac: 'smithy', flv: 2, gold: 12000, turns: 18, unit: '중갑병', sol: 'halberd1', desc: '극병이 받는 피해 -8%' },
+  { id: 'treb',    n: '벽력거',   type: 'ram',     lv: 1, fac: 'workshop', gold: 6000,  turns: 18, unit: '벽력거',   sol: 'ram1',     desc: '충차가 세 칸 밖에서도 돌을 던진다(반격을 받지 않는다 · 산을 넘긴다). 떨어져서 칠 때 성의 내구 피해는 0.6배' },
+  { id: 'treb2',   n: '대벽력거', type: 'ram',     lv: 2, need: 'treb',   fac: 'workshop', fac2: 'smithy', flv: 2, gold: 12000, turns: 24, unit: '대벽력거', sol: 'ram1', desc: '떨어져서 칠 때 성의 내구 피해 0.6배 → 0.9배' }
 ];
 /* 곱과 확률: xbow 노병의 피해 · rep 한 번 더 쏠 확률(%) · repMul 그 피해 · armor 기병이 받는 피해 · pikeAtk · pikeDef 창병 대 기병 · shield 극병이 노병에게 받는 피해 · trebRange 사거리 · trebMul 두 칸 밖에서 칠 때 내구 피해
    AI: aiFrom 턴부터, 그 시설이 있는 도시의 금이 값의 aiGold 배 이상일 때 aiOrder 의 차례로 — 하나를 마치면 aiGap 턴을 쉰 뒤에 다음 것을 시작한다
        (쉬지 않으면 모든 세력이 123턴에 여섯 가지를 다 마친다 — 재 본 값. 쉬면 가장 빠른 세력이 213턴) */
-var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 3, trebMul: 0.6,
-  aiFrom: 36, aiGold: 2, aiGap: 18, aiOrder: ['xbow', 'armor', 'pike', 'shield', 'rep', 'treb'] };
+var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 3, trebMul: 0.6, trebMul2: 0.9, phalanx: 1.08, heavy: 0.92, charge: 1.08, who: [0, 70, 80],
+  aiFrom: 36, aiGold: 1.25, aiGap: 18, aiOrder: ['xbow', 'armor', 'pike', 'shield', 'rep', 'treb', 'charge', 'phalanx', 'heavy', 'treb2'] };      // v0.36: 값이 세 배가 되어 aiGold 2 → 1.25
 
 /* v0.32 계절 · 날씨 · 바람.
    계절 0 봄(3 ~ 5월) · 1 여름(6 ~ 8) · 2 가을(9 ~ 11) · 3 겨울(12 ~ 2).  바람이 '부는 쪽'은 칸의 여섯 이웃과 같은 차례(0 동 · 1 서 · 2 북동 · 3 북서 · 4 남동 · 5 남서), 이름은 불어오는 쪽으로 부른다(동쪽으로 부는 바람 = 서풍).

@@ -7,12 +7,31 @@
    · 영상(video/*.mp4 — v0.19): 음악과 같이 받아 두고 구간 요청에도 답한다(영상이 먼저, 그다음 음악). 영상을 바꾸면 VID 의 번호를 올린다.
    · v0.33: 긴 영상(era_* · end_* · intro)은 미리 받지 않고, 처음 틀 때 받아 둔다(keepWhole).
    · v0.34: 음악은 16곡을 모두 미리 받아 둔다(0.33 에서는 새 여덟 곡을 처음 틀 때 받았다 — 인터넷이 없을 때 성을 치면 공성 곡 대신 코드로 낸 음악이 났다).
+   · v0.36: 이름은 그대로 두고 내용을 바꾼 곡 · 영상은 STALE 에 적는다 — 받아 둔 옛것을 한 번만 지우고 새것을 받는다(dropStale).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
 var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });
 var VIDEO_FILES = ['title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
+/* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
+   묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
+var STALE = [['bgm35', BGM, ['bgm/duel.mp3']]];
+function dropStale() {
+  return caches.open(SHELL).then(function (sh) {
+    return STALE.reduce(function (p, s) {
+      return p.then(function () {
+        var mark = new URL('__fresh/' + s[0], self.registration.scope).href;
+        return sh.match(mark).then(function (hit) {
+          if (hit) return;
+          return caches.open(s[1]).then(function (c) {
+            return Promise.all(s[2].map(function (f) { return c.delete(new URL(f, self.registration.scope).href); }));
+          }).then(function () { return sh.put(mark, new Response('1', { headers: { 'Content-Type': 'text/plain' } })); });
+        });
+      });
+    }, Promise.resolve());
+  }).catch(function () { /* */ });
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(SHELL_FILES); }).then(function () { return self.skipWaiting(); }));
@@ -20,10 +39,10 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
     return Promise.all(ks.filter(function (k) { return k.indexOf('chunhado-') === 0 && k !== SHELL && k !== BGM && k !== FONT && k !== VID && k !== TILE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(dropStale).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('message', function (e) {
-  if (e.data === 'warm') e.waitUntil(warm(VID, VIDEO_FILES).then(function () { return warm(BGM, BGM_FILES); }));
+  if (e.data === 'warm') e.waitUntil(dropStale().then(function () { return warm(VID, VIDEO_FILES); }).then(function () { return warm(BGM, BGM_FILES); }));      // v0.36: 바뀐 곡의 옛것을 먼저 지운다
 });
 
 /* 음악을 미리 받아 둔다. 이미 있는 곡은 건너뛰고, 한 곡씩 차례로. 실패해도 괜찮다 — 틀 때 인터넷에서 받는다 */

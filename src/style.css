@@ -158,6 +158,7 @@ button:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
 .th-row .c-n { grid-column: 1 / 3; padding-left: 4px; }
 .th-row button { height: 32px; color: var(--dim); font-weight: 700; }
 .th-row button.hi, .th-row button.on { color: var(--seal) !important; }
+.th-row button.c-xs { text-align: right; font-size: 12px; white-space: nowrap; overflow: hidden; }      /* v0.36(38): 누르는 오른쪽 열 제목 */
 .tr { min-height: 54px; border-bottom: 1px solid var(--line); text-align: left; }
 .tr.sel { background: var(--paper-2); box-shadow: inset 4px 0 0 var(--seal); }
 .tr .c-n { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1103,6 +1104,24 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 .smap .sm-hit { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .smap .sm-hit:active { fill-opacity: .16; }
 .smap-l .sm-tip { flex: 1 1 100%; color: var(--ink-2); font-weight: 700; }
+/* v0.36 등용 창: 줄 위의 열 제목(누르면 정렬) — 줄의 능력 다섯 칸 · 적성 다섯 칸과 줄을 맞춘다 */
+.dlg-b.rct .st5, .dlg-b.rct .ap5 { display: grid; grid-template-columns: repeat(5, 38px); gap: 0; }
+.dlg-b.rct .ap5 > span, .dlg-b.rct .st5 > span { white-space: nowrap; }
+.srt.rth { display: block; overflow: visible; padding: 0 0 4px; margin: 0 0 4px; border-bottom: 1px solid var(--ink); }
+.rth1, .rth2 { display: flex; align-items: center; height: 30px; padding-left: 70px; }
+.rth2 { height: 26px; }
+.rth .rth-n { position: absolute; left: 4px; font: 700 12px var(--font-body); color: var(--dim); }
+.rth1, .rth2 { position: relative; }
+.srt.rth button { flex: none; width: 38px; height: 26px; padding: 0; border: 0; background: none; border-radius: 0; font: 700 12.5px var(--font-body); color: var(--dim); text-align: left; }
+.srt.rth button.on { background: none; color: var(--seal); }
+.srt.rth button.rth-x { width: auto; margin-left: auto; padding: 0 2px 0 6px; text-align: right; }
+/* v0.36 관직 창 */
+.sec.rks { display: flex; align-items: center; justify-content: space-between; }
+.sec.rks .btn.auto { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.tabs.rkt { margin: 0 0 8px; }
+.row.tcr .ds.tcc { white-space: normal; line-height: 1.35; }
+.bar.ib { grid-template-columns: 34px 1fr 46px; } .bar.ib b { white-space: nowrap; }      /* 보물 · 관직의 덤(+N)이 숫자 아래로 접히던 것 */
+.row.rkr { min-height: 58px; } .row.rkr .rkh { color: var(--ink-2); white-space: normal; } .row.rkr .rkh i { font-style: normal; color: var(--dim); }
 /* v0.35(43) 군자금 */
 .fld.gfl { margin-top: 8px; } .fld.gfl label small { color: var(--dim); font-weight: 500; margin-left: 4px; }
 .rows.warl .row .ds.bad { color: var(--seal); } .note.campn { margin: 6px 0 0; }
