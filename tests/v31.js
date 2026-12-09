@@ -454,7 +454,7 @@ if (!only || only === 'D') {
   ok(near(a.xbow, 1.10) && near(a.xbowEnemy, 1), `강노: 노병의 피해 ×${a.xbow.toFixed(2)}`);
   ok(near(a.armor, 0.90) && near(a.pikeA, 1.10) && near(a.pikeD, 0.90) && near(a.pikeOther, 1) && near(a.shield, 0.75) && near(a.shieldMelee, 1), `기갑 ×${a.armor.toFixed(2)} · 장창 ×${a.pikeA.toFixed(2)} / ×${a.pikeD.toFixed(2)}(기병이 아니면 그대로) · 큰방패 ×${a.shield.toFixed(2)}(노병이 아니면 그대로)`);
   ok(a.nameRep === '연노병' && a.rep2.n > 200 * 0.25 && a.rep2.n < 200 * 0.46 && a.rep2.ratio > 0.42 && a.rep2.ratio < 0.58 && near(a.repExp, 1.175), `연노: 200번에 ${a.rep2.n}번 한 번 더(35%) · 그 피해 ${a.rep2.ratio.toFixed(2)}배 · 예상 피해 ×${a.repExp.toFixed(3)}`);
-  ok(a.range0 === 1 && a.range1 === 2 && a.rangeEn === 1 && a.nameRam === '벽력거' && a.canHit && !a.canHit0, '벽력거: 사거리 1 → 2(연구한 세력만)');
+  ok(a.range0 === 1 && a.range1 === 3 && a.rangeEn === 1 && a.nameRam === '벽력거' && a.canHit && !a.canHit0, '벽력거: 사거리 1 → 3(연구한 세력만 — v0.35 에서 두 칸 → 세 칸)');
   ok(a.treb.ok && a.treb.dur === Math.round(a.treb.full * 0.6) && a.treb.counter === 0 && a.treb.lost === 0, `두 칸 밖에서 치면 내구 피해 0.6배(${a.treb.dur} / ${a.treb.full}) · 반격 없음 ${a.treb.why}`);
   ok(a.rt.has && a.rt.cur === 'pike5', '저장하고 불러와도 그대로다(마친 것 · 하던 것)');
   ok(!a.old.has && a.old.name === '노병' && a.old.tick === null && a.old.mul === 1, '옛 저장(연구가 없다)에서도 그대로 돈다');

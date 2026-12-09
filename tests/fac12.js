@@ -86,11 +86,11 @@ ok(okOuts.slice(r.ringFree).every(o => o[2] === 1) && okOuts.length > r.ringFree
 ok(r.facStops > 0, '이동 범위에 시설 칸이 들어온다: ' + r.facStops);
 ok(r.moved && r.moved[0] && r.moved[1], '내 시설 칸으로 움직인다 ' + JSON.stringify(r.moved));
 ok(r.develop && r.develop[0] === false && /부대가 있는/.test(r.develop[1]), '부대가 선 부지에는 짓지 못한다 ' + JSON.stringify(r.develop));
-ok(r.side && r.adjTarget === 1, '남의 시설은 옆 칸에서 칠 수 있다(전과 같다)');
+ok(r.side && r.adjTarget === 0, '남의 시설은 옆 칸에서도 칠 수 없다(v0.35 — 시설 파괴를 없앴다. 0.34 까지는 칠 수 있었다)');
 ok(r.enemyFacStop && r.onEnemy[0] && r.onEnemy[1], '남의 시설 칸으로도 들어간다 ' + JSON.stringify(r.onEnemy));
-ok(r.under && r.under[0] === 'fac' && r.under[1] === 0 && r.under[2], '올라선 시설이 대상으로 잡힌다 ' + JSON.stringify(r.under));
-ok(r.underInTargets === 1, '칠 수 있는 것에 발밑의 시설이 들어 있다');
-ok(r.hit[0] && r.hit[2] < r.hit[1], '발밑의 시설을 치면 내구가 깎인다 ' + JSON.stringify(r.hit));
+ok(r.under === null, '올라선 시설도 대상으로 잡히지 않는다(v0.35) ' + JSON.stringify(r.under));
+ok(r.underInTargets === 0, '칠 수 있는 것에 발밑의 시설이 없다(v0.35)');
+ok(!r.hit[0] && r.hit[2] === r.hit[1], '발밑의 시설은 그대로다(v0.35) ' + JSON.stringify(r.hit));
 ok(r.underMine === true, '내 시설 위에서는 칠 것이 없다');
 ok(r.push === true, '시설 칸으로도 밀려난다');
 ok(r.march > 0, '시설 칸이 목적지여도 길이 나온다: ' + r.march);

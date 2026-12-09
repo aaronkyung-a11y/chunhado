@@ -193,18 +193,12 @@ def steps(pg):
     pg.wait_for_timeout(700)
     taphex(pg, E['ep'][0], E['ep'][1]); pg.wait_for_timeout(500)
     tg = pg.evaluate('({ kind: UI.target ? UI.target.kind : null, acts: Array.prototype.map.call(document.querySelectorAll("#sheet .acts .act"), function (e) { return (e.getAttribute("data-a") || "") + ":" + e.innerText.replace(/\\n+/g, " ") + (e.classList.contains("off") ? "(off)" : ""); }) })')
-    ok(tg['kind'] == 'fac' and any(a.startswith('act:시설 파괴') and '(off)' not in a for a in tg['acts']) and any(a.startswith('moveon:이 칸으로 이동') for a in tg['acts']), '옆 칸에서 남의 시설을 누르면: [시설 파괴] · [이 칸으로 이동] %s' % tg['acts'])
+    ok(tg['kind'] == 'fac' and not any('시설 파괴' in a for a in tg['acts']) and any(a.startswith('moveon:이 칸으로 이동') for a in tg['acts']), '옆 칸에서 남의 시설을 누르면: [이 칸으로 이동]만 뜬다 — [시설 파괴]는 없다(v0.35) %s' % tg['acts'])
     B.shot(pg, 'v4_enemy_fac', 200)
     tapsel(pg, '#sheet [data-a=moveon]'); pg.wait_for_timeout(1800)
-    on = pg.evaluate('(E) => { var u = UMAP[E.u]; return { at: [u.c, u.r], btn: (document.querySelector("#sheet [data-a=facunder]") || { innerText: "" }).innerText.replace(/\\n+/g, " "), pri: !!document.querySelector("#sheet [data-a=facunder].pri"), done: u.done }; }', E)
-    ok(on['at'] == E['ep'] and '시설 파괴' in on['btn'] and ('발밑의 ' + E['fn']) in on['btn'] and on['pri'], '남의 시설 칸에 올라서면 부대 창에 [시설 파괴 · 발밑의 %s] %s' % (E['fn'], on))
+    on = pg.evaluate('(E) => { var u = UMAP[E.u]; return { at: [u.c, u.r], btn: !!document.querySelector("#sheet [data-a=facunder]"), tg: attackTargets(u).map(function (t) { return t.kind; }), hp: G.bases[E.eb].plots[E.pi].fac ? G.bases[E.eb].plots[E.pi].fac.hp : 0 }; }', E)
+    ok(on['at'] == E['ep'] and not on['btn'] and 'fac' not in on['tg'] and on['hp'] == E['hp'], '남의 시설 칸에 올라서도 [시설 파괴] 단추는 없고 시설은 그대로다(v0.35 — 부대는 시설을 치지 못한다) %s' % on)
     B.shot(pg, 'v4_under', 200)
-    tapsel(pg, '#sheet [data-a=facunder]'); pg.wait_for_timeout(400)
-    tg2 = pg.evaluate('({ kind: UI.target ? UI.target.kind : null, d: UI.target ? UI.target.d : null, tgt: (document.querySelector("#sheet .tgt") || { textContent: "" }).textContent, moveon: !!document.querySelector("#sheet [data-a=moveon]") })')
-    ok(tg2['kind'] == 'fac' and tg2['d'] == 0 and E['ebn'] in tg2['tgt'] and E['fn'] in tg2['tgt'] and not tg2['moveon'], '대상 창: %s' % tg2['tgt'])
-    tapsel(pg, '#sheet [data-a=act]'); pg.wait_for_timeout(2600)
-    hp = pg.evaluate('(E) => { var f = G.bases[E.eb].plots[E.pi].fac; return f ? f.hp : 0; }', E)
-    ok(hp < E['hp'], '발밑의 시설을 치면 내구가 깎인다: %s → %s' % (E['hp'], hp))
 
     # ================= 5. 전법 실패의 풀이 · 쏘는 소리의 큐 =================
     print('5. 풀이 · 큐')
@@ -214,8 +208,8 @@ def steps(pg):
     ok(all(n in hp_ for n in need), '도움말: %s' % [n for n in need if n not in hp_])
     pg.evaluate('closeDialog()')
     cues = pg.evaluate('(() => { var miss = [], k, i; for (k in CUES) for (i = 0; i < CUES[k].s.length; i++) if (!SFX_DATA[CUES[k].s[i][0]]) miss.push(k + ":" + CUES[k].s[i][0]); return { miss: miss, n: Object.keys(SFX_DATA).length, hit: CUES.arrowhit.s.map(function (x) { return x[0]; }), big: CUES.arrowbig.s.map(function (x) { return x[0]; }), fail: CUES.arrowfail.s.map(function (x) { return x[0]; }), great: CUES.arrowgreat.s.map(function (x) { return x[0]; }) }; })()')
-    ok(cues['miss'] == [] and cues['n'] == 30, '큐가 가리키는 소리가 모두 있다(소리 %d개)' % cues['n'])
-    ok(cues['hit'] == ['thock'] and cues['big'] == ['arrowland'] and 'thud' not in cues['fail'] + cues['great'] and 'crush' not in cues['great'], '쏘는 공격이 맞는 소리는 화살 소리뿐이다 %s' % {k: cues[k] for k in ('hit', 'big', 'great', 'fail')})
+    ok(cues['miss'] == [] and cues['n'] == 35, '큐가 가리키는 소리가 모두 있다(소리 %d개 — v0.35 에서 다섯을 더했다)' % cues['n'])
+    ok(cues['hit'] == ['arrowhit2'] and cues['big'] == ['arrowland2'] and 'thud' not in cues['fail'] + cues['great'] and 'crush' not in cues['great'], '쏘는 공격이 맞는 소리는 화살 소리뿐이다 %s' % {k: cues[k] for k in ('hit', 'big', 'great', 'fail')})      # v0.35(42): 맞는 소리를 새로(여러 대가 잇달아 박히는 소리)
 
     # ================= 6. 나갈 자리 (v0.20: 지도에서 고른다) =================
     print('6. 나갈 자리')

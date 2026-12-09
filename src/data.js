@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.34';
+var GAME_VERSION = 'v0.35';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -13,7 +13,7 @@ var UNIT_TYPES = {
   halberd: { name: '극병', g: '극', cls: 'foot',  mp: 12, atk: 0.95, def: 1.10, range: 1, weapon: 'halberd', siege: 1.0, vsBase: 1.0 },
   bow:     { name: '노병', g: '노', cls: 'foot',  mp: 12, atk: 0.95, def: 0.80, range: 2, weapon: 'bow',     siege: 0.5, vsBase: 0.9 },
   cav:     { name: '기병', g: '기', cls: 'horse', mp: 16, atk: 1.10, def: 0.90, range: 1, weapon: 'horse',   siege: 0.6, vsBase: 0.7 },
-  ram:     { name: '충차', g: '차', cls: 'siege', mp: 10, atk: 0.40, def: 0.70, range: 1, weapon: 'ram',     siege: 8.0, vsBase: 0.3 },      // v0.18: 이동력 9 → 10 · 공성 4 → 8(성의 내구를 두 배로 깎는다)
+  ram:     { name: '충차', g: '차', cls: 'siege', mp: 10, atk: 0.40, def: 0.95, range: 1, weapon: 'ram',     siege: 8.0, vsBase: 0.3 },      // v0.18: 이동력 9 → 10 · 공성 4 → 8(성의 내구를 두 배로 깎는다)
   trans:   { name: '수송대', g: '수', cls: 'trans', mp: 18, atk: 0.30, def: 0.50, range: 1, weapon: null,    siege: 0.2, vsBase: 0.2 }
 };
 var COMBAT_TYPES = ['sword', 'spear', 'halberd', 'bow', 'cav', 'ram'];
@@ -28,7 +28,7 @@ var COMPAT = {
   halberd: { spear: 1.2, cav: 0.85 },
   cav:     { halberd: 1.2, spear: 0.85 }
 };
-var VS_TYPE = { bow: 1.1, sword: 1.1, trans: 1.5, ram: 1.3 };   // 근접으로 맞을 때 약한 병과
+var VS_TYPE = { bow: 1.1, sword: 1.1, trans: 1.5, ram: 1.1 };      // v0.35(31): 충차 1.3 → 1.1(성에서 나온 부대에 한두 번에 무너졌다)   // 근접으로 맞을 때 약한 병과
 
 /* 이동 비용 [foot, horse, siege] */
 var MOVE_COST = { p: [3, 3, 4], f: [5, 7, 8], h: [5, 6, 8], d: [4, 4, 5] };
@@ -289,12 +289,12 @@ var TECHS = [
   { id: 'armor',  n: '기갑',   type: 'cav',     lv: 1, fac: 'stable',   gold: 2500, turns: 15, unit: '철기병', sol: 'cav1',     desc: '기병이 받는 피해 -10%' },
   { id: 'pike',   n: '장창',   type: 'spear',   lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '장창병', sol: 'spear1',   desc: '창병이 기병에게 주는 피해 +10%, 기병에게 받는 피해 -10%' },
   { id: 'shield', n: '큰방패', type: 'halberd', lv: 1, fac: 'smithy',   gold: 2000, turns: 12, unit: '대순병', sol: 'halberd1', desc: '극병이 노병에게 받는 피해 -25%' },
-  { id: 'treb',   n: '벽력거', type: 'ram',     lv: 1, fac: 'workshop', gold: 3500, turns: 18, unit: '벽력거', sol: 'ram1',     desc: '충차가 두 칸 밖에서 친다(반격을 받지 않는다). 두 칸 밖에서 칠 때 성의 내구 피해는 0.6배' }
+  { id: 'treb',   n: '벽력거', type: 'ram',     lv: 1, fac: 'workshop', gold: 3500, turns: 18, unit: '벽력거', sol: 'ram1',     desc: '충차가 세 칸 밖에서도 돌을 던진다(반격을 받지 않는다 · 산을 넘긴다). 떨어져서 칠 때 성의 내구 피해는 0.6배' }
 ];
 /* 곱과 확률: xbow 노병의 피해 · rep 한 번 더 쏠 확률(%) · repMul 그 피해 · armor 기병이 받는 피해 · pikeAtk · pikeDef 창병 대 기병 · shield 극병이 노병에게 받는 피해 · trebRange 사거리 · trebMul 두 칸 밖에서 칠 때 내구 피해
    AI: aiFrom 턴부터, 그 시설이 있는 도시의 금이 값의 aiGold 배 이상일 때 aiOrder 의 차례로 — 하나를 마치면 aiGap 턴을 쉰 뒤에 다음 것을 시작한다
        (쉬지 않으면 모든 세력이 123턴에 여섯 가지를 다 마친다 — 재 본 값. 쉬면 가장 빠른 세력이 213턴) */
-var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 2, trebMul: 0.6,
+var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pikeDef: 0.90, shield: 0.75, trebRange: 3, trebMul: 0.6,
   aiFrom: 36, aiGold: 2, aiGap: 18, aiOrder: ['xbow', 'armor', 'pike', 'shield', 'rep', 'treb'] };
 
 /* v0.32 계절 · 날씨 · 바람.
@@ -303,6 +303,14 @@ var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pik
    snowMp 겨울의 이동력 곱 · rainP 계절마다 비 올 확률(%) · snowP 겨울에 눈 올 확률 · windP 계절마다 세기 1 · 2 · 3 의 몫(%) · dirSpan · strSpan 바람의 쪽 · 세기가 바뀌는 간격(턴)
    rainFire 비 · 눈일 때 화계 성공률에서 빼는 값 · windFire 바람을 등졌을 때 세기마다 더하는 값(안고 쏘면 뺀다) · rainBurn 비 · 눈일 때 불이 한 턴에 주는 수명
    windSpread 바람(세기 2)이 부는 쪽의 숲으로 번질 확률 · galeSpread · galeForest 강풍이 부는 쪽 칸(숲)으로 번질 확률 */
+/* v0.35 —
+   RAM_K.baseCounter: 성이 충차 · 벽력거에 되받아치는 피해의 곱(31)
+   FIRE_K(44): pass 지나가는 불 칸마다의 병력 피해 · passM 기력 · stop 불 칸에 멈췄을 때 · mp 불 칸의 이동 비용 덤 · keep 이 피해로는 이 병력 아래로 줄지 않는다
+   WAR_K(43 군자금): 값 camp · tower · cheer · forage(금) / cheerM 독려의 기력 · forageK 금 1 에 병량 / campDef 진 안에서 받는 피해의 곱 · campMorale 차례마다 기력
+        towerHp 망루의 내구 · towerRange 쏘는 거리 · towerDmg 한 번의 피해 · towerMax 세력마다 · towerPath 길 찾기에서 망루 칸의 값(막힌 칸이지만 돌아갈 길이 없으면 그쪽으로 다가가 부순다) */
+var RAM_K = { baseCounter: 0.5 };
+var FIRE_K = { pass: 100, passM: 1, stop: 200, mp: 2, keep: 100 };
+var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, towerHp: 600, towerRange: 2, towerDmg: [140, 220], towerMax: 5, towerPath: 40 };
 var SEASONS = ['봄', '여름', '가을', '겨울'];
 var WIND_TO = ['동', '서', '북동', '북서', '남동', '남서'];
 var WIND_NAME = ['서풍', '동풍', '남서풍', '남동풍', '북서풍', '북동풍'];

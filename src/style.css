@@ -1103,6 +1103,9 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 .smap .sm-hit { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .smap .sm-hit:active { fill-opacity: .16; }
 .smap-l .sm-tip { flex: 1 1 100%; color: var(--ink-2); font-weight: 700; }
+/* v0.35(43) 군자금 */
+.fld.gfl { margin-top: 8px; } .fld.gfl label small { color: var(--dim); font-weight: 500; margin-left: 4px; }
+.rows.warl .row .ds.bad { color: var(--seal); } .note.campn { margin: 6px 0 0; }
 .smap-l i.r { border-radius: 50%; }
 .smap-l i { display: inline-block; min-width: 17px; height: 17px; padding: 0 2px; border-radius: 3px; color: #fbf6ea; font: 800 11px/17px var(--font-body); text-align: center; font-style: normal; box-shadow: 0 0 0 1px #fbf6ea, 0 0 0 2px #1b1a1855; }
 /* v0.27(48) 첫 화면의 설치 단추: 판 번호와 한 줄(낮은 단추) · 앱 설치 길잡이 */

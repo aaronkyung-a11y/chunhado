@@ -52,7 +52,7 @@ ok(/^g[mf][1-5][0-9][0-9]$/.test(c.kid || '') && /^gf[1-5][0-9][0-9]$/.test(c.gi
 
 console.log('D 순찰의 소리');
 const sd = fs.readFileSync(path.join(root, 'sfxdata.js'), 'utf8'), names = (sd.match(/^\s*(\w+): "/gm) || []).map(s => s.trim().replace(/: "$/, ''));
-ok(names.length === 30 && names.indexOf('patrol') >= 0 && names.indexOf('clack') < 0 && names.indexOf('march') >= 0, '소리 30개 — 순찰의 발걸음 patrol 이 있고 딱따기 clack 은 없다(부대가 걷는 소리 march 는 그대로)');
+ok(names.length === 35 && names.indexOf('patrol') >= 0 && names.indexOf('clack') < 0 && names.indexOf('march') >= 0, '소리 35개(v0.35: 화살이 박히는 소리 둘 · 벽력거의 소리 셋을 더했다) — 순찰의 발걸음 patrol 이 있고 딱따기 clack 은 없다(부대가 걷는 소리 march 는 그대로)');
 const u3 = fs.readFileSync(path.join(root, 'ui3d.js'), 'utf8');
 ok(/patrol:\s+\{ s: \[\['patrol', 0\.85, 0\]\]/.test(u3) && u3.indexOf("'clack'") < 0, '순찰은 patrol 을 음높이 흔들림 없이 튼다');
 
