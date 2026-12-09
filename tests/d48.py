@@ -123,15 +123,21 @@ def steps(pg):
     print('    ', TL['title'], [(r[0], r[2]) for r in TL['rows']][:6])
     ok('인연 맺기' in TL['title'] and len(swb) == 1 and len(wed) >= 1 and '공적 1,200' in TL['note'] and all(r[0] in ('sworn', 'wed') for r in TL['rows']), '맺을 수 있는 사람이 줄마다 [의형제] · [혼인]으로 적힌다(%d줄)' % len(TL['rows']))
     dtap(pg, '#modal .rows .row', swb[0]); pg.wait_for_timeout(500)
+    sc3 = pg.evaluate('''() => ({ head: MODAL ? document.querySelector('#modal h2').textContent : '', pv: (document.querySelector('#modal .dlg-f .pv') || {}).textContent || '', pic: !!document.querySelector('#modal .tsc-pic') })''')      # v0.37(13): 맺는 자리(장면 그림과 주고받는 말)가 먼저 뜬다
+    for _i in range(4): dtap(pg, '#modal [data-a=nx]'); pg.wait_for_timeout(120)
+    pg.wait_for_timeout(300)
     T1 = pg.evaluate('''() => { var A = off(__T.a), Bo = off(__T.b), n = document.querySelector('#modal .note.tin'); return { tie: tieDynName(A, Bo), loy: [A.loy, Bo.loy], note: n ? n.textContent : '', back: MODAL ? document.querySelector('#modal h2').textContent : '', n: G.ties.length }; }''')
-    t3 = said(pg); print('    ', T1, '|', t3[:80])
+    t3 = sc3['pv']; print('    ', T1, '|', sc3)
+    ok(sc3['head'] == '의형제의 맹세' and sc3['pic'], '맺는 자리가 뜬다(v0.37) [%s]' % sc3['head'])
     ok(T1['tie'] == '의형제' and T1['loy'] == [100, 100] and '의형제를 맺었습니다' in t3 and ('의형제 ' + T['b']) in T1['note'] and T['a'] in T1['back'], '%s · %s 이(가) 의형제를 맺는다 — 충성 100 · 카드에 "의형제 %s"' % (T['a'], T['b'], T['b']))
     clean(pg)
     pg.evaluate('() => showOfficer(off(__T.c))'); dtap(pg, '#modal [data-a=tie]'); pg.wait_for_timeout(200)
     wi = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .rows .row')); for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-a') === 'wed' && +rows[i].getAttribute('data-v') === __T.w) return i; return -1; }''')
     dtap(pg, '#modal .rows .row', wi); pg.wait_for_timeout(500)
+    t4 = pg.evaluate('''() => (MODAL ? document.querySelector('#modal h2').textContent : '') + ' | ' + ((document.querySelector('#modal .dlg-f .pv') || {}).textContent || '')''')      # v0.37(13): 혼례의 자리
+    for _i in range(4): dtap(pg, '#modal [data-a=nx]'); pg.wait_for_timeout(120)
+    pg.wait_for_timeout(300)
     T2 = pg.evaluate('''() => { var Cm = off(__T.c), Wm = off(__T.w), n = document.querySelector('#modal .note.tin'); return { tie: tieDynName(Cm, Wm), sp: spouseOf(Cm) === Wm, note: n ? n.textContent : '' }; }''')
-    t4 = said(pg)
     ok(wi >= 0 and T2['tie'] == '부부' and T2['sp'] and '혼인했습니다' in t4 and ('배우자 ' + T['w']) in T2['note'], '%s · %s 이(가) 혼인한다 — 카드에 "배우자 %s"' % (T['c'], T['w'], T['w']))
     clean(pg)
     # 곁에서 거듦

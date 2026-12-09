@@ -39,8 +39,8 @@ const c = J(`(function () {
     var n0 = G.officers.length; for (var y = 0; y < years; y++) { G.year = 195 + y; birthTick(); } BIRTH.boy = b0; BIRTH.girl = g0; return G.officers.slice(n0); }
   var out = {}, k = run(105, 100, 4), g = k.filter(function (x) { return x.sex === 'f'; }), m = k.filter(function (x) { return x.sex !== 'f'; });
   out.n = k.length; out.boys = m.length; out.girls = g.length;
-  out.badG = g.filter(function (x) { var f = offByName(x.dad), nm = x.n.slice(surnameOf(f.n).length); return !(isWoman(x) && /^gf[1-5][0-9][0-9]$/.test(x.por) && x.n.indexOf(surnameOf(f.n)) === 0 && (GIRL_NAMES.indexOf(nm) >= 0 || nm.length === 2) && /의 딸\\. /.test(bioOf(x)) && !isWoman(f)); }).map(function (x) { return x.n; });
-  out.badM = m.filter(function (x) { var f = offByName(x.dad), nm = x.n.slice(surnameOf(f.n).length); return !(!isWoman(x) && /^gm[1-5][0-9][0-9]$/.test(x.por) && (KID_NAMES.indexOf(nm) >= 0 || nm.length === 2) && /의 아들\\. /.test(bioOf(x))); }).map(function (x) { return x.n; });
+  out.badG = g.filter(function (x) { var f = offByName(x.dad), nm = x.n.slice(surnameOf(f.n).length); return !(isWoman(x) && /^gf[1-5][0-9][0-9]$/.test(x.por) && x.n.indexOf(surnameOf(f.n)) === 0 && (GIRL_NAMES.indexOf(nm) >= 0 || nm.length === 2) && /의 딸로 태어났다\\. /.test(bioOf(x)) && !isWoman(f)); }).map(function (x) { return x.n; });
+  out.badM = m.filter(function (x) { var f = offByName(x.dad), nm = x.n.slice(surnameOf(f.n).length); return !(!isWoman(x) && /^gm[1-5][0-9][0-9]$/.test(x.por) && (KID_NAMES.indexOf(nm) >= 0 || nm.length === 2) && /의 아들로 태어났다\\. /.test(bioOf(x))); }).map(function (x) { return x.n; });
   var names = {}; G.officers.forEach(function (o) { names[o.n] = (names[o.n] || 0) + 1; }); out.dup = Object.keys(names).filter(function (n) { return names[n] > 1; });
   out.ex = g.slice(0, 5).map(function (x) { return x.dad + '→' + x.n; });
   out.allBoys = run(100, 0, 1).every(function (x) { return x.sex !== 'f'; }); out.allGirls = run(0, 100, 1).every(function (x) { return x.sex === 'f'; });
@@ -50,7 +50,7 @@ const c = J(`(function () {
 const share = c.boys / c.n;
 console.log('   아이 ' + c.n + '명: 아들 ' + c.boys + ' · 딸 ' + c.girls + ' (아들 ' + (share * 100).toFixed(1) + '% — 105 : 100 이면 51.2%) · 딸의 이름: ' + c.ex.join(' '));
 ok(BIRTH.boy === 105 && BIRTH.girl === 100 && c.n > 500 && Math.abs(share - 105 / 205) < 0.045, '성비: 아들 105 : 딸 100 (잰 것 ' + c.boys + ' : ' + c.girls + ')');
-ok(c.badG.length === 0 && c.badM.length === 0 && c.dup.length === 0, '딸은 여성(아버지의 성 + 딸의 이름 · 여성 공용 초상 · 열전에 "딸"), 아들은 남성 공용 초상 — 이름이 겹치지 않는다 ' + c.badG.concat(c.badM, c.dup).slice(0, 5).join(' '));
+ok(c.badG.length === 0 && c.badM.length === 0 && c.dup.length === 0, '딸은 여성(아버지의 성 + 딸의 이름 · 여성 공용 초상 · 열전에 "…의 딸로 태어났다" — v0.37), 아들은 남성 공용 초상 — 이름이 겹치지 않는다 ' + c.badG.concat(c.badM, c.dup).slice(0, 5).join(' '));
 ok(c.allBoys && c.allGirls, 'BIRTH.boy : BIRTH.girl 을 100 : 0 · 0 : 100 으로 두면 아들만 · 딸만 태어난다');
 
 console.log('D 초상 고르기');

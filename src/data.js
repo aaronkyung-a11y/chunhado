@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.36';
+var GAME_VERSION = 'v0.37';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -285,7 +285,11 @@ var ITEM_K = { find: 30, give: 12, take: 20 };
 /* v0.31 결혼과 의형제: gold · ap = 맺는 데 드는 금(두 사람이 있는 성) · 행동력 · merit = 의형제를 맺을 수 있는 공적(군주는 따지지 않는다) · age = 혼인할 수 있는 나이
    sup = 곁에서 거들 때의 피해(그 부대 통상 공격의 배수) · wedP = 부부에게 한 해에 아이가 태어날 확률(%) · wifeMax = 그때 아내의 나이 · momSk = 어머니의 특기를 물려받을 확률(%p, 아버지의 것 다음)
    aiP = AI 세력이 해가 바뀔 때 한 쌍을 맺어 줄 확률(%) · aiGold = 그때 성에 있어야 하는 금(gold 의 배수) */
-var TIE_K = { gold: 1000, ap: 20, merit: 1200, age: 15, sup: 0.25, wedP: 25, wifeMax: 45, momSk: 20, aiP: 30, aiGold: 3 };
+var TIE_K = { gold: 1000, ap: 20, merit: 1200, age: 15, sup: 0.25, wedP: 25, wifeMax: 45, momSk: 20, aiP: 30, aiGold: 3, sworn: 3 };      // v0.37(12): sworn = 의형제 한 무리의 사람 수
+/* v0.37(14) 신무장: 직접 만든 무장. n = 한 판에 내보낼 수 있는 수 · sum = 다섯 능력의 합의 위 · lo ~ hi = 능력 하나의 범위 · apt = 적성 점수의 합의 위(S 3 · A 2 · B 1 · C 0) · age = 새 판에서의 나이 · life = 수명(세는나이)의 범위
+   por = 초상의 열쇠들(그림 묶음 n37 — 남 20 · 여 10). 특기는 CUSTOM_SK 가운데 하나(없어도 된다) */
+var CUSTOM_K = { n: 30, sum: 400, lo: 30, hi: 100, apt: 10, age: 25, life: [60, 75] };
+var CUSTOM_POR = (function () { var a = [], i; for (i = 1; i <= 20; i++) a.push('n37m' + (i < 10 ? '0' : '') + i); for (i = 1; i <= 10; i++) a.push('n37f' + (i < 10 ? '0' : '') + i); return a; })();
 var TIE_NAME = { sworn: '의형제', wed: '부부' };
 
 /* v0.31 싸움터의 설전: ask 드는 기력 · refuse 응하지 않은 부대의 기력 손실 · 응할 확률 = accBase + (상대 지력 − 내 지력) × accK(5 ~ 95)

@@ -141,6 +141,10 @@ def steps(pg):
     ls = lines(pg, t['who'], key, x)
     print('  탐색:', who, key, x, t['say'], '|', t['sub'])
     ok(t['on'] and t['who'] == who and t['say'] in ls and clean(t['say']) and ('찾았습니다' in t['sub'] or t['sub'] == '아무것도 찾지 못했습니다'), '탐색(%s): %s ["%s" / %s]' % (key, who, t['say'], t['sub']))
+    if item:      # v0.37(33): 보물을 찾으면 그림과 함께 알리는 창이 뜬다 — 보고 닫는다(0.36 까지는 창이 없었다)
+        ic = pg.evaluate('''() => ({ h: MODAL ? (document.querySelector('#modal .dlg-h h2') || {}).textContent : null, pic: !!document.querySelector('#modal .itcd .itp') })''')
+        ok(ic['h'] == '보물을 찾았습니다' and ic['pic'], '보물을 찾으면 그림과 함께 알린다(v0.37) %s' % ic)
+        pg.evaluate('closeDialog()'); pg.wait_for_timeout(250)
     # 세 가지 결과의 말이 모두 온전한가(찾은 사람의 이름 · 받침에 맞는 조사)
     sl = pg.evaluate('''(() => { var b = facCities(G.player)[0], os = baseOfficers(b), out = {}; ["found", "gold", "nothing"].forEach(function (k) { out[k] = []; os.forEach(function (o) { ["관우", "조조", "제갈량", "초선"].forEach(function (x) { for (var i = 0; i < 6; i++) out[k].push(k === "found" ? sayLine(o, k, x) : sayLine(o, k)); }); }); }); return out; })()''')
     bad = [s for k in sl for s in sl[k] if not clean(s)] + [s for s in sl['found'] if not any(n in s for n in ('관우', '조조', '제갈량', '초선'))] + [s for s in sl['found'] if re.search('관우이라|조조이라|제갈량라|초선라|관우을|조조을|제갈량를|초선를', s)]

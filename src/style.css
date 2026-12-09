@@ -1115,6 +1115,45 @@ ul.plain { margin: 6px 0 12px 18px; padding: 0; font-size: 14px; line-height: 1.
 .srt.rth button { flex: none; width: 38px; height: 26px; padding: 0; border: 0; background: none; border-radius: 0; font: 700 12.5px var(--font-body); color: var(--dim); text-align: left; }
 .srt.rth button.on { background: none; color: var(--seal); }
 .srt.rth button.rth-x { width: auto; margin-left: auto; padding: 0 2px 0 6px; text-align: right; }
+/* v0.37(33) 보물 그림 */
+.itp { flex: none; width: 46px; height: 46px; border-radius: 3px; background: var(--paper) center / cover no-repeat; background-blend-mode: multiply; }      /* 흰 바탕의 그림을 종이 빛에 얹는다 */
+.itp.sm { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; margin-right: 4px; }
+.itp.xl { display: block; width: min(220px, 60vw); height: min(220px, 60vw); margin: 2px auto 10px; border: 1px solid var(--line); }
+.itcd .itcn { text-align: center; font-family: var(--font-display); font-size: 19px; font-weight: 700; margin: 0 0 6px; }
+.itcd .itcn em { font-style: normal; font-size: 11px; color: var(--seal); border: 1px solid var(--seal); border-radius: 2px; padding: 0 4px; margin-left: 6px; font-family: var(--font-body); vertical-align: 3px; }
+.itcd .note { text-align: center; }
+/* v0.37(13) 맺는 자리 */
+.tsc-pic { position: relative; aspect-ratio: 4 / 3; background: var(--paper) center / cover no-repeat; background-blend-mode: multiply; border: 1px solid var(--line); border-radius: 3px; }
+.tsc-two { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: space-between; padding: 0 12px; pointer-events: none; }
+.tsc-two .por { width: 62px; height: 62px; border: 2px solid var(--paper); box-shadow: 0 1px 5px rgba(0, 0, 0, .4); pointer-events: auto; }
+.tsc-ls { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; min-height: 96px; }
+.tsc-l { max-width: 88%; margin: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); font-size: 14.5px; line-height: 1.45; align-self: flex-start; }
+.tsc-l b { display: block; font-size: 11.5px; color: var(--seal); }
+.tsc-l.r { align-self: flex-end; text-align: right; }
+.tsc-l.now { border-color: var(--ink); }
+.tsc-l.nar { align-self: center; max-width: 100%; border: 0; background: none; color: var(--dim); font-size: 13px; text-align: center; }
+/* v0.37(51) 열전의 딱지 */
+.sec.bioh .fic { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--dim); border: 1px solid var(--line); border-radius: 2px; padding: 0 4px; margin-left: 6px; font-family: var(--font-body); }
+/* v0.37(14) 신무장 */
+.cu-top { display: flex; gap: 12px; align-items: stretch; }
+.cu-top .por.sc { flex: none; width: 96px; height: 128px; }
+.cu-top .por.lg { flex: none; width: 96px; height: 96px; }
+.cu-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cu-lb { font-size: 12px; color: var(--dim); } .cu-lb small { margin-left: 4px; }
+.cu-nm { width: 100%; height: 44px; padding: 0 10px; font-size: 19px; font-family: var(--font-display); font-weight: 700; border: 1px solid var(--ink); border-radius: 3px; background: var(--paper); color: var(--ink); }
+.lifeb.cu-on { margin: 0; min-height: 44px; }
+.cu-pors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.cu-pors button { padding: 0; aspect-ratio: 1; border: 2px solid transparent; border-radius: 4px; overflow: hidden; }
+.cu-pors button.on { border-color: var(--seal); }
+.cu-pors button.used { opacity: .45; }
+.cu-pors .por { display: block; width: 100%; height: 100%; border: 0; border-radius: 0; }
+.fld.cu-st { margin: 0; } .fld.cu-st label b { font-family: var(--font-display); font-size: 17px; }
+.cu-apt { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cu-apt button { height: 44px; border: 1px solid var(--line); border-radius: 3px; font-size: 13px; color: var(--ink-2); }
+.cu-apt button b { margin-left: 5px; font-size: 17px; font-family: var(--font-display); color: var(--ink); }
+.cu-apt button.ap-S b { color: var(--seal); } .cu-apt button.ap-C b { color: var(--dim); }
+.note.cu-an { margin: 6px 0 0; }
+.row.cur .st5, .row.cur .ap5 { display: block; }
 /* v0.36 관직 창 */
 .sec.rks { display: flex; align-items: center; justify-content: space-between; }
 .sec.rks .btn.auto { height: 28px; padding: 0 10px; font-size: 12.5px; }
