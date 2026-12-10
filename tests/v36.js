@@ -194,7 +194,7 @@ console.log('F 포로(39)');
     var nb = null; ADJ[B0.id].forEach(function (e) { var x = G.bases[e.to]; if (!nb && x.kind === 'city' && x.id !== B0.id) nb = x; }); var far = G.bases.filter(function (x) { return x.kind === 'city' && x.id !== B0.id && !isNeighbor(B0, x.id); })[0];
     nb.owner = ME; far.owner = ME; captureOfficer(eo[2], ME, nb); captureOfficer(eo[3], ME, far); eo[2].ask = 0; eo[3].ask = 0;
     out.near = [captiveNear(B0, eo[2]), captiveNear(B0, eo[3]), captivesNear(B0).map(function (o) { return o.id; }).indexOf(eo[2].id) >= 0];
-    var me = idle(B0)[0]; recruitRoll = function () { return -1; }; var r = cmdRecruit(B0, me.id, eo[2].id); out.rec = [r.ok, eo[2].f === ME, eo[2].st, eo[2].loc === nb.id, nb.captives.length];
+    var me = idle(B0)[0]; recruitRoll = function () { return -1; }; var r = cmdRecruit(B0, me.id, eo[2].id); out.rec = [r.ok, eo[2].f === ME, eo[2].st, eo[2].loc === nb.id, nb.captives.length, eo[2].dest === B0.id, eo[2].eta === travelTurns(nb, B0)];
     var me2 = idle(B0)[0], r2 = cmdRecruit(B0, me2.id, eo[3].id); out.farNo = [r2.ok, r2.msg];
     return out;`);
   ok(f.cap[0] === 2 && f.cap[1] && f.keep === 2 * f.K.keep, `포로 한 사람에 달마다 금 ${f.K.keep}(두 사람 −${f.keep})`);
@@ -202,7 +202,7 @@ console.log('F 포로(39)');
   ok(f.broke > 20 && f.broke < 30, `금이 떨어져 유지비를 못 내면 ${f.broke.toFixed(1)}%(셈 ${f.K.broke}%)`);
   ok(f.back[0] === 'active' && f.back[1] && f.back[2] && f.back[3] === 0 && f.back[4] === 1 && /달아났습니다/.test(f.back[5]), `달아나면 제 세력으로 돌아가고 알림이 멈춰 선다 — "${f.back[5]}"`);
   ok(f.near[0] && !f.near[1] && f.near[2], '길로 이어진 옆 성의 포로는 등용 대상이다(이어지지 않은 성은 아니다)');
-  ok(f.rec[0] && f.rec[1] && f.rec[2] === 'active' && f.rec[3] && f.rec[4] === 0 && f.farNo[0] === false, `옆 성의 포로를 등용하면 그 성의 무장이 된다 · 먼 성의 포로는 "${f.farNo[1]}"`);
+  ok(f.rec[0] && f.rec[1] && f.rec[2] === 'travel' && f.rec[3] && f.rec[4] === 0 && f.rec[5] && f.rec[6] && f.farNo[0] === false, `옆 성의 포로를 등용하면 옥에서 나와 등용한 성으로 온다(v0.40 — 0.36 ~ 0.39 는 그 성의 무장이 되었다) · 먼 성의 포로는 "${f.farNo[1]}"`);
 }
 
 console.log(`\nv36: ${pass} pass, ${fail} fail`);

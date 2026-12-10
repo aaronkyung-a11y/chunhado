@@ -150,8 +150,11 @@ def steps(pg):
       syncScene(); requestDraw(); gotoUnit(u);
       return { u: u.id, e: e.id, p: [e.c, e.r], acc: adviceAcc(uStaff(u), uInt(e)), eint: uInt(e), staff: uStaff(u).n, lead: uStaff(u) === uLeader(u) }; })()''')      # v0.20: 싸움터의 조언은 부대의 참모(부장 — 없으면 주장)가
     pg.wait_for_timeout(700)
+    ACTS = '''Array.prototype.map.call(document.querySelectorAll("#sheet [data-a=act]"), function (e) { var a = e.querySelector(".adv"); return { t: e.innerText.replace(/\\n/g, " / "), m: a ? a.className : "" }; })'''
     taphex(pg, *s3['p']); pg.wait_for_timeout(500)
-    acts = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll("#sheet [data-a=act]"), function (e) { var a = e.querySelector(".adv"); return { t: e.innerText.replace(/\\n/g, " / "), m: a ? a.className : "" }; })''')
+    acts = pg.evaluate(ACTS)
+    if not acts:      # v0.40: 드물게(새 판의 씨앗에 따라) 첫 누름이 먹지 않는다 — 앞의 대화창이 아직 떠 있거나 화면이 움직이는 중. 대화창을 닫고 부대를 다시 고른 뒤 한 번 더 누른다
+        pg.evaluate('() => { talkHide(); gotoUnit(UMAP[%d]); }' % s3['u']); pg.wait_for_timeout(900); taphex(pg, *s3['p']); pg.wait_for_timeout(600); acts = pg.evaluate(ACTS)
     pl = [a for a in acts if a['t'].startswith(('화계', '교란', '위보'))]
     print('  계략 단추', pl, '적중률', s3['acc'])
     ok(len(pl) == 3 and all(a['m'] in ('adv y', 'adv n') for a in pl), '계략 단추마다 군사의 ○·×')

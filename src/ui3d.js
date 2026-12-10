@@ -673,6 +673,7 @@ function loadAssets() {
   Object.keys(SPRITES).forEach(function (key) {
     img(SPRITES[key].u, function (im) {
       SITE_IMG[key] = im;
+      if (WORK_W[key]) workTexFill(key);                                 // v0.40(62): 진 · 망루의 그림이 늦게 왔으면 지금 채운다
       var t = new THREE.Texture(im); t.needsUpdate = true; TEX[key] = t;
       var f = t.clone(); f.repeat.x = -1; f.offset.x = 1; f.needsUpdate = true; TEXF[key] = f;
     });
@@ -684,33 +685,32 @@ function loadAssets() {
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(FONT_W.t); FONT_W.t = setTimeout(labelsRedraw, 80); });      // v0.34(48): 나중에 받은 글꼴 조각도
 }
 
-/* v0.35(43) 진 · 망루의 그림: 먹으로 그린 나무 망루 / 목책과 천막, 깃발만 세력의 빛. 한 번 그려 두고 쓴다 */
-var WORK_TEX = {};
+/* v0.40(62) 진 · 망루의 그림: 힉스필드에서 그린 등각 수묵 그림(SPRITES.camp · SPRITES.tower — 성 · 시설과 같은 화풍). 인주색 깃발만 그 세력의 빛으로 물들인다.
+   (0.35 ~ 0.39 는 그림판에 선으로 직접 그린 것이었다.) 세력의 빛마다 한 번 만들어 두고 쓴다. 그림이 아직 안 왔으면 빈 그림으로 만들어 두었다가 오는 대로 채운다(workTexFill) */
+var WORK_TEX = {}, WORK_CV = {}, WORK_W = { camp: 2.0, tower: 1.15 }, WORK_FLAG = { sat: 0.30, span: 0.25, lum: 215, hue: 1.25, min: 70 };      // WORK_W: 지도에서의 너비(칸의 단위) · WORK_FLAG: 깃발(붉은 화소)을 가리는 값
+function workPaint(cvs, t, col) {                                    // 그림을 그리고 깃발을 col 로 물들인다 → 그렸는가
+  var im = SITE_IMG[t], S = SPRITES[t]; if (!im || !S) return false;
+  var x = cv2d(cvs), d; x.clearRect(0, 0, S.w, S.h); x.drawImage(im, 0, 0, S.w, S.h);
+  try { d = x.getImageData(0, 0, S.w, S.h); } catch (e) { return true; }      // 화소를 못 읽으면(드물다) 인주색 깃발 그대로
+  var p = d.data, cr = parseInt(col.slice(1, 3), 16), cg = parseInt(col.slice(3, 5), 16), cb = parseInt(col.slice(5, 7), 16), K = WORK_FLAG, i, r, g, bl, w, v;
+  if (isNaN(cr + cg + cb)) return true;
+  for (i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue; r = p[i]; g = p[i + 1]; bl = p[i + 2];
+    if (r <= K.min || r <= Math.max(g, bl) * K.hue) continue;        // 붉지 않다(먹 · 종이)
+    w = ((r - Math.min(g, bl)) / r - K.sat) / K.span; if (w <= 0) continue; if (w > 1) w = 1;      // 얼마나 붉은가 — 가장자리는 섞는다
+    v = Math.min(1.12, r / K.lum);                                   // 밝기는 그대로(접힌 자리의 그늘)
+    p[i] = Math.min(255, r * (1 - w) + cr * v * w); p[i + 1] = Math.min(255, g * (1 - w) + cg * v * w); p[i + 2] = Math.min(255, bl * (1 - w) + cb * v * w);
+  }
+  x.putImageData(d, 0, 0); return true;
+}
 function workTex(t, col) {
   var key = t + '|' + col; if (WORK_TEX[key]) return WORK_TEX[key];
-  var tw = t === 'tower', cw = tw ? 96 : 132, ch = tw ? 136 : 92, cvs = document.createElement('canvas'); cvs.width = cw * 2; cvs.height = ch * 2;
-  var q = cvs.getContext('2d'), INKC = '#1b1a18', PAPERC = '#f1ead9', i; q.scale(2, 2); q.lineJoin = 'round'; q.lineCap = 'round'; q.strokeStyle = INKC;
-  if (tw) {
-    q.lineWidth = 3.2; q.beginPath(); q.moveTo(26, 130); q.lineTo(36, 48); q.moveTo(70, 130); q.lineTo(60, 48); q.stroke();                      // 기둥
-    q.lineWidth = 2; q.beginPath();
-    [108, 86, 66].forEach(function (y) { var k = (130 - y) / 82; q.moveTo(26 + 10 * k, y); q.lineTo(70 - 10 * k, y); });                         // 가로대
-    q.moveTo(29, 108); q.lineTo(65, 86); q.moveTo(67, 108); q.lineTo(31, 86); q.moveTo(32, 86); q.lineTo(62, 66); q.moveTo(64, 86); q.lineTo(34, 66); q.stroke();      // 가새
-    q.fillStyle = PAPERC; q.lineWidth = 2.6; q.beginPath(); q.rect(27, 31, 42, 19); q.fill(); q.stroke();                                         // 망대
-    q.lineWidth = 1.6; q.beginPath(); for (i = 1; i < 5; i++) { q.moveTo(27 + i * 8.4, 31); q.lineTo(27 + i * 8.4, 50); } q.stroke();
-    q.fillStyle = INKC; q.beginPath(); q.moveTo(19, 32); q.lineTo(48, 15); q.lineTo(77, 32); q.closePath(); q.fill();                             // 지붕
-    q.lineWidth = 2; q.beginPath(); q.moveTo(48, 15); q.lineTo(48, 2); q.stroke();
-    q.fillStyle = col; q.beginPath(); q.moveTo(48, 2); q.lineTo(67, 6.5); q.lineTo(48, 11.5); q.closePath(); q.fill(); q.lineWidth = 1; q.stroke();      // 깃발
-  } else {
-    q.fillStyle = PAPERC; q.lineWidth = 2.6;
-    q.beginPath(); q.moveTo(30, 74); q.lineTo(53, 36); q.lineTo(76, 74); q.closePath(); q.fill(); q.stroke();                                    // 천막 둘
-    q.beginPath(); q.moveTo(68, 76); q.lineTo(87, 46); q.lineTo(106, 76); q.closePath(); q.fill(); q.stroke();
-    q.lineWidth = 2; q.beginPath(); q.moveTo(53, 36); q.lineTo(53, 74); q.moveTo(87, 46); q.lineTo(87, 76); q.stroke();
-    q.lineWidth = 3; q.beginPath(); for (i = 0; i < 13; i++) { q.moveTo(8 + i * 9.6, 88); q.lineTo(8 + i * 9.6, 70 + (i % 2) * 3); } q.stroke();   // 목책
-    q.lineWidth = 2; q.beginPath(); q.moveTo(6, 80); q.lineTo(126, 80); q.stroke();
-    q.beginPath(); q.moveTo(53, 36); q.lineTo(53, 12); q.stroke();
-    q.fillStyle = col; q.beginPath(); q.moveTo(53, 12); q.lineTo(74, 17.5); q.lineTo(53, 23.5); q.closePath(); q.fill(); q.lineWidth = 1; q.stroke();
-  }
-  var tex = new THREE.CanvasTexture(cvs); WORK_TEX[key] = tex; return tex;
+  var S = SPRITES[t], cvs = document.createElement('canvas'); cvs.width = S.w; cvs.height = S.h;
+  WORK_CV[key] = { t: t, col: col, cvs: cvs, ok: workPaint(cvs, t, col) };
+  return (WORK_TEX[key] = cvTex(cvs));
+}
+function workTexFill(t) {                                            // 그림(t)이 이제 왔다: 비워 둔 텍스처를 채운다
+  for (var k in WORK_CV) { var W = WORK_CV[k]; if (W.t === t && !W.ok && workPaint(W.cvs, t, W.col)) { W.ok = true; cvTexPut(WORK_TEX[k], W.cvs); requestDraw(); } }
 }
 /* v0.34(1): 초상 · 장면 그림을 붙잡아 둔다. 창을 다시 그리면 새 요소가 같은 그림(blob 주소의 배경 그림)을 다시 찾는데, 그 그림을 쓰던 요소가 모두 사라진 뒤면
    브라우저가 그림을 다시 불러오느라 한두 장면 비었다가 뜬다(깜빡임 — 메모리가 빠듯한 휴대폰에서). 그림 객체를 하나씩 들고 있으면 다시 불러오지 않는다.
@@ -1312,7 +1312,8 @@ function syncScene() {
     if (wo) R3.objs.remove(wo.sp);
     p = hexPos(wk.c, wk.r);
     var wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: workTex(wk.t, G.factions[wk.f] ? G.factions[wk.f].color : '#8d877b'), transparent: true, depthTest: false, depthWrite: false }));
-    wsp.center.set(0.5, 0.06); wsp.scale.set(wk.t === 'tower' ? 1.45 : 2.0, wk.t === 'tower' ? 2.05 : 1.38, 1); wsp.position.set(p[0], p[1], p[2]); wsp.renderOrder = wk.t === 'tower' ? 2.9 : 2.4;
+    var wS = SPRITES[wk.t], wW = WORK_W[wk.t];                         // v0.40(62): 그림의 크기 · 기준점은 성 · 시설처럼 SPRITES 에서
+    wsp.center.set(0.5, wS.ay); wsp.scale.set(wW, wW * wS.h / wS.w, 1); wsp.position.set(p[0], p[1], p[2]); wsp.renderOrder = wk.t === 'tower' ? 2.9 : 2.4;
     R3.objs.add(wsp); R3.works[wk.id] = { sp: wsp, sig: wsig };
   }
   for (var wid in R3.works) if (!wseen[wid]) { R3.objs.remove(R3.works[wid].sp); R3.works[wid].sp.material.dispose(); delete R3.works[wid]; }

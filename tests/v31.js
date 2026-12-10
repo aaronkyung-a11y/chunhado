@@ -315,7 +315,7 @@ if (!only || only === 'C') {
     out.stay = { ok: a1.ok, stay: a1.stay, f: X.t.f === X.me, loy: X.t.loy - l0, merit: g.merit - gm, left: (G.holds || []).length, used: S.used === true, again: poachAnswer(X.t.id, S).ok };
     /* 지면 떠난다 */
     X = fresh(); cmdRecruit(X.eb, X.o.id, X.t.id); S = poachTalkNew(X.t.id); S.over = true; S.win = 'd'; var a2 = poachAnswer(X.t.id, S);
-    out.go = { stay: a2.stay, f: X.t.f === X.eb.owner, loc: X.t.loc === X.eb.id, st: X.t.st };
+    out.go = { stay: a2.stay, f: X.t.f === X.eb.owner, loc: X.t.loc === X.eb.id, st: X.t.st, dest: X.t.dest === X.eb.id, eta: X.t.eta };
     /* 보내 준다 · 답하지 않고 넘긴다 */
     X = fresh(); cmdRecruit(X.eb, X.o.id, X.t.id); var a3 = poachAnswer(X.t.id, null); out.let = { stay: a3.stay, f: X.t.f === X.eb.owner };
     X = fresh(); cmdRecruit(X.eb, X.o.id, X.t.id); out.lapse = [poachLapse(), X.t.f === X.eb.owner, (G.holds || []).length];
@@ -336,7 +336,7 @@ if (!only || only === 'C') {
   ok(b.hold.acted && b.hold.heldFn && b.busy, '답할 때까지 그 무장에게는 일을 맡기지 못한다');
   ok(b.S.ok && b.S.a && b.S.d && b.S.hold && b.S.hpD === b.S.exp && !b.early, `붙잡는 설전: 내 쪽 = 붙잡으러 나선 사람, 저쪽 = 권하러 온 사람(버티는 힘 ${b.S.hpD})`);
   ok(b.stay.ok && b.stay.stay && b.stay.f && b.stay.loy === 10 && b.stay.merit === 60 && b.stay.left === 0 && b.stay.used && !b.stay.again, '이기면 남는다(충성 +10 · 붙잡은 사람 공적 +60)');
-  ok(b.go.stay === false && b.go.f && b.go.loc && b.go.st === 'active', '지면 떠난다');
+  ok(b.go.stay === false && b.go.f && b.go.loc && b.go.st === 'travel' && b.go.dest && b.go.eta >= 1, '지면 떠난다(v0.40: 그 세력의 거점으로 날수를 들여 간다 — 전에는 그 자리에서 가 있었다)');
   ok(b.let.stay === false && b.let.f && b.lapse[0] === 1 && b.lapse[1] && b.lapse[2] === 0, '보내 주거나 답하지 않고 차례를 넘기면 떠난다');
   ok(b.gone.stay && b.gone.gone && b.gone.f, '그사이 권하던 성이 남의 것이 되었으면 없던 일이 된다');
   ok(b.alone.adv && b.alone.guard === null && b.alone.joined === true && !b.alone.held && b.alone.f, '붙잡을 사람이 없으면(군사도 없고 성에 혼자면) 전처럼 바로 떠난다');
