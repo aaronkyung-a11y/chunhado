@@ -103,7 +103,7 @@ console.log('4. 권하기 — 넘어옴 / 거절 / 다시 권하기');
   ok(ps.every((q, i) => ps.every((q2, j) => !(q2 >= q && outs[i] && !outs[j]))), '성공률이 더 높은 무장이 안 되는데 낮은 무장이 되는 일은 없다', ps.join(',') + ' → ' + outs.map(x => x ? 'o' : 'x').join(''));
   const r = X.cmdRecruit(b, o.id, T.id);
   ok(r.ok && r.joined && r.far && r.from === from, '응함');
-  ok(T.f === 0 && T.loc === b.id && T.st === 'active' && T.acted === true && T.unit === null, '그 자리에서 내 거점으로 넘어온다', fb.n + ' → ' + G3.bases[T.loc].n);
+  ok(T.f === 0 && T.loc === b.id && T.st === 'travel' && T.dest === b.id && T.eta === X.travelTurns(fb, b) && T.acted === true && T.unit === null, '내 무장이 되어 등용을 권한 거점으로 온다(v0.40: 날수를 들여 — 전에는 그 자리에서 와 있었다)', fb.n + ' → ' + G3.bases[T.dest].n + ' ' + T.eta * 10 + '일');
   ok(T.loy >= 70 && T.loy <= 85, '새 주군에 대한 충성 70~85', T.loy);
   ok(X.facOfficers(from).length === n1 - 1 && X.facOfficers(0).length === m1 + 1, '무장 수: 그쪽 −1, 이쪽 +1');
   ok(rest.length > 0 && rest.every(([q, l]) => q.loy === Math.min(100, l + 2)), '그 세력에 남은 무장들의 충성 +2(이미 100이면 그대로)', rest.slice(0, 4).map(([q, l]) => q.n + ' ' + l + '→' + q.loy).join(' '));

@@ -286,7 +286,7 @@ function pickOfficers(opts, cb) {
       h += opts.rtKey ? '<button type="button" class="c-x c-xs' + (sortK === '_rt' ? ' on' : '') + '" data-a="sort" data-v="_rt">' + (opts.rtHead || '') + (sortK === '_rt' ? (sortDir < 0 ? '▴' : '▾') : '') + '</button></div>' : '<span class="c-x">' + (opts.rtHead || '특기') + '</span></div>';
       for (i = 0; i < list.length; i++) {
         var o = list[i], si = sel.indexOf(o.id);
-        h += '<button class="tr' + (si >= 0 ? ' sel' : '') + '" type="button" data-a="pick" data-v="' + o.id + '">' + porTag(o, 'sm') + '<span class="c-n">' + (si >= 0 && max > 1 ? '<i class="ord">' + (si + 1) + '</i>' : '') + o.n + '</span>';
+        h += '<button class="tr' + (si >= 0 ? ' sel' : '') + '" type="button" data-a="pick" data-v="' + o.id + '">' + porTag(o, 'sm') + '<span class="c-n">' + (si >= 0 && max > 1 ? '<i class="ord">' + (si + 1) + '</i>' : '') + o.n + (opts.tag && opts.tag(o) ? '<small class="tie">' + opts.tag(o) + '</small>' : '') + '</span>';      // tag(v0.40 — 64): 이름 옆의 작은 딱지
         for (j = 0; j < 5; j++) h += '<span class="c-s' + (opts.hi === COLS[j][0] ? ' hi' : '') + '">' + o[COLS[j][0]] + '</span>';
         h += '<span class="c-x">' + (opts.rt ? opts.rt(o) : (o.sk || '—')) + '</span>' +
           '<span class="c-2">' + apt5(o, opts.apt) + (o.sk ? '<span class="sk2"><b>' + o.sk + '</b>' + (skGist(o) ? ' ' + skGist(o) : '') + '</span>' : '') + '</span></button>';      // v0.18
@@ -403,7 +403,11 @@ function itemNote(o) {
 }
 function tieNote(o) {
   var L = tiesOfOff(o); if (!L.length) return '';
-  return '<p class="note tin">' + L.map(function (t) { return '<b>' + (t.k === 'wed' ? '배우자' : '의형제') + '</b> ' + (t.o ? t.o.n : '?') + (t.o && t.o.st === 'dead' ? '(고인)' : '') + ' <small>' + t.y + '년</small>'; }).join(' · ') + '</p>';
+  function one(t) { return (t.o ? t.o.n : '?') + (t.o && t.o.st === 'dead' ? '(고인)' : '') + ' <small>' + t.y + '년</small>'; }
+  return '<p class="note tin">' + [['wed', '배우자'], ['sworn', '의형제']].map(function (g) {      // v0.40(71): 같은 사이는 한 번만 말한다 — '배우자 A · B · 의형제 C · D'
+    var S = L.filter(function (t) { return (t.k === 'wed') === (g[0] === 'wed'); });
+    return S.length ? '<b>' + g[1] + '</b> ' + S.map(one).join(' · ') : '';
+  }).filter(function (x) { return x; }).join(' · ') + '</p>';
 }
 function tieWhyNone(o) {                                           // 지금 맺을 사람이 없는 까닭(단추에 짧게)
   if (o.st !== 'active' || o.unit !== null) return '성에 머물 때 맺습니다';
@@ -455,7 +459,7 @@ function flowItemTake(o) {
 }
 function tieAlso(a, b) {                                           // 두 사람이 맺으면 함께 형제가 되는 사람들(이미 있던 의형제) — 줄에 적는 말
   var g = swornGroup(a).concat(swornGroup(b)).filter(function (x) { return x !== a && x !== b; });
-  return g.length ? ' — ' + g.map(function (x) { return x.n; }).join(' · ') + '도 한 형제가 됩니다' : '';
+  return g.length ? g.map(function (x) { return x.n; }).join(' · ') + '도 한 형제가 됩니다' : '';
 }
 /* v0.37(13) 맺는 자리: 장면 그림 위에 두 사람의 얼굴, 아래에 주고받는 말 — [다음]을 누를 때마다 한 마디씩. 같은 두 사람은 늘 같은 말을 한다 */
 var TIE_LINES = {
@@ -510,7 +514,7 @@ function flowTie(o) {
     render: function () {
       var L = tieCands(o), h = dlgHead('인연 맺기 — ' + o.n) + '<div class="dlg-b"><p class="note">금 ' + fmt(TIE_K.gold) + ' <small>(' + b.n + ' ' + fmt(b.gold) + ')</small> · 행동력 ' + TIE_K.ap + ' — 맺으면 <b>충성 100</b> · 싸움터에서 서로 거듭니다.</p>' +
         '<details class="more tiem"><summary>자세히</summary><ul class="rules"><li>같은 세력에 있는 동안 남의 등용에 응하지 않습니다.</li><li>의형제는 두 사람 모두 공적 ' + fmt(TIE_K.merit) + ' 이상(군주는 공적이 없어도 됩니다).</li><li>의형제는 ' + TIE_K.sworn + '명까지 한 무리입니다 — 무리 안에서는 모두가 서로 형제입니다.</li><li>혼인은 수를 묶지 않습니다(아내에게는 남편이 한 사람).</li></ul></details><div class="rows">';      // v0.34(11)
-      L.forEach(function (x) { h += offRow(x.o, { a: x.kind, noapt: true, badge: x.kind === 'wed' ? '혼인' : '의형제', ds: x.kind === 'wed' ? '부부가 됩니다' + (G.life === 1 ? ' — 아이가 잘 태어나고 두 사람을 닮습니다' : '') : '의형제를 맺습니다' + tieAlso(o, x.o), rt: isLord(x.o) ? '군주' : '충성 <b>' + x.o.loy + '</b>' }); });
+      L.forEach(function (x) { h += offRow(x.o, { a: x.kind, noapt: true, badge: x.kind === 'wed' ? '혼인' : '의형제', ds: (x.kind === 'sworn' && tieAlso(o, x.o)) || undefined, rt: isLord(x.o) ? '군주' : '충성 <b>' + x.o.loy + '</b>' }); });
       if (!L.length) h += '<p class="note">' + tieWhyNone(o) + '</p>';
       return h + '</div></div>';
     },
@@ -2248,7 +2252,7 @@ function flowTalkRecruit(b, o, t) {
     onEnd: function () {
       r = cmdRecruit(b, o.id, t.id, S);
       if (!r.ok) return '<p class="bad">' + r.msg + '</p>';
-      return r.joined ? '<p><b>' + josa(t.n, '이가') + (r.far ? ' ' + facName(r.from) + '군을 떠나' : '') + ' 합류했습니다</b></p>' : '<p><b>' + josa(t.n, '은는') + ' 뜻을 굽히지 않았습니다</b>' + (r.far ? ' — 충성 +' + POACH.up + ' · 다음 달에 다시 권할 수 있습니다' : ' — 다음 달에 다시 권할 수 있습니다') + '</p>';
+      return r.joined ? '<p><b>' + josa(t.n, '이가') + (r.far ? ' ' + facName(r.from) + '군을 떠나' : '') + ' 합류했습니다</b>' + (r.eta ? ' — ' + days(r.eta) + ' 뒤 ' + b.n + '에 도착합니다' : '') + '</p>' : '<p><b>' + josa(t.n, '은는') + ' 뜻을 굽히지 않았습니다</b>' + (r.far ? ' — 충성 +' + POACH.up + ' · 다음 달에 다시 권할 수 있습니다' : ' — 다음 달에 다시 권할 수 있습니다') + '</p>';
     } },
     function () {
       if (r && r.ok && r.joined) { sfx('good'); talk(t, sayLine(t, 'joined', G.factions[G.player].name), josa(t.n, '이가') + ' 합류했습니다!', 3400); }
@@ -2700,7 +2704,7 @@ function flowRecruit(b, direct) {                              // direct(v0.27):
         function (os) {
           var a0 = recruitAdvice(b, os[0], t), r = cmdRecruit(b, os[0].id, t.id); if (r.ok && r.joined) sfx('good'); else if (r.ok) sfx('bad');
           var miss = r.ok ? advAfter(a0, !!r.joined) : '';
-          var ok = done(r, r.ok ? (r.joined ? (r.far ? josa(t.n, '이가') + ' ' + facName(r.from) + '군을 떠나 합류했습니다!' : josa(t.n, '이가') + ' 합류했습니다!') : josa(t.n, '이가') + ' 거절했습니다' + (r.far ? ' (충성 +' + POACH.up + ')' : '')) + (miss ? '<i class="tk-adv">군사 ' + a0.adv.n + ': ' + miss + '</i>' : '') : '', '', t, r.joined ? 'joined' : 'refused', G.factions[G.player].name);
+          var ok = done(r, r.ok ? (r.joined ? (r.far ? josa(t.n, '이가') + ' ' + facName(r.from) + '군을 떠나 합류했습니다!' : josa(t.n, '이가') + ' 합류했습니다!') + (r.eta ? ' <small>' + days(r.eta) + ' 뒤 ' + b.n + '에 도착</small>' : '') : josa(t.n, '이가') + ' 거절했습니다' + (r.far ? ' (충성 +' + POACH.up + ')' : '')) + (miss ? '<i class="tk-adv">군사 ' + a0.adv.n + ': ' + miss + '</i>' : '') : '', '', t, r.joined ? 'joined' : 'refused', G.factions[G.player].name);
           if (ok) { here = freeOfficers(b).concat(baseCaptives(b).filter(function (o) { return o.capF === b.owner; })); far = poachTargets(b); }
           return ok;
         });
@@ -2720,22 +2724,28 @@ function flowReward(b) {
     on: { r: function (el) { var ro = off(+el.getAttribute('data-v')), r = cmdReward(b, ro.id); if (!r.ok) return toast(r.msg); sfx('coin'); talk(ro, sayLine(ro, 'reward'), '충성 +' + r.n + ' (' + ro.loy + ')'); refreshDialog(); refreshSheet(); refreshHud(); } }
   });
 }
-/* v0.36(38) 소환: 다른 내 성(직할)에서 쉬고 있는 무장을 이 성으로 부른다 — 능력의 열 제목을 눌러 줄 세운다. 이동과 같은 법(성마다 행동력 AP.move · 걸리는 날도 같다) */
+/* v0.36(38) 소환: 다른 내 성에서 쉬고 있는 무장을 이 성으로 부른다 — 능력의 열 제목을 눌러 줄 세운다. 이동과 같은 법(성마다 행동력 AP.move · 걸리는 날도 같다)
+   v0.40(65): 군단에 맡긴 성의 무장도 부른다(0.39 까지는 직할 성만) */
 function summonList(b) {
-  return G.officers.filter(function (o) { var hb = o.st === 'active' && o.unit === null && o.f === b.owner ? G.bases[o.loc] : null; return !!hb && hb.id !== b.id && hb.owner === b.owner && !baseCorps(hb) && !o.acted && !jobOf(o); });
+  return G.officers.filter(function (o) { var hb = o.st === 'active' && o.unit === null && o.f === b.owner ? G.bases[o.loc] : null; return !!hb && hb.id !== b.id && hb.owner === b.owner && !o.acted && !jobOf(o); });
+}
+function summonTag(o) {                                            // 이름 옆의 딱지: 부르면 자리가 비는 사람
+  var hb = G.bases[o.loc], cp = baseCorps(hb);
+  return isLord(o) ? '군주' : (cp && corpsLead(cp) === o ? '군단장' : (govPicked(hb) && baseGov(hb) === o ? '태수' : ''));
 }
 function flowSummon(b) {
   var list = summonList(b);
-  if (!list.length) return toast('부를 수 있는 무장이 없습니다 — 다른 직할 성에 쉬는 무장이 있어야 합니다', 2800);
+  if (!list.length) return toast('부를 수 있는 무장이 없습니다 — 다른 성에 쉬는 무장이 있어야 합니다', 2800);
   function srcs(os) { var m = {}; os.forEach(function (o) { m[o.loc] = 1; }); return Object.keys(m).map(function (k) { return G.bases[+k]; }); }
-  pickOfficers({ title: '소환 — ' + b.n + '(으)로 부를 무장', list: list, max: 99, all: true, key: function (o) { return o.ldr + o.war + o.int + o.pol; }, ok: '소환', rtHead: '곳 · 날', rtKey: function (o) { return travelTurns(G.bases[o.loc], b); },
-    rt: function (o) { var hb = G.bases[o.loc]; return hb.n + (isLord(o) ? '<small class="tie">군주</small>' : (govPicked(hb) && baseGov(hb) === o ? '<small class="tie">태수</small>' : '')) + '<br><small>' + days(travelTurns(hb, b)) + '</small>'; },
+  pickOfficers({ title: '소환 — ' + euro(b.n) + ' 부를 무장', list: list, max: 99, all: true, key: function (o) { return o.ldr + o.war + o.int + o.pol; }, ok: '소환', rtHead: '곳 · 날', rtKey: function (o) { return travelTurns(G.bases[o.loc], b); },
+    tag: summonTag,                                                  // v0.40(64): 군주 · 군단장 · 태수는 이름 옆에 — 오른쪽 칸은 늘 두 줄(곳 / 날)
+    rt: function (o) { var hb = G.bases[o.loc]; return hb.n + '<br><small>' + days(travelTurns(hb, b)) + '</small>'; },
     preview: function (os) { var S = srcs(os), far = 0; S.forEach(function (x) { far = Math.max(far, travelTurns(x, b)); }); return os.length + '명 · ' + S.length + '개 성에서 · 행동력 ' + S.length * AP.move + ' (지금 ' + G.factions[b.owner].ap + ')<br><small>가장 먼 사람이 ' + days(far) + ' 뒤 도착 — 오는 동안은 일하지 못합니다</small>'; } },
     function (os) {
       var S = srcs(os); if (G.factions[b.owner].ap < S.length * AP.move) { toast('행동력이 부족합니다 (' + S.length * AP.move + ' 필요 — 성마다 ' + AP.move + ')'); return false; }
       var n = 0, far = 0;
       S.forEach(function (x) { var r = cmdMoveOfficers(x, os.filter(function (o) { return o.loc === x.id; }).map(function (o) { return o.id; }), b.id); if (r.ok) { n += os.filter(function (o) { return o.st === 'travel' && o.dest === b.id && o.eta === r.turns; }).length; far = Math.max(far, r.turns); } });
-      return done({ ok: n > 0, msg: '부르지 못했습니다' }, os.length + '명을 ' + b.n + '(으)로 불렀습니다 — 가장 먼 사람이 ' + days(far) + ' 뒤 도착', '', os[0], 'move');
+      return done({ ok: n > 0, msg: '부르지 못했습니다' }, os.length + '명을 ' + euro(b.n) + ' 불렀습니다 — 가장 먼 사람이 ' + days(far) + ' 뒤 도착', '', os[0], 'move');
     });
 }
 /* v0.36(50) 관직 창: 무관 · 문관의 높은 자리(RANK_FREE 위)를 임명한다. 줄을 누르면 그 자리에 앉힐 사람을 고른다(지금 앉은 사람은 골라져 있다 — 풀면 해임).
@@ -3524,7 +3534,7 @@ var HELP_HTML = '<div class="help">' +
   '<h3>인재</h3><p>탐색으로 재야의 인재를 찾아 등용합니다. 사로잡은 적장도 등용할 수 있습니다. 포로로 잡힌 내 무장은 그 성을 되찾으면 구출되고, 적의 등용에 응해 넘어간 무장은 적의 무장입니다(사로잡으면 포로가 됩니다). 해가 바뀌면 새 인물이 세상에 나옵니다.</p>' +
   '<p><b>옛 관계</b> — 등용은 누구를 보내느냐에 따라 달라집니다. 보내는 무장이 대상과 <b>직접 인연</b>(의형제·혈연·부부·인척·심복)이면 +' + TIES.bond + ', 대상의 <b>옛 주군</b>이면 +' + TIES.lord + ', 같은 주군과 인연으로 묶인 사이면 +' + TIES.kin + ', 옛 신하면 +' + TIES.vassal + ', <b>옛 동료</b>(같은 세력에 있던 적이 있다)면 +' + TIES.mate + '입니다(가장 큰 것 하나). 대상이 예전에 우리 세력을 섬겼다면 +' + TIES.home + '.</p>' +
   '<p><b>멸망한 세력 출신</b>은 돌아갈 곳이 없어 더 잘 응합니다 — 포로는 전보다 +' + (15 + TIES.fallen) + '(포로라서 깎이던 15가 없어지고 +' + TIES.fallen + '), 재야는 +' + TIES.fallen + '. 그 세력의 군주였던 사람은 그대로입니다. 반대로 <b>옛 군주를 참수하면</b> 그 신하였던 무장들은 우리에게 ' + TIES.grudge + ', 그 군주와 인연이 있던 무장은 ' + TIES.grudgeCap + '% 아래입니다. 등용 창의 대상 줄에 출신과 가장 잘 권할 무장이, 무장을 고르는 표에 그 사이가, 아래에 더해진 까닭이 적혀 있습니다.</p>' +
-  '<p><b>다른 세력의 무장</b>도 등용할 수 있습니다 — 내 거점과 길로 바로 이어진 <b>이웃 거점에 머무는 무장</b>이 대상입니다(인재 → 등용). 응하면 그 자리에서 내 거점으로 넘어옵니다. 성공률은 보내는 무장의 매력·정치, 두 군주의 매력 차이, 그리고 <b>대상의 충성</b>으로 정해집니다(옛 관계는 ' + Math.round(TIES.poach * 100) + '%만 셉니다). 제 주군과 인연이 있거나 충성이 ' + POACH.wall + ' 이상이면 응하지 않고(대상과 직접 인연이 있는 무장을 보내면 충성이 높아도 권할 수 있습니다), 군주와 출진 중인 무장에게는 권할 수 없습니다. 성공률은 <b>그 달에 응할 확률</b>입니다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번 권할 수 있습니다. 거절한 무장은 충성이 ' + POACH.up + ' 오르고, 한 사람이 넘어가면 그 세력에 남은 무장들의 충성이 ' + POACH.tighten + '씩 오릅니다.</p>' +
+  '<p><b>다른 세력의 무장</b>도 등용할 수 있습니다 — 내 거점과 길로 바로 이어진 <b>이웃 거점에 머무는 무장</b>이 대상입니다(인재 → 등용). 응하면 <b>등용을 권한 성으로 옵니다 — 무장 이동과 같은 날수가 걸리고</b>, 오는 동안은 일하지 못합니다(v0.40 — 옆 성에 가둔 포로를 등용해도 같습니다. 0.39 까지는 그 자리에서 와 있었고, 옆 성의 포로는 가둔 성의 무장이 되었습니다). 성공률은 보내는 무장의 매력·정치, 두 군주의 매력 차이, 그리고 <b>대상의 충성</b>으로 정해집니다(옛 관계는 ' + Math.round(TIES.poach * 100) + '%만 셉니다). 제 주군과 인연이 있거나 충성이 ' + POACH.wall + ' 이상이면 응하지 않고(대상과 직접 인연이 있는 무장을 보내면 충성이 높아도 권할 수 있습니다), 군주와 출진 중인 무장에게는 권할 수 없습니다. 성공률은 <b>그 달에 응할 확률</b>입니다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번 권할 수 있습니다. 거절한 무장은 충성이 ' + POACH.up + ' 오르고, 한 사람이 넘어가면 그 세력에 남은 무장들의 충성이 ' + POACH.tighten + '씩 오릅니다.</p>' +
   '<p>다른 세력도 같은 규칙으로 <b>내 무장을 데려갑니다</b>(초반 보호 기간에는 권하지 않고, 무장이 ' + POACH_AI.spare + '명 이하인 세력의 무장에게도 권하지 않습니다). 위험한 무장이 있으면 지금 할 일에 "떠날 수 있는 무장"이 뜹니다 — <b>포상</b>으로 충성을 ' + POACH.wall + '까지 올리면 응하지 않습니다.</p>' +
   '<h3>대화창</h3><p>명령을 내리면 맡은 무장이 화면 위쪽의 <b>대화창</b>에서 한마디 하고, 그 아래에 결과가 한 줄로 붙습니다(등용·포상은 상대가 답합니다). 잠깐 뒤 저절로 사라지고 누르면 바로 닫힙니다. 메뉴의 <b>대화창</b>으로 끌 수 있습니다 — 끄면 결과만 알림 줄로 나옵니다.</p>' +
   '<h3>군단</h3><p>거점이 늘면 먼 곳은 <b>군단</b>에 맡길 수 있습니다. STATUS 창의 <b>+ 군단</b>(또는 거점 창의 <b>군단</b> 탭)에서 맡길 거점을 고르면 그 거점의 무장 가운데 한 사람이 <b>군단장</b>이 되어 다스립니다. 군단 창에서 <b>방침</b>을 줍니다 — <b>내정</b>(시설 · 치안, 병력은 지킬 만큼만) · <b>군비</b>(징병 · 병기 · 훈련) · <b>공격</b>(고른 거점을 친다) · <b>지원</b>(병력과 물자를 고른 내 거점으로 보낸다). <b>내정 방침의 군단은 성 밖으로 나가 싸우지 않습니다</b>(적이 오면 성이 스스로 막습니다). 군비 · 지원 방침에서는 군단 창의 <b>출격</b>에서 허용 · 금지를 고릅니다 — 허용이면 적 부대가 성 가까이 올 때 나가서 막습니다. 군단에 맡긴 거점에서도 <b>수송</b>은 직접 보낼 수 있습니다(거점 창의 수송 — 나간 수송대는 직할입니다).</p>' +

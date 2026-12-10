@@ -208,8 +208,8 @@ def steps(pg):
     pg.set_viewport_size({'width': 412, 'height': 915}); pg.wait_for_timeout(260)
     pg.evaluate('() => { recruitRoll = function () { return -1; }; }')
     dtap(pg, '#modal .row[data-a=t][data-v="%d"]' % pg.evaluate('X.c2')); pg.wait_for_timeout(450); dtap(pg, '#modal .tr', 0); dtap(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(900)
-    c1 = pg.evaluate('''() => { var o = off(X.c2); return { f: o.f === G.player, st: o.st, at: o.loc === X.nb.id, left: X.nb.captives.length }; }''')
-    ok(c1['f'] and c1['st'] == 'active' and c1['at'] and c1['left'] == 0, '옆 성의 포로를 등용했다 — 그 성(%s)의 무장이 된다' % c0['nb'])
+    c1 = pg.evaluate('''() => { var o = off(X.c2); return { f: o.f === G.player, st: o.st, at: o.loc === X.nb.id, left: X.nb.captives.length, dest: o.dest === X.A.id, eta: o.eta === travelTurns(X.nb, X.A) }; }''')
+    ok(c1['f'] and c1['st'] == 'travel' and c1['at'] and c1['left'] == 0 and c1['dest'] and c1['eta'], '옆 성(%s)의 포로를 등용했다 — 옥에서 나와 등용한 성으로 온다(v0.40: 전에는 그 성의 무장이 되었다)' % c0['nb'])
     close_all(pg)
 
     print('39. 포로가 달아난다')

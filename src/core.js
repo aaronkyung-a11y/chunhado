@@ -2464,17 +2464,18 @@ function recruitTerms(b, o, t) {
 function recruitChance(b, o, t) { return recruitTerms(b, o, t).p; }
 /* 등용에 응한 무장 t 가 b 의 세력으로 넘어온다(v0.31: cmdRecruit 에서 떼어 냈다 — 붙잡지 못한 빼가기도 같은 일을 한다) → 떠나온 세력(재야 · 포로였으면 −1) */
 function recruitJoin(b, o, t, far) {
-  var from = far ? t.f : -1, fb = far ? G.bases[t.loc] : null;
-  if (t.st === 'captive') { var hb0 = G.bases[t.loc] || b, i = hb0.captives.indexOf(t.id); if (i >= 0) hb0.captives.splice(i, 1); }      // v0.36(39): 옆 성에 가둔 포로면 그 성의 옥에서 나와 그 성의 무장이 된다
+  var from = far ? t.f : -1, fb = far ? G.bases[t.loc] : null, src = G.bases[t.loc] || b;      // src(v0.40 — 66): 지금 있는 곳(옆 성의 옥 · 옆 거점)
+  if (t.st === 'captive') { var hb0 = G.bases[t.loc] || b, i = hb0.captives.indexOf(t.id); if (i >= 0) hb0.captives.splice(i, 1); }      // v0.36(39): 옆 성에 가둔 포로면 그 성의 옥에서 나온다 — v0.40(66): 그리고 등용을 권한 성으로 온다
   if (far) {                                                          // 맡던 공사·군사 자리를 두고 이쪽으로 넘어온다
     t.job = null; t.loc = b.id; if (G.factions[from].adv === t.id) G.factions[from].adv = -1;
     for (var qi = 0; qi < G.officers.length; qi++) { var q = G.officers[qi]; if (q.f === from && q !== t && (q.st === 'active' || q.st === 'travel') && G.factions[from].lord !== q.id && q.loy < 100) q.loy = Math.min(100, q.loy + POACH.tighten); }   // 남은 무장들이 마음을 다잡는다(주군의 단속)
   }
   t.st = 'active'; t.f = b.owner; t.capF = -1; t.unit = null; t.acted = true; t.loy = 70 + ri(0, 15); t.merit = Math.round(t.merit * 0.5); if (bondOf(t)) t.loy = 100;
+  if (src.id !== b.id) { t.st = 'travel'; t.dest = b.id; t.eta = travelTurns(src, b); if (src.owner !== b.owner) t.loc = b.id; }      // v0.40(66): 옆 성에서 온다 — 무장 이동과 같은 날수. 남의 거점에서 떠난 사람은 떠난 곳을 적어 두지 않는다(loc 은 늘 제 세력의 거점)
   pastNote(t);                                                        // 섬겼던 세력을 적어 둔다(v0.11)
   o.merit += far ? 100 : 60;
   if (far) {
-    logMsg(facName(b.owner) + '군 ' + josa(o.n, '이가') + ' ' + facName(from) + '군의 ' + josa(t.n, '을를') + ' 등용 (' + fb.n + ' → ' + b.n + ')', b.c, b.r, from === G.player ? G.player : b.owner, from === G.player ? 2 : 1);
+    logMsg(facName(b.owner) + '군 ' + josa(o.n, '이가') + ' ' + facName(from) + '군의 ' + josa(t.n, '을를') + ' 등용 (' + fb.n + ' → ' + b.n + (t.st === 'travel' ? ' · ' + t.eta * 10 + '일 뒤 도착' : '') + ')', b.c, b.r, from === G.player ? G.player : b.owner, from === G.player ? 2 : 1);
     if (from === G.player && !G.aiOnly) ev({ t: 'news', f: b.owner, c: fb.c, r: fb.r, warn: 1, text: '<b>' + fb.n + '의 ' + josa(t.n, '이가') + ' ' + facName(b.owner) + '군의 등용에 응해 떠났습니다</b> — 남은 무장들의 충성 +' + POACH.tighten });
   }
   return from;
@@ -2498,7 +2499,7 @@ function cmdRecruit(b, id, tid, S) {
     }
     var from = recruitJoin(b, o, t, far);
     jot('recruit', b, 1, t.id);
-    return { ok: true, joined: true, p: p, far: far, from: from };
+    return { ok: true, joined: true, p: p, far: far, from: from, eta: t.st === 'travel' ? t.eta : 0 };      // eta(v0.40 — 66): 옆 성에서 오는 데 걸리는 턴(그 성에 있던 사람은 0)
   }
   if (far) {                                                            // 거절: 마음을 다잡는다
     var l0 = t.loy; t.loy = Math.min(100, t.loy + POACH.up);
