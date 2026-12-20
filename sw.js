@@ -8,17 +8,19 @@
    · v0.33: 긴 영상(era_* · end_* · intro)은 미리 받지 않고, 처음 틀 때 받아 둔다(keepWhole).
    · v0.34: 음악은 16곡을 모두 미리 받아 둔다(0.33 에서는 새 여덟 곡을 처음 틀 때 받았다 — 인터넷이 없을 때 성을 치면 공성 곡 대신 코드로 낸 음악이 났다).
    · v0.36: 이름은 그대로 두고 내용을 바꾼 곡 · 영상은 STALE 에 적는다 — 받아 둔 옛것을 한 번만 지우고 새것을 받는다(dropStale).
-   · v0.40.1: 여는 순간의 로고 영상(video/logo.mp4)도 미리 받아 둔다(맨 먼저). 처음 틀 때에도 받아 둔다(keepWhole).
+   · v0.40.1: 여는 순간의 로고 영상도 미리 받아 둔다(맨 먼저). 처음 틀 때에도 받아 둔다(keepWhole).
+   · v0.40.2: 로고 영상의 파일이 video/aaronk.mp4 로 바뀌었다(화면을 통째로 덮는 세로 영상). 받아 둔 0.40.1 의 video/logo.mp4 는 지운다(STALE 의 logo402).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
 var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });
-var VIDEO_FILES = ['logo', 'title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
+var VIDEO_FILES = ['aaronk', 'title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 /* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
    묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
 var STALE = [['bgm35', BGM, ['bgm/duel.mp3']],
-             ['vid37', VID, ['video/era_190.mp4', 'video/era_207.mp4', 'video/era_221.mp4', 'video/era_234.mp4']]];      // vid37 = 0.37 에서 장면을 고친 시대 영상 네 편
+             ['vid37', VID, ['video/era_190.mp4', 'video/era_207.mp4', 'video/era_221.mp4', 'video/era_234.mp4']],      // vid37 = 0.37 에서 장면을 고친 시대 영상 네 편
+             ['logo402', VID, ['video/logo.mp4']]];      // logo402 = 0.40.1 의 로고 영상(0.40.2 부터 video/aaronk.mp4 를 쓴다 — 쓰지 않는 파일을 치운다)
 function dropStale() {
   return caches.open(SHELL).then(function (sh) {
     return STALE.reduce(function (p, s) {

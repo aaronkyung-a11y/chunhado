@@ -2,7 +2,7 @@
 # 전체 회귀: bash tests/regress.sh [로그 폴더=build/logs/v022/reg]     (먼저 tools/build.py, --embed, --pwa, --split 으로 네 판을 모두 만든 뒤)
 # 끝나면 <로그 폴더>/_summary.txt 에 시험마다 종료 코드가 한 줄씩, 마지막 줄에 DONE.
 # v0.18.1: RESUME=1 이면 끊긴 곳부터 잇는다 — 이미 끝난 시험은 건너뛴다(판의 지문 _build.sha 가 그때와 같을 때만. 다르면 멈춘다)
-cd "$(dirname "$0")/.."; L=${1:-build/logs/v0401/reg}; mkdir -p $L
+cd "$(dirname "$0")/.."; L=${1:-build/logs/v0402/reg}; mkdir -p $L
 if [ -n "$RESUME" ] && [ -f $L/_summary.txt ]; then sha256sum -c --status $L/_build.sha || { echo "BUILD CHANGED — 이어 돌릴 수 없다" >&2; exit 2; }; sed -i '/^DONE$/d' $L/_summary.txt
 else : > $L/_summary.txt; sha256sum dist/index.html dist/offline.html dist/pwa/index.html dist/artifact/index.html dist/artifact/data/scenes.json > $L/_build.sha; fi
 run() { name=$1; shift; grep -q "^$name exit " $L/_summary.txt && return; ( "$@" > $L/$name.log 2>&1 ); echo "$name exit $?" >> $L/_summary.txt; }

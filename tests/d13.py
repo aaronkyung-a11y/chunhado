@@ -90,8 +90,8 @@ try:
           var left = 0; for (var j = 0; j < us.length; j++) if (await c.match(us[j])) left++;
           return { mark: !!(await sh.match(mark)), left: left, keep: !!(await c.match(keep)), keys: (await c.keys()).length }; }'''
         v0 = pg.evaluate(VS, 0)
-        lg = pg.evaluate('''async () => { var c = await caches.open('chunhado-video-1'), r = await c.match(new URL('video/logo.mp4', location.href).href); return r ? (await r.arrayBuffer()).byteLength : 0; }''')
-        check('v0.40.1: 여는 순간의 로고 영상을 미리 받아 둔다(%d바이트) — 인터넷이 없어도 로고가 돈다' % os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'logo.mp4')), lg == os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'logo.mp4')), lg)
+        lg = pg.evaluate('''async () => { var c = await caches.open('chunhado-video-1'), r = await c.match(new URL('video/aaronk.mp4', location.href).href); return r ? (await r.arrayBuffer()).byteLength : 0; }''')
+        check('v0.40.1: 여는 순간의 로고 영상을 미리 받아 둔다(%d바이트) — 인터넷이 없어도 로고가 돈다' % os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'aaronk.mp4')), lg == os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'aaronk.mp4')), lg)
         check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 5편 — v0.40.1: 여는 순간의 로고가 더해졌다)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 5, v0)
         pg.evaluate(VS, 2); v1 = None
         for _i in range(60):

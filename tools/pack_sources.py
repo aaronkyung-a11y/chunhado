@@ -51,6 +51,7 @@ build/v038/_p.py build/v038/s0_ver.py build/v038/s1_up.py build/v038/s2_war.py b
 build/v039/_p.py build/v039/s0_ver.py build/v039/s1_cap.py build/v039/s2_barracks.py build/v039/s3_rankcap.py build/v039/s4_men.py build/v039/s5_up_back.py build/v039/apply.sh tools/make_pack39.py tests/v39.js tests/d56.py
 build/v040/_p.py build/v040/s0_ver.py build/v040/s1_tie.py build/v040/s2_summon.py build/v040/s3_recruit.py build/v040/s4_works.py build/v040/s5_tienote.py build/v040/apply.sh tools/make_works40.py tests/v40.js tests/d57.py
 build/v0401/_p.py build/v0401/s0_ver.py build/v0401/s1_logo.py build/v0401/apply.sh build/v0401/video.log tools/logo401_make.py art/logo401/prompts.json art/logo401/aaronk_logo.svg tests/d58.py
+build/v0402/_p.py build/v0402/s0_ver.py build/v0402/s1_white.py build/v0402/apply.sh build/v0402/video.log
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py
