@@ -169,6 +169,8 @@ PWA_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 # v0.34(29): 링크 미리보기 — 깃허브 판에는 위의 og · twitter · canonical · JSON-LD(그림은 tools/make_og.py 가 만든 pwa/icons/og.png),
 #            아티팩트 판에는 미리보기 그림 하나(thumb.png — 페이지의 첫 8KB 안에 있어야 한다)
 ART_HEAD = '<link rel="artifact-thumbnail" href="thumb.png">'
+# v0.40.1: 아티팩트 판의 찾기용 풀이(<title> 바로 뒤 — 아티팩트를 찾을 때 이 글로 찾는다). 페이지에 보이는 것만 적는다
+ART_SEARCH = '<meta name="claude:search" content="삼국지 천하도는 모바일 턴제 전략 게임이다. 세력을 골라 거점을 다스리고 군대를 출진시켜 도시를 모두 차지하면 천하통일이다. 수묵화풍 3D 지도와 무장 초상, 시대별 영상과 음악이 나오고, 열면 로고 영상이 먼저 나온다. 삼국지 게임 · 역사 시뮬레이션 · 땅따먹기 전략 게임.">'
 PWA_JS = """<script>
 /* 앱(PWA): 서비스 워커를 등록한다(https 또는 내 컴퓨터에서만). v0.27: '앱으로 설치' 단추는 게임 코드(src/ui_panels.js 의 installGo)가 다룬다 — 어느 판에서나 첫 화면에 나온다 */
 (function () {
@@ -200,6 +202,9 @@ PWA_JS = """<script>
 html = ld_fill(rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
 assert '<!--__PWA_HEAD__-->' in html and '<!--__PWA_JS__-->' in html
 html = html.replace('<!--__PWA_HEAD__-->', PWA_HEAD if pwa else (ART_HEAD if split else '')).replace('<!--__PWA_JS__-->', PWA_JS if pwa else '')
+if split:
+    assert html.count('<title>삼국지 천하도</title>\n') == 1
+    html = html.replace('<title>삼국지 천하도</title>\n', '<title>삼국지 천하도</title>\n' + ART_SEARCH + '\n')
 os.makedirs(os.path.join(root, 'dist'), exist_ok=True)
 def copy_video(d):                                               # v0.19: 영상 파일을 판 옆에 놓는다
     v = os.path.join(root, 'video')

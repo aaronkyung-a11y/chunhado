@@ -90,17 +90,19 @@ try:
           var left = 0; for (var j = 0; j < us.length; j++) if (await c.match(us[j])) left++;
           return { mark: !!(await sh.match(mark)), left: left, keep: !!(await c.match(keep)), keys: (await c.keys()).length }; }'''
         v0 = pg.evaluate(VS, 0)
-        check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 4편)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 4, v0)
+        lg = pg.evaluate('''async () => { var c = await caches.open('chunhado-video-1'), r = await c.match(new URL('video/logo.mp4', location.href).href); return r ? (await r.arrayBuffer()).byteLength : 0; }''')
+        check('v0.40.1: 여는 순간의 로고 영상을 미리 받아 둔다(%d바이트) — 인터넷이 없어도 로고가 돈다' % os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'logo.mp4')), lg == os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'logo.mp4')), lg)
+        check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 5편 — v0.40.1: 여는 순간의 로고가 더해졌다)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 5, v0)
         pg.evaluate(VS, 2); v1 = None
         for _i in range(60):
             v1 = pg.evaluate(VS, 0)
             if v1['left'] == 0 and v1['mark']: break
             pg.wait_for_timeout(500)
-        check('v0.37: 옛 영상을 받아 둔 폰(표시 없음) — 고친 네 편만 지운다(고치지 않은 194년 영상은 그대로), 표시를 남긴다', v1['mark'] and v1['left'] == 0 and v1['keep'] and v1['keys'] == 5, v1)
+        check('v0.37: 옛 영상을 받아 둔 폰(표시 없음) — 고친 네 편만 지운다(고치지 않은 194년 영상은 그대로), 표시를 남긴다', v1['mark'] and v1['left'] == 0 and v1['keep'] and v1['keys'] == 6, v1)
         pg.evaluate(VS, 1); pg.wait_for_timeout(4000); v2 = pg.evaluate(VS, 0)
         check('v0.37: 표시가 있으면 다시 지우지 않는다', v2['mark'] and v2['left'] == 4 and v2['keep'], v2)
         v3 = pg.evaluate(VS, -1)
-        check('(되돌림) 시험으로 넣은 영상을 치움', v3['left'] == 0 and not v3['keep'] and v3['keys'] == 4, v3)
+        check('(되돌림) 시험으로 넣은 영상을 치움', v3['left'] == 0 and not v3['keep'] and v3['keys'] == 5, v3)
         # 구간 요청(Range): 저장해 둔 곡을 잘라서 답하는가
         raw = open(os.path.join(PWA, 'bgm', 'title.mp3'), 'rb').read()
         rg = pg.evaluate('''async () => { var r = await fetch('bgm/title.mp3', { headers: { Range: 'bytes=1000-1999' } }), b = new Uint8Array(await r.arrayBuffer());

@@ -2,7 +2,7 @@
 # 전체 회귀: bash tests/regress.sh [로그 폴더=build/logs/v022/reg]     (먼저 tools/build.py, --embed, --pwa, --split 으로 네 판을 모두 만든 뒤)
 # 끝나면 <로그 폴더>/_summary.txt 에 시험마다 종료 코드가 한 줄씩, 마지막 줄에 DONE.
 # v0.18.1: RESUME=1 이면 끊긴 곳부터 잇는다 — 이미 끝난 시험은 건너뛴다(판의 지문 _build.sha 가 그때와 같을 때만. 다르면 멈춘다)
-cd "$(dirname "$0")/.."; L=${1:-build/logs/v040/reg}; mkdir -p $L
+cd "$(dirname "$0")/.."; L=${1:-build/logs/v0401/reg}; mkdir -p $L
 if [ -n "$RESUME" ] && [ -f $L/_summary.txt ]; then sha256sum -c --status $L/_build.sha || { echo "BUILD CHANGED — 이어 돌릴 수 없다" >&2; exit 2; }; sed -i '/^DONE$/d' $L/_summary.txt
 else : > $L/_summary.txt; sha256sum dist/index.html dist/offline.html dist/pwa/index.html dist/artifact/index.html dist/artifact/data/scenes.json > $L/_build.sha; fi
 run() { name=$1; shift; grep -q "^$name exit " $L/_summary.txt && return; ( "$@" > $L/$name.log 2>&1 ); echo "$name exit $?" >> $L/_summary.txt; }
@@ -69,7 +69,7 @@ else
   WX=1 run zonecheck_1_wx timeout 900 node tests/zonecheck.js 360 1
   sha256sum src/core.js src/ai.js src/data.js src/roster.js src/bios.js src/mapdata.js > $L/_rules.sha; cp $L/_summary.txt $L/_node.txt
 fi
-for t in d1 d2 d2b d3 d4 d6 d7 d9 d10 d14 d15 d16 d17 d18 d19 d20 d21 d22 d23 d24 d25 d26 d27 d28 d29 d31 d33 d34 d35 d36 d37 d38 d39 d40 d41 d42 d43 d44 d45 d46 d47 d48 d49 d50 d51 d52 d53 d54 d55 d56 d57; do      # v0.21: d32('짐을 내린 뒤'를 떠날 때 고르던 화면)는 뺐다 — 그 화면이 없어졌고 d35 가 새 흐름을 본다
+for t in d1 d2 d2b d3 d4 d6 d7 d9 d10 d14 d15 d16 d17 d18 d19 d20 d21 d22 d23 d24 d25 d26 d27 d28 d29 d31 d33 d34 d35 d36 d37 d38 d39 d40 d41 d42 d43 d44 d45 d46 d47 d48 d49 d50 d51 d52 d53 d54 d55 d56 d57 d58; do      # v0.21: d32('짐을 내린 뒤'를 떠날 때 고르던 화면)는 뺐다 — 그 화면이 없어졌고 d35 가 새 흐름을 본다
   run $t timeout 1800 python3 tests/$t.py; done
 run d11_1_4 timeout 2400 python3 tests/d11.py 400 1 4
 run d11_2_0 timeout 2400 python3 tests/d11.py 300 2 0

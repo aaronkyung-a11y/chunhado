@@ -38,7 +38,7 @@ console.log('A 옆 성의 포로(66)');
     out.walk = []; for (var i = 0; i < out.days + 1 && EO[0].st === 'travel'; i++) { phaseStart(ME); out.walk.push([EO[0].st, EO[0].eta]); }
     out.end = [EO[0].st, EO[0].loc === B0.id, EO[0].acted, baseOfficers(B0).indexOf(EO[0]) >= 0];
     return out;`);
-  ok(a.ver === 'v0.40', `판 번호 ${a.ver}`);
+  ok(parseFloat(a.ver.slice(1)) >= 0.40, `판 번호 ${a.ver}`);      // v0.40.1: 뒤의 판에서도 돈다
   ok(a.near[0] && a.near[1], '길로 이어진 옆 성의 옥에 가둔 포로는 등용 대상이다(0.36 부터)');
   ok(a.r[0] && a.r[1] && !a.r[2] && a.r[3] === a.days && a.days >= 1, `등용하면 결과에 오는 날수가 담긴다(${a.days * 10}일 — 무장 이동과 같은 셈)`);
   ok(a.t[0] && a.t[1] === 'travel' && a.t[2] && a.t[3] && a.t[4] === a.days && a.t[5] && a.t[6] === 0 && a.t[7] === -1, '옆 성의 옥에서 나와 등용을 권한 성으로 떠난다(이동 중 · 가는 곳 = 등용한 성) — 0.39 까지는 가둔 성의 무장이 되었다');

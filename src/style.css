@@ -1326,3 +1326,16 @@ details.more.tiem { margin: -2px 0 8px; border-top: 0; } details.more.tiem > sum
 .elg small { font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
 .elg.on { border-color: var(--seal); box-shadow: 0 0 0 1px var(--seal) inset; }
 .era-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+/* v0.40.1 로고 — 여는 순간 화면을 덮는다(맨 위). 누름을 받아 삼킬 뿐, 건너뛰는 길은 없다.
+   영상은 흰 바탕에 검은 먹이라 종이 빛(#f4efe3 — 앱을 열 때의 바탕빛과 같다) 위에 곱하기로 얹는다: 흰 곳은 종이 빛 그대로, 먹만 남는다.
+   로고의 너비(--lw)는 세로 화면에서 화면 너비의 78%, 가로 화면에서 화면 높이의 118%, 큰 화면에서는 560px 까지. 영상 속 로고는 영상 너비의 55% 다 */
+#logo { --lw: min(78vw, 118vh, 560px); position: absolute; inset: 0; z-index: 90; background: #f4efe3; overflow: hidden; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#logo video, #logo .lg-s { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+#logo video { width: calc(var(--lw) / 0.55); max-width: none; height: auto; aspect-ratio: 16 / 9; mix-blend-mode: multiply; }      /* 돌기 전에는 투명하고 첫 장면은 흰 종이다 — 가려 두지 않는다(스크립트가 늦어도 영상은 보인다) */
+#logo .lg-s { width: calc(var(--lw) * 1.0235); opacity: 0; }
+#logo .lg-s svg { display: block; width: 100%; height: auto; }
+#logo.still video { display: none; }
+#logo.still .lg-s { animation: lgIn .8s ease .12s forwards; }
+@keyframes lgIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.975); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes lgOut { to { opacity: 0; } }
+@supports not (mix-blend-mode: multiply) { #logo { background: #fff; } }      /* 곱하기를 못 하는 브라우저: 바탕을 영상과 같은 흰빛으로 */

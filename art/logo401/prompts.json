@@ -1,0 +1,20 @@
+{
+ "note": "v0.40.1 AaronK 로고 영상 — 힉스필드(기본 영상 모델 Seedance 2.6 · omni_reference · 첫 장면 frame_start.png · 끝 장면 frame_end.png · 5초 · 1080p · 16:9 · 소리 있음). 두 가지를 한 번씩 만들어(각 80 크레딧) brush 를 골랐다. 원본은 저장소에 올리지 않는다(만든 계정의 생성 기록에 남아 있다).",
+ "logo_source": "회사 CI 의 벡터(에런케이 CI.ai)에서 경로를 그대로 꺼낸 것 — art/logo401/aaronk_logo.svg. 끝 장면은 그것을 1920×1080 흰 바탕 한가운데에 너비 55% 로 그린 것",
+ "takes": [
+  {
+   "name": "brush",
+   "picked": true,
+   "idea": "보이지 않는 붓이 서명을 한 획씩 써 내려간다 — 젖은 먹이 마르고 © 가 찍힌다",
+   "job": "3c0589cd-83d6-4ce7-a037-6396c3bb3d04",
+   "prompt": "Logo ident. Locked-off, perfectly static top-down shot of a clean pure white sheet of paper (the start image). Glossy jet-black sumi ink appears on the paper as if drawn by an invisible calligraphy brush: in one fast, confident, continuous handwriting motion from left to right it writes the handwritten signature shown in the end image, stroke by stroke in natural writing order — first the tall slanted 'A', then the small letters 'a', 'r', 'o', 'n', and last the large 'K' with its long sweeping diagonal kick. The freshly laid ink is wet and glistening, slightly thicker where the brush presses, with a few tiny droplets flicking off the fastest strokes; then it settles and dries to flat matte black. In the final second the small circled © mark pops in at the lower right, and the picture holds completely still on the end image. No camera movement, no zoom, no hand, no brush visible, no extra letters, no additional marks, no shadows; the background stays pure flat white the whole time. Audio: soft swishes of a brush gliding on paper in rhythm with the strokes, one deep muffled drum thump as the K finishes, then silence. No music, no voice."
+  },
+  {
+   "name": "bloom",
+   "picked": false,
+   "idea": "먹 한 방울이 번졌다가 모여들어 서명이 된다 — 끝 장면의 로고가 작게 나오고(너비 35%) 번진 먹에서 글씨로 넘어가는 대목이 갑작스러워 쓰지 않았다",
+   "job": "70efa4bc-f936-4d41-9347-5ff4b754fe52",
+   "prompt": "Logo ident. Locked-off, perfectly static shot of a pure flat white field (the start image). A single drop of jet-black sumi ink falls into the center and bursts into billowing, feathery ink clouds, like black ink blooming in clear water, macro, graceful slow motion. Then the ink reverses its drift: the clouds and thin tendrils rush and swirl inward and sideways, stretching into fine calligraphic streaks that snap sharply into place as the handwritten signature shown in the end image; the remaining grey ink mist clears away completely, leaving crisp solid black strokes on pure white. The picture holds completely still on the end image for the last half second. No camera movement, no zoom, no extra letters, no additional marks, no frame or vignette; the background stays pure flat white. Audio: one water drop, a deep airy whoosh as the ink gathers, a soft low drum hit at the exact moment the signature forms, then silence. No music, no voice."
+  }
+ ]
+}
