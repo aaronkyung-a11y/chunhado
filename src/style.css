@@ -1413,3 +1413,11 @@ details.more.tiem { margin: -2px 0 8px; border-top: 0; } details.more.tiem > sum
 #duel.end .du-hint, #duel.end .du-moves, #duel.end .du-foot { display: none; }
 @media (max-height: 640px) { .du-stage { min-height: 150px; } .du-mv { min-height: 70px; } }
 @media (prefers-reduced-motion: reduce) { .du-title.on { animation-duration: .9s; } }
+/* ---------- v0.43(99) 연합 ---------- */
+#fallen .coal h2 small { font: 700 17px var(--font-display); color: #8e2a22; }
+.fl-in.coal .fl-pic i { filter: grayscale(1) contrast(1.04) brightness(1.02); opacity: .9; }
+.coaln { margin: 8px 0 4px; padding: 8px 10px; border-left: 3px solid #6b655a; background: #0000000a; line-height: 1.7; }
+.coaln.bad { border-left-color: var(--seal, #8e2a22); }
+.coaln small { color: #6b655a; }
+.coaln i { font: 700 11px var(--font-body); color: #8e2a22; margin-left: 3px; }
+.coaln .note { margin: 4px 0 0; }

@@ -54,6 +54,7 @@ build/v0401/_p.py build/v0401/s0_ver.py build/v0401/s1_logo.py build/v0401/apply
 build/v0402/_p.py build/v0402/s0_ver.py build/v0402/s1_white.py build/v0402/apply.sh build/v0402/video.log
 build/v041/_p.py build/v041/s0_ver.py build/v041/s1_save.py build/v041/s2_unit.py build/v041/s3_hint.py build/v041/s4_works.py build/v041/s5_screen.py build/v041/s6_rules.py build/v041/s7_advisor.py build/v041/s8_help.py build/v041/s9_sound.py build/v041/apply.sh build/v041/bgm.log tools/bgm41_prompt.py tools/bgm41_make.py tools/voice41_make.py voice41/lines.py voice41/align.json tests/v41.js tests/d59.py
 build/v042/_p.py build/v042/s0_ver.py build/v042/s1_duel.py build/v042/s2_warm.py build/v042/duel.js build/v042/duelfx.js build/v042/duelart.js build/v042/duel42.css build/v042/apply.sh build/v042/harness.py tools/duel42_start.py tools/duel42_make.py art/duel42/clips.py tests/d60.py
+build/v043/_p.py build/v043/s1_rival.py build/v043/s2_coal.py build/v043/s3_ui.py build/v043/apply.sh tests/v43.js tests/d61.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py

@@ -392,8 +392,8 @@ function dipTerms(f, t, kind, o) {
   var K = DIP_K, rel = relOf(f, t), pf = dipPower(f), pt = dipPower(t);
   var stat = o ? (kind === 'ally' ? o.cha : o.pol) : 70;
   var rt = Math.max(1, pf) / Math.max(1, pt), pow = rt >= 1 ? Math.min((rt - 1) * K.powK, K.powHi) : -Math.min((1 / rt - 1) * K.powK, K.powLo);      // 우리가 두 배면 +powK, 저쪽이 두 배면 −powK
-  var x = { rel: rel, base: kind === 'ally' ? K.allyBase : K.truceBase, envoy: Math.round((stat - 70) * K.envoyK), pow: Math.round(pow), busy: dipBusy(t, f) ? K.busy : 0 };
-  x.p = clamp(x.rel + x.base + x.envoy + x.pow + x.busy, 0, K.askHi);
+  var x = { rel: rel, base: kind === 'ally' ? K.allyBase : K.truceBase, envoy: Math.round((stat - 70) * K.envoyK), pow: Math.round(pow), busy: dipBusy(t, f) ? K.busy : 0, coal: coalVsOf(t) === f ? COAL_K.terms : 0 };      // coal(v0.43): 우리를 겨눈 연합에 든 세력은 덜 응한다
+  x.p = clamp(x.rel + x.base + x.envoy + x.pow + x.busy + x.coal, 0, K.askHi);
   if (kind === 'ally' && rel < K.allyRel) { x.p = 0; x.low = true; }
   return x;
 }
@@ -402,6 +402,7 @@ function dipCool(f, t) { var D = G.dip, v = D ? D.cd[f + ':' + t] : 0; return v 
 /* 지금 f 가 t 에게 kind 를 청할 수 있는가 → '' 이면 된다, 아니면 안 되는 까닭 */
 function dipCan(f, t, kind) {
   if (f === t || !dipFac(f) || !dipFac(t)) return '상대할 세력이 아닙니다';
+  if (kind === 'coal') { var C0 = coalNow(); return !C0 || C0.lead !== f || C0.vs === t || C0.mem.indexOf(t) >= 0 ? '이미 지나간 격문입니다' : (pactOn(t, C0.vs) ? '그 세력과 협정을 맺고 있습니다' : ''); }      // v0.43(99)
   var p = pactOf(f, t);
   if (kind === 'truce' && p) return p.t === 'ally' ? '이미 동맹입니다' : '이미 정전 중입니다';
   if (kind === 'ally' && p && p.t === 'ally') return '이미 동맹입니다';
@@ -420,9 +421,10 @@ function dipSpeaker(t) {
 }
 /* 협정을 맺는다(규칙 안에서만 부른다) */
 function dipSign(f, t, kind) {
-  var D = dipOf(), K = DIP_K;
+  var D = dipOf(), K = DIP_K, out = coalVsOf(f) === t ? f : (coalVsOf(t) === f ? t : -1);
   D.pact[dipKey(f, t)] = { t: kind, until: G.turn + (kind === 'ally' ? K.allyTurns : K.truceTurns), by: f };
   relAdd(f, t, kind === 'ally' ? K.okRelAlly : K.okRelTruce);
+  if (out >= 0) logMsg(facName(out) + '군이 ' + coalName(G.coal) + '에서 빠졌다', undefined, undefined, G.coal.vs === G.player || out === G.player ? G.player : out, 2);      // v0.43(99)
   var c = facCities(t)[0] || facBases(t)[0];
   var mine = !G.aiOnly && (f === G.player || t === G.player);
   logMsg(facName(f) + '군과 ' + facName(t) + '군이 ' + (kind === 'ally' ? '동맹을 맺었다' : '정전하기로 했다') + ' — ' + dipDays(D.pact[dipKey(f, t)].until - G.turn), c ? c.c : undefined, c ? c.r : undefined, mine ? G.player : f, mine ? 2 : 1);
@@ -484,6 +486,7 @@ function dipAnswer(from, kind, yes) {
   if (i < 0) return ERR('그런 제안이 없습니다');
   D.offers.splice(i, 1);
   if (dipCan(from, G.player, kind)) return ERR('지금은 맺을 수 없습니다');
+  if (kind === 'coal') { if (yes) coalJoin(G.player); else relAdd(from, G.player, -DIP_K.refuse); return { ok: true, success: !!yes, kind: kind }; }      // v0.43(99)
   if (yes) { dipSign(from, G.player, kind); return { ok: true, success: true, kind: kind }; }
   D.cd[from + ':' + G.player] = G.turn + DIP_K.cool; relAdd(from, G.player, -DIP_K.refuse);
   return { ok: true, success: false, kind: kind };
@@ -492,6 +495,7 @@ function dipAnswer(from, kind, yes) {
 function dipHit(f, tf, fell) {
   if (f === tf || !dipFac(f) || tf < 0 || !G.factions[tf]) return;
   dipOf().war[dipKey(f, tf)] = G.turn;
+  if (fell) G.factions[f].rest = G.turn + Math.round(RIVAL_K.rest / ambOf(f));            // v0.43(99): 숨 고르기(AI 만 읽는다)
   if (dipFac(tf)) relAdd(f, tf, -(DIP_K.hitRel + (fell ? DIP_K.fallRel : 0)));
 }
 /* ---------- 출병 요청 · AI 끼리의 협정(v0.16) ---------- */
@@ -562,12 +566,108 @@ function dipMonthAI() {
     else if (p.t === 'truce' && K.aiPactUp > 0 && rnd() * 100 < K.aiPactUp) dipSign(i, j, 'ally');
   }
 }
+/* ---------- 강한 경쟁자(v0.43 — 99) ---------- */
+/* AI 세력 f 의 먹잇감: 이웃한 약한 세력 가운데 하나. G.factions[f].prey = { f, until } */
+function preyOf(f) {
+  var a = dipAimOf(f); if (a >= 0) return a;                                    // 동맹의 청이 먼저다
+  a = coalVsOf(f); if (a >= 0) return a;                                        // 그다음은 연합의 맹세
+  var p = G.factions[f] && G.factions[f].prey; return p && p.until > G.turn && dipFac(p.f) && !pactOn(f, p.f) ? p.f : -1;
+}
+function ambOf(f) { var L = G.factions[f] ? off(G.factions[f].lord) : null, v = L ? AMB[L.n] : undefined; return v === undefined ? AMB_DEF : v; }
+function ambWord(f) { var a = ambOf(f); return a >= 1.1 ? '패업을 노린다' : (a >= RIVAL_K.meek ? '기회를 본다' : '지키려 한다'); }
+/* f 가 x 를 먼저 쳐도 될 성미인가: 야심이 작은 군주는 저를 친 세력에게만 갚는다 */
+function ambMay(f, x) { if (ambOf(f) >= RIVAL_K.meek) return true; if (facCities(f).length >= RIVAL_K.meekTop) return false; var w = G.dip ? G.dip.war[dipKey(f, x)] : undefined; return w !== undefined && G.turn - w <= RIVAL_K.war; }
+function rivalPrey(f, N) {
+  var F = G.factions[f], K = RIVAL_K, am = ambOf(f), pf = dipPower(f), best = -1, bs = -1e9, cur = preyOf(f), k;
+  if (cur >= 0 && N[f] && N[f][cur] && pf >= dipPower(cur) * K.drop) { if (F.prey) F.prey.until = Math.max(F.prey.until, G.turn + 3); return; }      // 아직 이기고 있으면 끝까지
+  for (k in N[f] || {}) {
+    var x = +k; if (!dipFac(x) || pactOn(f, x) || !aiMayStrike(f, x) || !ambMay(f, x) || (x === G.player && !G.aiOnly && G.turn < (K.me[G.diff] === undefined ? K.me.normal : K.me[G.diff]))) continue;
+    var rt = pf / Math.max(1, dipPower(x)); if (rt < Math.max(1, K.ratio / am)) continue;
+    var s = Math.min(rt, 5) * 10 - facCities(x).length * 2 + (DIP_K.rel0 - relOf(f, x)) * 0.2;
+    if (s > bs) { bs = s; best = x; }
+  }
+  if (best >= 0) F.prey = { f: best, until: G.turn + K.preyTurns }; else delete F.prey;
+}
+function rivalYield(t, N) {                                                      // 도시 하나만 남은 약한 세력이 훨씬 큰 이웃에게 항복한다(이웃이 여럿이면 우호가 가장 높은 쪽)
+  var K = RIVAL_K, pt = dipPower(t), best = -1, br = -1, k;
+  if (facCities(t).length > K.yieldCities || (G.peace && G.turn <= PEACE_ALL)) return false;
+  for (k in N[t] || {}) { var x = +k; if (!dipFac(x) || (x === G.player && !G.aiOnly) || dipPower(x) < pt * K.yieldRatio) continue; if (relOf(t, x) > br) { br = relOf(t, x); best = x; } }
+  if (best < 0 || rnd() * 100 >= K.yieldP) return false;
+  facSurrender(t, best); return true;
+}
+/* ---------- 연합 ----------
+   G.coal = { vs 겨누는 세력, lead 맹주, mem [세력…], from, until, n0 맺을 때 그 세력의 도시 수, press 누가 마지막으로 나선 턴 } · G.coalCd 다시 모일 수 있는 턴 */
+function coalNow() { var C = G.coal; return C && G.turn < C.until && dipFac(C.vs) ? C : null; }
+function coalMems(C) { C = C || coalNow(); return C ? C.mem.filter(function (m) { return dipFac(m) && !pactOn(m, C.vs); }) : []; }
+function coalVsOf(f) { var C = coalNow(); return C && C.mem.indexOf(f) >= 0 && !pactOn(f, C.vs) ? C.vs : -1; }      // f 가 연합에 들어 겨누는 세력(-1 = 들지 않았다)
+function coalName(C) { return '반(反) ' + facName(C.vs) + ' 연합'; }
+function coalMark(f) { return f === G.player && !G.aiOnly ? COAL_K.cities[G.diff] || COAL_K.cities.normal : COAL_K.ai; }
+/* 연합이 겨눌 만한 세력(없으면 -1): 도시가 가장 많고, 문턱을 넘었고, 둘째보다 lead 배 많다 */
+function coalTop() {
+  var L = G.factions.filter(function (F) { return F.alive; }).map(function (F) { return { f: F.id, n: facCities(F.id).length }; }).sort(function (a, b) { return b.n - a.n || a.f - b.f; });
+  return L.length > COAL_K.min && L[0].n >= coalMark(L[0].f) && L[0].n >= L[1].n * COAL_K.lead ? L[0].f : -1;
+}
+/* 함께할 세력들: 겨눈 세력의 이웃과 그 이웃의 이웃 가운데 그 세력과 협정이 없고 우호가 높지 않은 AI 세력 */
+function coalWho(vs, N) {
+  var S = {}, k, j, out = [];
+  for (k in N[vs] || {}) { S[k] = 1; for (j in N[k] || {}) S[j] = 1; }
+  for (k in S) { var x = +k; if (x !== vs && dipFac(x) && (x !== G.player || G.aiOnly) && !pactOn(x, vs) && relOf(x, vs) < COAL_K.rel) out.push(x); }
+  function pull(x) { return dipPower(x) * ambOf(x); }                              // 앞에 설 만한 세력: 힘 × 야심
+  out.sort(function (a, b) { return pull(b) - pull(a); });
+  out = out.filter(function (x) { return x === out[0] || relOf(x, out[0]) >= COAL_K.foe; });
+  if (out.length > COAL_K.max) { var nr = out.filter(function (x) { return N[vs][x]; }); out = nr.concat(out.filter(function (x) { return nr.indexOf(x) < 0; })).slice(0, COAL_K.max).sort(function (a, b) { return pull(b) - pull(a); }); }
+  return out;
+}
+function coalBind(C, a, b) { var D = dipOf(), k = dipKey(a, b), p = pactOf(a, b); if (a !== b && !(p && p.until >= C.until)) D.pact[k] = { t: p && p.t === 'ally' ? 'ally' : 'truce', until: C.until, by: C.lead, coal: 1 }; }
+function coalMake(vs, mem) {
+  var C = { vs: vs, lead: mem[0], mem: mem.slice(), from: G.turn, until: G.turn + COAL_K.turns, n0: facCities(vs).length }, i, j;
+  G.coal = C;
+  for (i = 0; i < mem.length; i++) for (j = i + 1; j < mem.length; j++) coalBind(C, mem[i], mem[j]);
+  var c = facCities(C.lead)[0] || facBases(C.lead)[0];
+  logMsg(josa(facName(C.lead), '이가') + ' 격문을 돌려 ' + coalName(C) + '이 섰다 — ' + mem.map(facName).join(' · '), c ? c.c : undefined, c ? c.r : undefined, vs === G.player ? G.player : C.lead, vs === G.player ? 3 : 2);
+  ev({ t: 'coal', on: 1, vs: vs, lead: C.lead, mem: mem.slice(), turns: COAL_K.turns });
+  return C;
+}
+function coalEnd(why) {
+  var C = G.coal; if (!C) return; var D = dipOf(), k;
+  for (k in D.pact) if (D.pact[k].coal) D.pact[k].until = Math.min(D.pact[k].until, G.turn + 3);                // 맹세가 풀려도 한 달은 서로 치지 않는다
+  G.coal = null; G.coalCd = G.turn + COAL_K.cool;
+  if (dipFac(C.vs)) { var c = facCities(C.vs)[0] || facBases(C.vs)[0]; logMsg(coalName(C) + '이 흩어졌다 — ' + why, c ? c.c : undefined, c ? c.r : undefined, C.vs === G.player || C.mem.indexOf(G.player) >= 0 ? G.player : C.vs, 2); }
+  ev({ t: 'coal', on: 0, vs: C.vs, lead: C.lead, mem: C.mem, why: why });
+}
+/* 플레이어가 부름에 응한다: 든 세력들과 기한까지 서로 치지 않는다 */
+function coalJoin(f) { var C = coalNow(); if (!C || C.mem.indexOf(f) >= 0) return false; C.mem.push(f); C.mem.forEach(function (m) { coalBind(C, f, m); }); logMsg(facName(f) + '군이 ' + coalName(C) + '에 들었다', undefined, undefined, f, 2); return true; }
+function coalMonth(N) {
+  var C = G.coal, me = !G.aiOnly && dipFac(G.player) ? G.player : -1;
+  if (C) {
+    if (!dipFac(C.vs)) { coalEnd(facName(C.vs) + '의 세력이 사라졌다'); return; }
+    var L = coalMems(C).filter(function (m) { return m !== me; });
+    if (L.length && L.indexOf(C.lead) < 0) { C.lead = L[0]; }
+    if (L.length < COAL_K.min) coalEnd('함께하는 세력이 남지 않았다');
+    else if (facCities(C.vs).length <= C.n0 * COAL_K.exit) coalEnd(facName(C.vs) + '군의 기세가 꺾였다');
+    else if (G.turn >= C.until) coalEnd('기한이 다했다');
+    return;
+  }
+  if ((G.coalCd || 0) > G.turn || (G.peace && G.turn <= PEACE_ALL)) return;
+  var vs = coalTop(); if (vs < 0 || (vs === me && G.peace && G.turn < G.peace.until + PEACE_RAMP)) return;
+  var W = coalWho(vs, N); if (W.length < COAL_K.min || rnd() * 100 >= COAL_K.p) return;
+  C = coalMake(vs, W);
+  if (me >= 0 && vs !== me && !pactOn(me, vs) && (dipNear(me, vs, N) || W.some(function (m) { return dipNear(me, m, N); }))) G.dip.offers.push({ from: C.lead, kind: 'coal', turn: G.turn });      // 나에게도 격문이 온다
+}
+function rivalMonth() {
+  var N = dipNbrs(), i, n = G.factions.length, moved = false;
+  for (i = 0; i < n; i++) if (dipFac(i) && (i !== G.player || G.aiOnly) && rivalYield(i, N)) moved = true;
+  if (moved) N = dipNbrs();
+  coalMonth(N);
+  for (i = 0; i < n; i++) if (dipFac(i) && (i !== G.player || G.aiOnly)) rivalPrey(i, N);
+}
 /* 달이 바뀔 때: 우호가 처음 값 쪽으로 한 칸 돌아가고(협정 중인 사이는 그대로), 끝난 협정을 알리고, AI 가 플레이어에게 청해 온다 */
 function dipMonth() {
   var D = dipOf(), K = DIP_K, k, i;
   for (k in D.rel) { var ab = k.split('-'), a = +ab[0], b = +ab[1]; if (!dipFac(a) || !dipFac(b)) { delete D.rel[k]; continue; } if (pactOf(a, b)) continue; if (D.rel[k] > K.rel0) D.rel[k] = Math.max(K.rel0, D.rel[k] - K.drift); else if (D.rel[k] < K.rel0) D.rel[k] = Math.min(K.rel0, D.rel[k] + K.drift); }
   D.offers = [];
   dipMonthAI();                                                    // v0.16: AI 끼리의 협정(AI 대전에서도)
+  rivalMonth();                                                    // v0.43(99): 먹잇감 고르기 · 외톨이의 항복
   if (G.aiOnly || !dipFac(G.player)) return;
   var me = G.player, pm = dipPower(me);
   function offer(from, kind) { D.offers.push({ from: from, kind: kind, turn: G.turn }); var c = facCities(from)[0] || facBases(from)[0]; logMsg(facName(from) + '군이 ' + PACT_NAME[kind] + '을 청해 왔습니다', c ? c.c : undefined, c ? c.r : undefined, me, 2); }
@@ -1509,6 +1609,7 @@ function apRegen(f) {
   var os = facOfficers(f);
   if (anyHas(os, '지도')) v += 10;
   if (anyHas(os, '왕좌')) v += 15;
+  if (f !== G.player || G.aiOnly) return Math.min(RIVAL_K.apMax, Math.min(160, v) + RIVAL_K.apCity * Math.max(0, nc - RIVAL_K.apFree));      // v0.43(99): AI 세력은 군단이 없는 대신 도시만큼
   return Math.min(160, v);
 }
 
@@ -3997,6 +4098,9 @@ function counselDeep0(f) {
   L.slice().reverse().forEach(function (N) { if (!N.pact && !prey && N.soft && N !== big && N.pw < mine * 0.8) prey = N; });
   if (big && prey && !dipCan(f, big.f, 'truce')) add('grand', bs[0], 64, { big: big.f, bigPw: big.pw, prey: prey.f, at: prey.soft.id, def: prey.soft.troops, mine: mine });
   else if (prey && !big && L.length >= 2) add('grand', prey.at, 56, { big: -1, prey: prey.f, at: prey.soft.id, def: prey.soft.troops, mine: mine });
+  // v0.43(99) 우리를 겨눈 연합: 가장 떼어 내기 쉬운 세력
+  var CO = coalNow();
+  if (CO && CO.vs === f) { var pe = coalMems(CO).filter(function (m) { return !dipCan(f, m, 'truce'); }).map(function (m) { return { f: m, p: dipChance(f, m, 'truce', null) }; }).sort(function (x, y) { return y.p - x.p || x.f - y.f; })[0]; if (pe) add('coal', bs[0], 69, { f: pe.f, lead: CO.lead, n: coalMems(CO).length, rel: relOf(f, pe.f) }); }
   // 여러 수: 지금은 못 치는 가장 약한 이웃 성
   var pl = null; bs.forEach(function (b) {
     if (b.kind !== 'city' || b.troops < 4000) return;

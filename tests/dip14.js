@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
   var R = {}, DK = DIP_K;
-  newGame(0, 1); G.aiOnly = false;
+  newGame(0, 1); G.aiOnly = false; if (typeof RIVAL_K !== 'undefined') RIVAL_K.yieldP = 0; if (typeof COAL_K !== 'undefined') COAL_K.p = 0;      // v0.43: AI 끼리의 항복 · 연합은 tests/v43.js 가 본다(시험하던 세력이 도중에 사라지지 않게)
   var me = G.player, b = facCities(me)[0];
   function O(n) { return G.officers.filter(function (o) { return o.n === n; })[0]; }
   function other() { for (var i = 0; i < G.factions.length; i++) if (i !== me && G.factions[i].alive) return i; }

@@ -877,8 +877,29 @@ function showDied(e, then, autoMs) {
     sfx('gong');
   });
 }
-/* 재생을 건너뛴 턴: 내 사람의 죽음은 열흘이 끝난 뒤 하나씩 보여 준다 */
-function diedNext(L, cb) { if (!L || !L.length) { cb(); return; } var e = L.shift(); showDied(e, function () { setTimeout(function () { diedNext(L, cb); }, 60); }, 0); }
+/* ---------- v0.43(99) 연합의 장면 ----------
+   e = { on: 1 | 0, vs, lead, mem, turns | why }. 나를 겨눈 연합이면 누를 때까지, 남의 일이면 잠깐. 멸망 · 죽음과 같은 층(#fallen) */
+function coalMine(e) { return e.vs === G.player || (e.mem || []).indexOf(G.player) >= 0; }
+function facB(f) { return '<b style="color:' + G.factions[f].color + '">' + G.factions[f].name + '</b>'; }
+function showCoal(e, then, autoMs) {
+  var el = $('fallen'), F = G.factions[e.lead], V = G.factions[e.vs], o = F ? off(F.lord) : null, me = G.player;
+  if (!el || !o || !V) { if (then) then(); return; }
+  if (FALLEN) hideFallen(true);
+  var url = (typeof sceneUrl === 'function' && sceneUrl(o.por)) || POR_URL[o.por] || '', oth = e.mem.filter(function (m) { return m !== e.lead; }), my = e.vs === me;
+  porReady(url, 400, function () {
+    el.innerHTML = '<div class="fl-in coal"><div class="fl-date">' + dateStr() + '</div><div class="fl-pic"><i' + (url ? ' style="background-image:url(' + url + ')"' : '') + '></i><span class="fl-seal">' + (e.on ? '盟' : '散') + '</span></div>' +
+      '<h2><small>반(反)</small> ' + V.name + ' 연합' + (e.on ? '' : '이 흩어졌습니다') + '</h2>' +
+      (e.on ? '<p>' + josa(o.n, '이가') + ' 격문을 돌렸습니다. ' + (oth.length ? oth.slice(0, 5).map(facB).join(' · ') + (oth.length > 5 ? ' 등 ' + oth.length + '세력이' : '의 군이') + ' 뜻을 함께합니다.' : '') + '</p>' +
+        '<p class="fl-n">' + days(e.turns) + ' 동안 서로 치지 않고 ' + (my ? '<b>우리를</b>' : V.name + '군을') + ' 먼저 노립니다</p>' + (my ? '<p class="fl-n">한 세력씩 정전을 맺으면 연합에서 빠집니다</p>' : '')
+        : '<p>' + e.why + '.</p>') +
+      '<button class="btn' + (my ? ' pri' : '') + '" type="button">확인</button></div>';
+    el.hidden = false; el.offsetWidth; el.classList.add('on');
+    FALLEN = { then: then || null, t: autoMs ? setTimeout(function () { hideFallen(); }, autoMs) : 0, f: e.vs };
+    sfx('gong'); if (e.on) sfx('drum');
+  });
+}
+/* 재생을 건너뛴 턴: 내 사람의 죽음은 열흘이 끝난 뒤 하나씩 보여 준다(v0.43: 나와 얽힌 연합도) */
+function diedNext(L, cb) { if (!L || !L.length) { cb(); return; } var e = L.shift(); (e.t === 'coal' ? showCoal : showDied)(e, function () { setTimeout(function () { diedNext(L, cb); }, 60); }, 0); }
 
 /* ---------- STATUS 창: 늘 떠 있는 세력 현황 + 지금 할 일 ---------- */
 var HOME = { open: true };
@@ -1130,6 +1151,9 @@ function counselText(c) {
   } else if (c.kind === 'threat') {                                  // v0.41(83) — 지력 90 부터의 말
     var T1 = G.bases[x.T], F1 = G.bases[x.from]; go = ['base', T1.id, T1.kind === 'city' ? 'home' : 'mil']; tip = facName(x.f) + '군이 노림';
     say = F1.n + '의 ' + facName(x.f) + '군이 ' + josa(T1.n, '을를') + ' 노리고 있습니다. ' + (x.sharp ? (x.ready ? '머지않아 ' : '병력을 채우는 대로 ') + fmtK(x.avail) + '까지 낼 것입니다. ' + T1.n + '의 병력은 ' + fmtK(x.mine) + '입니다 — ' : '') + '미리 병력을 채우고 길목에 망루를 세워 두십시오.';
+  } else if (c.kind === 'coal') {                                    // v0.43(99)
+    go = ['dipfac', b.id, x.f]; tip = '연합에서 ' + facName(x.f) + '군 떼어 내기';
+    say = x.n + '세력이 우리를 겨누고 있습니다. 한꺼번에 막기보다 하나씩 떼어 내십시오. ' + facName(x.f) + '군이 가장 흔들리기 쉽습니다' + (x.rel < 50 ? ' — 먼저 선물로 마음을 풀고 정전을 청하십시오.' : '. 정전을 청하십시오.');
   } else if (c.kind === 'famine') {
     var S1 = x.src >= 0 ? G.bases[x.src] : null; go = S1 ? ['base', S1.id, 'mil'] : ['base', b.id, 'fac']; tip = '병량 ' + days(x.t) + ' 뒤 바닥';
     say = '이대로면 ' + b.n + '의 병량이 ' + days(x.t) + ' 뒤에 바닥납니다. ' + (S1 ? S1.n + '의 남는 병량을 수송대로 실어 오시고, ' : '') + '농장을 늘리거나 병력을 나누어 두십시오.';
@@ -1214,6 +1238,8 @@ function todoList() {
     var t = off(x.t), o = off(x.o), g = poachGuard(t);
     out.push({ cls: 'warn', ic: '留', t: josa(t.n, '이가') + ' ' + facName(x.f) + '군의 등용에 응하려 합니다', s: '권한 사람 ' + o.n + ' · 붙잡을 사람 ' + g.n + ' · 이번 턴 안에 정해야 합니다', go: ['poach', x.t], lb: '붙잡기', say: josa(t.n, '이가') + ' ' + facName(x.f) + '군으로 넘어가려 합니다. ' + josa(g.n, '이가') + ' 말로 붙잡아 보겠습니다.' });
   });
+  var CO = coalNow();                                              // v0.43(99): 우리를 겨눈 연합
+  if (CO && CO.vs === f && all.length) { var CL = coalMems(CO), ct = bs.filter(function (b) { return b.kind === 'city'; })[0] || all[0]; if (CL.length) out.push({ cls: 'warn', ic: '盟', t: '우리를 겨눈 연합 — ' + facName(CO.lead) + ' 등 ' + CL.length + '세력', s: days(CO.until - G.turn) + ' 남음 · 정전을 맺으면 빠집니다', go: ['dipall', ct.id], lb: '외교', info: 1 }); }
   dipOffers().forEach(function (x) {                            // v0.14: AI 가 청해 온 정전 · 동맹
     out.push({ cls: 'cool', ic: '盟', t: facName(x.from) + '군이 ' + PACT_NAME[x.kind] + '을 청해 왔습니다', s: '우호 ' + relOf(f, x.from), go: ['dip', x.from, x.kind], lb: '답하기', say: facName(x.from) + '군이 ' + PACT_NAME[x.kind] + '을 청해 왔습니다. 답을 정하십시오.' });
   });
@@ -1277,6 +1303,7 @@ function goTodo(g) {
   else if (g[0] === 'corpsnew') showCorpsNew();
   else if (g[0] === 'savefail') showSaveFail();
   else if (g[0] === 'dip') flowDipOffer(g[1], g[2]);
+  else if (g[0] === 'dipall') { gotoBase(G.bases[g[1]], 'home'); flowDip(G.bases[g[1]]); }      // v0.43(99)
   else if (g[0] === 'dipfac') { gotoBase(G.bases[g[1]], 'home'); flowDipFac(G.bases[g[1]], g[2]); }      // v0.41(83)
   else if (g[0] === 'duelask') flowDuelAsk(g[1], g[2]);
   else if (g[0] === 'talkask') flowTalkAsk(g[1], g[2]);
@@ -2354,10 +2381,11 @@ function dipSub() {
 }
 function termsTxt(x) {
   function sg(v) { return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v); }
-  return '우호 ' + x.rel + ' · 바탕 ' + sg(x.base) + (x.envoy ? ' · 사신 ' + sg(x.envoy) : '') + (x.pow ? ' · 힘의 비 ' + sg(x.pow) : '') + (x.busy ? ' · 저쪽이 싸우는 중 ' + sg(x.busy) : '');
+  return '우호 ' + x.rel + ' · 바탕 ' + sg(x.base) + (x.envoy ? ' · 사신 ' + sg(x.envoy) : '') + (x.pow ? ' · 힘의 비 ' + sg(x.pow) : '') + (x.busy ? ' · 저쪽이 싸우는 중 ' + sg(x.busy) : '') + (x.coal ? ' · 우리를 겨눈 연합 ' + sg(x.coal) : '');
 }
 /* 청해 온 제안에 답한다 */
 function flowDipOffer(from, kind) {
+  if (kind === 'coal') return flowCoalOffer(from);
   var L = facLord(from), me = G.player;
   showDialog({
     render: function () {
@@ -2370,6 +2398,22 @@ function flowDipOffer(from, kind) {
     on: {
       yes: function () { var r = dipAnswer(from, kind, true); closeDialog(); if (!r.ok) return toast(r.msg); sfx('gong'); talk(L, sayLine(L, 'dipYes'), facName(from) + '군과 ' + (kind === 'ally' ? '동맹을 맺었습니다' : '정전했습니다') + ' — ' + days(pactLeft(me, from))); refreshSheet(); afterAction(); },
       no: function () { var r = dipAnswer(from, kind, false); closeDialog(); if (!r.ok) return toast(r.msg); sfx('ui'); toast(facName(from) + '군의 제안을 물리쳤습니다 (우호 −' + DIP_K.refuse + ')'); refreshSheet(); afterAction(); }
+    }
+  }, true);
+}
+/* v0.43(99) 나에게도 온 격문 */
+function flowCoalOffer(from) {
+  var L = facLord(from), me = G.player;
+  showDialog({
+    render: function () {
+      var C = coalNow(), live = C && dipOffers().some(function (x) { return x.from === from && x.kind === 'coal'; });
+      return dlgHead(facName(from) + '군의 격문') + '<div class="dlg-b">' + (C ? sayRow(L, facName(C.vs) + '의 기세를 그대로 두면 천하가 그의 것이 되오. 함께 칩시다.', '반(反) ' + facName(C.vs) + ' 연합 · ' + days(C.until - G.turn)) + '<p>' + coalMems(C).map(function (f) { return facChip(f); }).join(' ') + '</p>' : '') +
+        '<ul class="plain"><li><b>들면</b> 기한까지 연합의 세력들과 서로 치지 않습니다.</li>' + (C ? '<li>' + facName(C.vs) + '군을 꼭 쳐야 하는 것은 아닙니다. 그 군과 협정을 맺으면 빠집니다.</li>' : '') + '<li><b>물리치면</b> 우호 −' + DIP_K.refuse + '</li></ul>' +
+        (live ? '<div class="cmds two"><button class="cmd pri" type="button" data-a="yes"><b>연합에 든다</b></button><button class="cmd" type="button" data-a="no"><b>물리친다</b></button></div>' : '<p class="note bad">이미 지나간 격문입니다</p>') + '</div>';
+    },
+    on: {
+      yes: function () { var C = coalNow(), r = dipAnswer(from, 'coal', true); closeDialog(); if (!r.ok) return toast(r.msg); sfx('gong'); talk(L, sayLine(L, 'dipYes'), '반(反) ' + facName(C.vs) + ' 연합에 들었습니다 — ' + days(C.until - G.turn)); refreshSheet(); afterAction(); requestDraw(); },
+      no: function () { var r = dipAnswer(from, 'coal', false); closeDialog(); if (!r.ok) return toast(r.msg); sfx('ui'); toast('격문을 물리쳤습니다 (우호 −' + DIP_K.refuse + ')'); refreshSheet(); afterAction(); }
     }
   }, true);
 }
@@ -2502,13 +2546,14 @@ function flowPoachHold(tid) {
 /* v0.16: 다른 세력끼리 맺은 협정과, 동맹의 청으로 치기로 한 상대 */
 function pactsOthers(f) {
   var me = G.player, out = [];
-  for (var i = 0; i < G.factions.length; i++) { if (i === f || i === me || !G.factions[i].alive) continue; var p = pactOf(f, i); if (p) out.push({ f: i, t: p.t, left: p.until - G.turn }); }
+  for (var i = 0; i < G.factions.length; i++) { if (i === f || i === me || !G.factions[i].alive) continue; var p = pactOf(f, i); if (p && !(p.coal && p.t === 'truce' && coalVsOf(f) >= 0 && coalVsOf(i) === coalVsOf(f))) out.push({ f: i, t: p.t, left: p.until - G.turn }); }      // v0.43: 연합의 맹세로 맺은 정전은 '연합' 한마디로 갈음한다
   return out;
 }
 function pactsLine(f, brief) {
   var L = pactsOthers(f), x = dipAimOf(f), h = [];
   L.forEach(function (p) { h.push(facName(p.f) + '군과 ' + PACT_NAME[p.t] + (brief ? '' : ' ' + days(p.left))); });
   if (x >= 0) h.push('<em>' + facName(x) + '군을 치기로 함' + (brief ? '' : ' ' + days(dipAimLeft(f))) + '</em>');
+  var cv = coalVsOf(f); if (cv >= 0) h.push('<em>' + (cv === G.player ? '우리를 겨눈 연합' : '반(反) ' + facName(cv) + ' 연합') + (G.coal.lead === f ? '의 맹주' : '') + '</em>');      // v0.43(99)
   return h.length ? '<span class="ds px">' + h.join(' · ') + '</span>' : '';
 }
 /* v0.16: 동맹에게 — 어느 세력을 쳐 달라고 청한다 */
@@ -2563,6 +2608,12 @@ function flowAim(b, t) {
     }
   }, true);
 }
+/* v0.43(99) 외교 창의 연합 한 토막 */
+function coalNote() {
+  var C = coalNow(); if (!C) return ''; var me = G.player, L = coalMems(C), my = C.vs === me, mine = C.mem.indexOf(me) >= 0;
+  return '<div class="coaln' + (my ? ' bad' : '') + '"><b>반(反) ' + facName(C.vs) + ' 연합</b> <small>' + days(C.until - G.turn) + ' 남음</small><br>' + L.map(function (f) { return facChip(f) + (f === C.lead ? '<i>맹주</i>' : ''); }).join(' ') +
+    '<p class="note">' + (my ? '서로 치지 않고 우리를 먼저 노립니다. 한 세력씩 정전을 맺으면 빠지고, 둘이 남지 않으면 흩어집니다.' : (mine ? '우리도 들어 있습니다. 기한까지 서로 치지 않습니다. ' + facName(C.vs) + '군과 협정을 맺으면 빠집니다.' : '서로 치지 않고 ' + facName(C.vs) + '군을 먼저 노립니다.')) + '</p></div>';
+}
 /* 외교 창: 세력 표 */
 function flowDip(b) {
   var me = G.player;
@@ -2574,6 +2625,7 @@ function flowDip(b) {
         ofs.forEach(function (x) { h += '<button class="row offer" type="button" data-a="offer" data-v="' + x.from + '" data-k="' + x.kind + '">' + porTag(facLord(x.from), 'sm') + '<span class="mid"><span class="nm">' + facChip(x.from) + ' ' + PACT_NAME[x.kind] + '을 청해 왔습니다</span><span class="ds">이번 턴 안에 답해야 합니다</span></span><span class="rt hi">답하기</span></button>'; });
         h += '</div>';
       }
+      h += coalNote();
       h += '<div class="sec">세력 <em class="cnt">' + fs.length + '</em></div><div class="rows dipl">';
       fs.forEach(function (f) {
         var v = relOf(me, f);
@@ -2620,7 +2672,7 @@ function flowDipFac(b, t) {
       var giftSub = gifted ? '이번 턴에는 이미 보냈습니다' : (v >= 100 ? '우호가 가장 높습니다' : (!idle.length ? '쉬는 무장이 없습니다' : (b.gold < DIP_K.giftGold ? '금 부족' : '금 ' + fmt(DIP_K.giftGold) + ' · 행 ' + AP.gift + ' · 우호 +' + giftAdd + ' 안팎')));
       function cmd(a, name, sub, pri, offc) { return '<button class="cmd' + (pri ? ' pri' : '') + (offc ? ' off' : '') + '" type="button" data-a="' + a + '"><b>' + name + '</b><small>' + sub + '</small></button>'; }
       return dlgHead(facName(t) + '군과의 외교') + '<div class="dlg-b"><div class="diph">' + porTag(L, 'md') + '<div><div class="nm">' + facChip(t) + ' <b>' + L.n + '</b>' + pactChip(me, t) + '</div><div class="rl">' + relBar(v) + '<b>' + v + '</b> ' + relWord(v) + '</div>' +
-        '<div class="pw">병력 ' + fmt(dipPower(me)) + ' : ' + fmt(dipPower(t)) + ' · 도시 ' + facCities(me).length + ' : ' + facCities(t).length + (dipBusy(t, me) ? ' · <em>다른 세력과 싸우는 중</em>' : '') + '</div>' + pactsLine(t) + '</div></div>' +
+        '<div class="pw">병력 ' + fmt(dipPower(me)) + ' : ' + fmt(dipPower(t)) + ' · 도시 ' + facCities(me).length + ' : ' + facCities(t).length + (dipBusy(t, me) ? ' · <em>다른 세력과 싸우는 중</em>' : '') + '</div><div class="pw">' + L.n + '의 뜻 · ' + ambWord(t) + '</div>' + pactsLine(t) + '</div></div>' +
         '<div class="cmds">' + cmd('gift', '친선', giftSub, false, gifted || v >= 100 || !idle.length || b.gold < DIP_K.giftGold) +
         cmd('truce', '정전 제안', askSub('truce'), !p, !!dipCan(me, t, 'truce') || !idle.length) + cmd('ally', '동맹 제안', askSub('ally'), false, !!dipCan(me, t, 'ally') || !idle.length) +
         cmd('aim', '출병 요청', aimSub(b, t), false, aimOff(b, t)) +
@@ -3746,7 +3798,8 @@ var HELP_HTML = '<div class="help">' +
   '<li><b>항복 권고</b>(v0.31 · 행동력 ' + AP.treaty + ') — 도시가 하나만 남고 우리 병력이 그 ' + YIELD_K.ratio + '배 이상인 이웃 세력에게 권합니다. 받아들일 확률 = ' + YIELD_K.base + ' + (힘의 비 − ' + YIELD_K.ratio + ') × ' + YIELD_K.perRatio + '(+' + YIELD_K.powHi + '까지) + 사신의 매력이 70을 넘는 만큼 × ' + YIELD_K.envoyK + ', ' + YIELD_K.hi + '%까지. ' + YIELD_K.talkMin + '% 부터 설전으로 담판할 수 있습니다. 받아들이면 그 세력의 거점 · 부대 · 무장(군주 포함)이 모두 우리 것이 되고, 물리치면 우호 −' + YIELD_K.refuse + ', ' + (YIELD_K.cool * 10) + '일 뒤에 다시 권할 수 있습니다. AI 세력은 항복을 권하지 않습니다.</li>' +
   '<li>AI 세력이 달이 바뀔 때 <b>정전 · 동맹을 청해 오기도</b> 합니다(약하거나 다른 싸움에 바쁜 세력, 우호가 높은 세력). [지금 할 일]에 뜨고, 그 턴 안에 답해야 합니다.</li>' +
   '<li><b>출병 요청</b>(행동력 ' + AP.treaty + ') — <b>동맹</b>에게 그 동맹과 이웃한 세력 하나를 쳐 달라고 청합니다. 받아들이면 ' + (DIP_K.aimTurns * 10) + '일 동안 그 세력을 먼저 노립니다(우리 성에 원군이 들어오는 것은 아닙니다). 받아들일 확률 = 우호 + 바탕 ' + DIP_K.aimBase + ' + 사신의 매력(70을 넘는 만큼 × ' + DIP_K.envoyK + ') + 힘의 비 + 둘이 이미 싸우는 사이면 ' + DIP_K.aimWar + '. 거절당하면 우호 −' + DIP_K.aimRefuse + ', ' + (DIP_K.aimCool * 10) + '일 뒤에 다시.</li>' +
-  '<li><b>AI 끼리도 손을 잡습니다</b> — 병력이 ' + DIP_K.threat + '배 이상인 같은 이웃을 둔 세력끼리 달이 바뀔 때 ' + DIP_K.aiPact + '%로 정전하고, 정전 중이면 ' + DIP_K.aiPactUp + '%로 동맹으로 올립니다. 외교 창의 세력마다 누구와 협정을 맺었는지 적혀 있습니다.</li></ul>' +
+  '<li><b>AI 끼리도 손을 잡습니다</b> — 병력이 ' + DIP_K.threat + '배 이상인 같은 이웃을 둔 세력끼리 달이 바뀔 때 ' + DIP_K.aiPact + '%로 정전하고, 정전 중이면 ' + DIP_K.aiPactUp + '%로 동맹으로 올립니다. 외교 창의 세력마다 누구와 협정을 맺었는지 적혀 있습니다.</li>' +
+  '<li><b>큰 세력과 연합</b> — 야심 있는 군주는 약한 이웃을 정해 여러 성의 병력을 모아 칩니다. 도시 하나만 남은 세력은 훨씬 큰 이웃에게 항복하기도 합니다. 한 세력이 너무 커지면(우리는 도시 ' + COAL_K.cities.normal + '개부터 — 쉬움 ' + COAL_K.cities.easy + ' · 어려움 ' + COAL_K.cities.hard + '. 둘째보다 ' + COAL_K.lead + '배는 많아야) 이웃들이 연합해 ' + (COAL_K.turns * 10) + '일 동안 그 세력을 먼저 노립니다. 한 세력씩 정전을 맺으면 빠집니다.</li></ul>' +
   '<h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 다섯 곡이 차례로 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡(두 곡)으로, 싸움이 벌어지면 전투 곡(네 곡)으로 넘어갑니다. <b>성을 치거나 내 성이 맞을 때</b>, 적이 내 성 코앞에 와 있을 때는 공성의 곡이, <b>일기토 · 설전</b> 화면에서는 일기토의 곡이 흐릅니다.</p>' +
   '<h3>저장</h3><p>턴이 끝날 때와 화면을 떠날 때 저절로 저장됩니다(<b>자동</b>) — 제목 화면의 <b>이어하기</b>가 이것을 엽니다. 메뉴의 <b>저장</b>에서 번호 칸 ' + SAVE_SLOTS + '개에 따로 남길 수 있고(찬 칸은 한 번 더 눌러 덮어씁니다), <b>불러오기</b>에서 골라 엽니다. 새 게임을 시작하거나 다른 칸을 불러오면 하던 판은 <b>직전</b> 칸에 한 번 남습니다. 저장은 이 기기의 이 주소에만 남습니다.</p>' +
   '<h3>긴 창</h3><p>창이나 아래 판의 내용이 화면보다 길면 아래 끝에 <b>둥근 큰 화살표</b>가 뜹니다. 밀어 올리거나 그 화살표를 누르면 내려갑니다.</p><h3>성의 내구 막대</h3><p>지도의 성 이름표 아래에 <b>내구 막대</b>가 있습니다 — 가득하면 종이 빛, 60% 아래로 누런빛, 30% 아래로 붉은빛입니다.</p><h3>이동과 등용의 창</h3><p><b>이동</b>(인재 → 이동): 보낼 곳을 목록에서 누르거나, <b>지도에서 우리 성을 눌러</b> 고른 뒤 [보낸다]. 지도에는 성마다 이름과 걸리는 날수가 뜹니다. 길을 떠난 무장의 상태에는 가는 곳이 적힙니다(허창으로 이동 중). <b>등용</b>: 위의 <b>정렬</b> 줄로 가능성 · 능력(다섯 능력치의 합) · 통솔 · 무력 · 지력 · 정치 · 매력 · 병종 적성(창 · 극 · 노 · 기 · 병기) 순으로 볼 수 있습니다.</p><h3>공유</h3><p>제목 화면과 메뉴의 <b>공유</b>를 누르면 주소와 QR이 적힌 창이 열립니다(<b>보내기</b>로 휴대폰의 공유 창). 주소만 보내면 받는 사람은 새 게임으로 시작합니다.</p><p><b>하던 판을 보내려면</b> 같은 창의 <b>세이브 파일 보내기</b>에서 판을 고르세요 — 공유 창에 파일로 싣거나, 파일로 저장하거나, 글자로 복사할 수 있습니다. 받는 사람은 <b>불러오기 → 파일에서 가져오기</b>(복사해 받았으면 <b>붙여넣기로 가져오기</b>)로 빈 저장 칸에 넣고 불러옵니다.</p>' +
@@ -4473,7 +4526,7 @@ function evClass(e) {
     if (e.old >= 0 && fb.kind === 'city') return 2;                 // 성의 주인이 바뀜: 어디서든 보여 준다
     return nearMine(fb.c, fb.r, 12) ? 1 : 0;                        // 빈 성을 차지했거나 관문: 가까울 때만 짧게
   }
-  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'grown' || e.t === 'died') return 2;
+  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'grown' || e.t === 'died' || e.t === 'coal') return 2;
   if (e.t === 'tower') return (e.f === G.player || e.tf === G.player) ? 2 : (nearMine(e.tc, e.tr, 6) ? 1 : 0);      // v0.35(43)
   if (e.t === 'work') return e.f === G.player ? 2 : (nearMine(e.c, e.r, 6) ? 1 : 0);                                                      // v0.38(54): 가까이에서 남이 지은 진 · 망루
   if (e.t === 'stat') return e.f === G.player ? 2 : (nearMine(e.c, e.r, 5) ? 1 : 0);                             // v0.35(41)
@@ -4524,7 +4577,7 @@ function pump() {
   for (;;) {
     var s = P.next(), evs = orderEvs(EVQ.splice(0, EVQ.length)), show = [], i, e, big = false, onlyMoves = false;
     if (s) { if (s.corps) P.cp = s.corps; else if (s.kind !== 'step') P.cp = 0; }             // 군단의 차례인가(자막의 칩에 군단 이름을 붙인다)
-    if (P.skip) { evs.forEach(function (x) { if (x.t === 'died' && x.f === G.player && !x.seen) (P.died = P.died || []).push(x); }); P.batch = []; if (!s) { finishPlayback(); return; } continue; }
+    if (P.skip) { evs.forEach(function (x) { if (((x.t === 'died' && x.f === G.player) || (x.t === 'coal' && coalMine(x))) && !x.seen) (P.died = P.died || []).push(x); }); P.batch = []; if (!s) { finishPlayback(); return; } continue; }
     if (s) {
       for (i = 0; i < evs.length; i++) { evs[i].cls = evClass(evs[i]); if (evs[i].cls === 2) big = true; }
       for (i = 0; i < evs.length; i++) {
@@ -4542,11 +4595,12 @@ function pump() {
   }
 }
 /* 모아 둔 이동을 먼저 보여 주고, 이어서 이번 단계의 장면을 보여 준다 */
+var ROUND_K = { on: 1 };                                          // v0.43: 0 이면 날짜가 넘어가며 생긴 일을 재생에서 건너뛴다(앞선 시험들이 같은 길로 흐르도록 — tests/browser.py 의 ROUND)
 function pumpShow(s, show, onlyMoves) {
   var P = UI.play;
   var after = pg(function () {
     if (!s) { finishPlayback(); return; }
-    if (s.kind === 'round') { presentRound(pg(pump)); return; }
+    if (s.kind === 'round') { presentRound(pg(function () { if (show.length && ROUND_K.on) presentEvents(show, pg(pump)); else pump(); })); return; }      // v0.43: 날짜가 넘어가며 생긴 일도 보여 준다
     if (onlyMoves) { P.batch = show; pump(); return; }
     if (show.length) presentEvents(show, pg(pump)); else pump();
   });
@@ -4699,6 +4753,9 @@ function presentEvent(e, cb) {
       setCaption(e.f, '<b>' + josa(off(e.id).n, '이가') + ' 세상을 떠났습니다</b>', e.f === G.player ? 'hit' : '');
       requestDraw(); e.seen = 1; showDied(e, pg(cb), e.f === G.player ? 0 : 2600);
     }));
+  } else if (e.t === 'coal') {                                       // v0.43(99)
+    setCaption(-1, '<b>반(反) ' + facName(e.vs) + ' 연합' + (e.on ? '' : '이 흩어졌습니다') + '</b>', 'big', e.lead);
+    e.seen = 1; showCoal(e, pg(cb), coalMine(e) ? 0 : (e.on ? 4200 : 2600));
   } else if (e.t === 'grown') {                                      // v0.37(27): 내 세력의 아이가 장성했다 — 그 아이가 한마디 하고, 누를 때까지 멈춘다
     var gk = off(e.id);
     focus(e.c, e.r, pg(function () {

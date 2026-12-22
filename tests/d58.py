@@ -61,6 +61,10 @@ def main():
         ok(a['vrect'][0] <= 0 and a['vrect'][1] <= 0 and a['vrect'][0] + a['vrect'][2] >= a['W'] and a['vrect'][1] + a['vrect'][3] >= a['H'], '영상이 화면을 통째로 덮는다(%s) — 로고의 너비는 화면 높이의 36%%(%.0fpx · 화면 너비의 %.0f%%)' % (a['vrect'], lw, 100.0 * lw / a['W']))
         poke(pg, a)
         a2 = pg.evaluate(ST)
+        for again in range(2):                          # v0.43: 기계가 바빠 누름이 영상이 끝난 뒤에야 닿았으면(넘긴 것이 아니다) 다시 연다
+            if a2['el'] < 4600: break
+            print('    (누름이 %.1f초에야 닿았다 — 다시 연다)' % (a2['el'] / 1000.0)); br.close(); br, pg, errs = open_page(p, PWA)
+            pg.wait_for_function('LOGO.mode === "play"', timeout=8000); pg.wait_for_timeout(700); a = pg.evaluate(ST); poke(pg, a); a2 = pg.evaluate(ST)
         ok(a2['has'] and a2['mode'] == 'play' and not a2['done'] and a2['op'] == 1 and a2['t'] > a['t'] and not a2['paused'] and not a2['modal'], '누르고 · 두 번 누르고 · Esc · Enter 를 눌러도 넘어가지 않는다(영상 %.1f → %.1f초 · 아래의 창은 열리지 않았다)' % (a['t'], a2['t']))
         pg.wait_for_function('document.querySelector("#logo video").currentTime > 2.2', timeout=8000); pg.screenshot(path=os.path.join(SHOTS, 'a1_writing.png'))
         pg.wait_for_function('document.querySelector("#logo video") && document.querySelector("#logo video").currentTime > 4.2', timeout=8000); pg.screenshot(path=os.path.join(SHOTS, 'a2_logo.png'))
@@ -133,7 +137,8 @@ def main():
                                    ("'동작 줄이기'", dict(reduced_motion='reduce'), PWA, 'c2_still_calm'),
                                    ('영상 파일이 없을 때(한 장짜리 판)', dict(), ONE, 'c3_still_nofile')):
             br, pg, errs = open_page(p, url, **kw)
-            pg.wait_for_function('LOGO.mode === "still"', timeout=9000); t_still = pg.evaluate('LOGO.t1 - LOGO.t0'); pg.wait_for_timeout(1000)
+            pg.wait_for_function('LOGO.mode === "still"', timeout=9000); t_still = pg.evaluate('LOGO.t1 - LOGO.t0')
+            pg.wait_for_function('() => { var e = document.querySelector("#logo .lg-s"); return e && +getComputedStyle(e).opacity > 0.995; }', timeout=2500)      # v0.43: 다 떠오른 뒤에 잰다(페이지가 바쁘면 1초 뒤에도 떠오르는 중이었다)
             c = pg.evaluate(ST)
             ok(c['has'] and c['cls'] == 'still' and c['sop'] > 0.95 and c['vdisp'] == 'none' and c['paths'] == 8 and c['cover'] and all(c['hit']), '%s: 같은 로고의 멈춘 그림(벡터 %d획 · %s) — %.1f초 만에' % (name, c['paths'], c['srect'], t_still / 1000.0))
             lw = max(0.64 * c['W'], 0.36 * c['H'])

@@ -508,8 +508,42 @@ function aiTargets(f, b) {
 }
 /* AI 세력이 남의 거점을 치러 나설 때 바라는 병력: 수비 × mul + 2,500(관문 +1,500). v0.30: 난이도의 need 를 곱한다 — 대상이 누구든 같다 */
 function aiNeed(f, T, def, mul) { var n = def * mul + 2500 + (T.kind === 'gate' ? 1500 : 0); return diffAI(f) ? n * diffOf().need : n; }
+/* v0.43(99) 거점 T 를 함께 칠 수 있는 도시들: T 에서 내 땅만 밟고 이어진 길이 RIVAL_K.reach 안 → { 도시 id: 길이 } */
+function aiReach(f, T) {
+  var dist = {}, open = [T.id], out = {}, i; dist[T.id] = 0;
+  while (open.length) {
+    var bi = 0; for (i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+    var cur = open.splice(bi, 1)[0], A = ADJ[cur];
+    for (i = 0; i < A.length; i++) { var to = A[i].to, nd = dist[cur] + A[i].len; if (nd > RIVAL_K.reach || G.bases[to].owner !== f || (dist[to] !== undefined && dist[to] <= nd)) continue; if (dist[to] === undefined) open.push(to); dist[to] = nd; if (G.bases[to].kind === 'city') out[to] = nd; }
+  }
+  return out;
+}
+/* 도시 b 가 원정에 낼 수 있는 병력: 지킬 몫(25%, 적어도 2,500 — 군주가 있으면 4,000)을 뺀 것과 나설 무장 다섯의 지휘 한도 가운데 작은 쪽. 나설 형편이 아니면 0 */
+function aiSpare(f, b) { return b.morale < 55 || (b.ai.cool || 0) > G.turn || enemyUnitsNear(f, b.c, b.r, 5).length ? 0 : corpsAvail(b); }
+/* 먹잇감을 칠 때 바라는 병력의 곱: 판이 열렸을 때 early → ripe 턴 뒤 need */
+function rivalNeed() { return RIVAL_K.need + (RIVAL_K.early - RIVAL_K.need) * clamp(1 - G.turn / RIVAL_K.ripe, 0, 1); }
+/* 세력 f 가 거점 T 에 더 얹는 마음: 과녁 점수 s · 바라는 병력의 곱 k — 동맹의 청(v0.16) → 연합의 맹세 → 먹잇감 */
+function aiWant(f, T, prey) {
+  if (dipAimOf(f) === T.owner) return { s: DIP_K.aimScore, k: DIP_K.aimNeed };
+  if (coalVsOf(f) === T.owner) return { s: COAL_K.score, k: COAL_K.need * (G.coal.press !== undefined && G.turn - G.coal.press <= COAL_K.press ? COAL_K.pressNeed : 1) };      // 누가 나서면 잇따라 나선다
+  if (prey === T.owner) return { s: RIVAL_K.score, k: rivalNeed() * clamp(1 / ambOf(f), 0.85, 1.4) };
+  return { s: 0, k: 1 };
+}
+/* 지금은 남의 거점 T 를 새로 치지 않는가: 한 곳을 빼앗고 숨을 고르는 중이거나, 먼저 싸움을 걸지 않는 군주 */
+function aiHold(f, T, prey) { return (G.factions[f].rest || 0) > G.turn || (T.owner !== prey && !ambMay(f, T.owner)); }
+/* AI 세력의 원정 셈: 먹잇감의 거점마다 함께 칠 도시와 그 병력 */
+function aiPool(f, prey) {
+  var P = {}; if (prey < 0) return P;
+  facBases(prey).forEach(function (T) {
+    var R = aiReach(f, T), near = ADJ[T.id].some(function (e) { return G.bases[e.to].owner === f; }), t = 0, L = {}, k; if (!near) return;
+    for (k in R) { var s = aiSpare(f, G.bases[k]); if (s) { L[k] = R[k]; t += s; } }
+    P[T.id] = { T: T, len: L, sum: t };
+  });
+  return P;
+}
 function aiOffense(f) {
-  var F = G.factions[f], cities = aiCities(f);
+  var F = G.factions[f], cities = aiCities(f), prey = AISCOPE ? -1 : preyOf(f), PO = AISCOPE ? {} : aiPool(f, prey), k0;
+  if (!AISCOPE) F.save = 0;
   for (var ci = 0; ci < cities.length; ci++) {
     var b = cities[ci];
     if (F.ap < AP.deploy * 2) { if (AISCOPE && !AISCOPE.wait) AISCOPE.wait = { ap: 1 }; return; }
@@ -518,12 +552,14 @@ function aiOffense(f) {
     if (!idle.length) continue;
     var tg = AISCOPE ? corpsTargets(AISCOPE, b) : aiTargets(f, b), best = null, bs = -1e9, i;
     var pool = AISCOPE ? corpsPool(AISCOPE, b) : 0;                                 // 군단: 같은 군단의 다른 도시가 낼 수 있는 병력
+    if (!AISCOPE) for (k0 in PO) if (PO[k0].len[b.id] !== undefined && !tg.some(function (x) { return x.T.id === +k0; })) tg.push({ T: PO[k0].T, len: PO[k0].len[b.id] });      // v0.43(99): 바로 이웃이 아니어도 뒤에서 함께 나선다
     var sendable = AISCOPE ? corpsAvail(b) : 0;                                     // 군단: 이 도시가 실제로 낼 수 있는 병력(무장의 지휘 한도까지)
     var hasLord = baseOfficers(b).some(isLord);
-    var reserve = Math.max(hasLord ? 4000 : 2500, Math.round(b.troops * 0.25));
+    var reserve = Math.max(hasLord ? 4000 : 2500, Math.round(b.troops * (!AISCOPE && cities.length === 1 ? RIVAL_K.lone : 0.25)));      // v0.43(99): 성이 하나뿐이면 더 남긴다
     var avail = b.troops - reserve;
     for (i = 0; i < tg.length; i++) {
       var T = tg[i].T, len = tg[i].len, sc, need;
+      if (T.owner === -1 && !AISCOPE && cities.length >= RIVAL_K.meekMax && ambOf(f) < RIVAL_K.meek) continue;      // v0.43(99)
       if (T.owner === -1) { need = 600; sc = 90 - len * 0.5 + (T.kind === 'city' ? 10 : 0); }
       else {
         if (!aiMayStrike(f, T.owner)) continue;                      // 초반 보호: 남이 지키는 거점을 먼저 치지 않는다
@@ -534,14 +570,17 @@ function aiOffense(f) {
         need = AISCOPE ? corpsNeed(corpsDef(T), len, T) : aiNeed(f, T, def, mul);
         if (!AISCOPE && avail >= 12000 && avail < need && aiFacTroops(f) >= def * 4 * mul / 1.25 && chance(50)) need = avail;   // 국력이 압도적이면 파상 공세(완충 기간에는 문턱도 함께 높다)
         sc = 50 - def / 400 - len * 0.5 + (T.kind === 'city' ? 15 : 0) + (T.sz === 'L' ? 8 : 0);      // v0.8.1: 플레이어의 성에 주던 가산점(+3)을 없앰
-        if (!AISCOPE && dipAimOf(f) === T.owner) { sc += DIP_K.aimScore; need *= DIP_K.aimNeed; }      // v0.16: 동맹의 청을 받아 먼저 노리는 상대
+        if (!AISCOPE) { var wt = aiWant(f, T, prey); sc += wt.s; need *= wt.k; }      // v0.16 동맹의 청 · v0.43(99) 연합 · 먹잇감
         if (b.morale < 55 || (b.ai.cool || 0) > G.turn) continue;
       }
       // 이미 그 거점으로 향하는 아군이 충분하면 건너뛴다
       var going = 0; G.units.forEach(function (u) { if (u.f === f && u.ai && u.ai.mode === 'attack' && u.ai.target === T.id) going += u.troops; });
       if (T.owner === -1 && going > 0) continue;
-      var joined = AISCOPE && T.owner >= 0 && (going > 0 || AISCOPE.go === G.turn);      // 군단: 이미 싸움이 벌어졌으면(가고 있는 부대가 있거나 이번 턴에 다른 도시가 나섰으면) 문턱을 다시 묻지 않고 보탠다
-      if (!joined && (AISCOPE ? sendable : avail) + going + pool < need) { if (AISCOPE) AISCOPE.wait = { need: Math.round(need), have: Math.round(sendable + going + pool) }; continue; }
+      var PT = !AISCOPE && PO[T.id], mates = PT && PT.len[b.id] !== undefined ? Math.max(0, PT.sum - aiSpare(f, b)) : 0;      // v0.43(99): 함께 나설 이웃 도시들의 병력
+      var joined = (AISCOPE && T.owner >= 0 && (going > 0 || AISCOPE.go === G.turn)) || (mates > 0 && going > 0);      // 군단: 이미 싸움이 벌어졌으면(가고 있는 부대가 있거나 이번 턴에 다른 도시가 나섰으면) 문턱을 다시 묻지 않고 보탠다
+      if (!AISCOPE && T.owner >= 0 && (avail < 1500 || (going <= 0 && aiHold(f, T, prey)))) continue;      // v0.43(99): 한 곳을 빼앗고 나면 숨을 고른다 · 야심이 작은 군주는 먼저 걸지 않는다
+      if (!joined && mates && avail + going < need && avail + going + mates >= need && F.ap < RIVAL_K.ap) { F.save = G.turn; continue; }      // v0.43(99): 병력은 모였는데 행동력이 모자라다 → 다음 턴의 내정을 줄이고 모은다
+      if (!joined && (AISCOPE ? sendable : avail) + going + pool + mates < need) { if (AISCOPE) AISCOPE.wait = { need: Math.round(need), have: Math.round(sendable + going + pool) }; continue; }
       if (!joined && AISCOPE && T.owner >= 0 && going < need && F.ap < AP.deploy * 6) { AISCOPE.wait = { ap: 1, need: Math.round(need), have: Math.round(sendable + going + pool) }; continue; }      // 군단: 병력은 찼어도 여러 부대를 한꺼번에 낼 행동력(60)이 모일 때까지 기다린다
       if (going >= need) continue;
       if (sc > bs) { bs = sc; best = tg[i]; best.need = need; }
@@ -575,6 +614,7 @@ function aiOffense(f) {
     if (cnt) {
       b.ai.cool = G.turn + 8;
       if (AISCOPE) AISCOPE.go = G.turn;
+      else if (coalVsOf(f) === Tb.owner) G.coal.press = G.turn;
       if (Tb.owner === G.player) {
         logMsg(facName(f) + '군이 ' + b.n + '에서 ' + Tb.n + ' 방면으로 출진 (' + cnt + '부대)', b.c, b.r, G.player, 2);
         ev({ t: 'news', f: f, c: b.c, r: b.r, warn: 1, text: '<b>' + facName(f) + '군이 ' + b.n + '에서 우리 ' + Tb.n + ' 방면으로 출진</b> (' + cnt + '부대)' });
@@ -583,24 +623,25 @@ function aiOffense(f) {
   }
 }
 /* v0.41(83) 세력 f 의 도시 b 가 다음에 어디를 칠 생각인가 — aiOffense 와 같은 셈(주사위는 굴리지 않고, 아무것도 바꾸지 않는다). 군사의 '앞일'이 읽는다 → { T, need, avail } 또는 null */
-function aiPlanOf(f, b) {
+function aiPlanOf(f, b, PO) {
+  var prey = preyOf(f); PO = PO || aiPool(f, prey);
   if (b.troops < 3000 || b.morale < 55 || (b.ai && (b.ai.cool || 0) > G.turn) || enemyUnitsNear(f, b.c, b.r, 5).length) return null;
   var os = baseOfficers(b), hasLord = os.some(isLord), avail = b.troops - Math.max(hasLord ? 4000 : 2500, Math.round(b.troops * 0.25)), best = null, bs = -1e9;
   if (!os.some(function (o) { return !isLord(o) && !jobOf(o); })) return null;
   aiTargets(f, b).forEach(function (x) {
-    var T = x.T; if (T.owner < 0 || !aiMayStrike(f, T.owner)) return;
+    var T = x.T; if (T.owner < 0 || !aiMayStrike(f, T.owner) || aiHold(f, T, prey)) return;
     var def = T.troops; enemyUnitsNear(f, T.c, T.r, 3).forEach(function (e) { if (e.f === T.owner) def += e.troops; });
     var need = aiNeed(f, T, def, aiNeedMul(f, T.owner)), sc = 50 - def / 400 - x.len * 0.5 + (T.kind === 'city' ? 15 : 0) + (T.sz === 'L' ? 8 : 0);
-    if (dipAimOf(f) === T.owner) { sc += DIP_K.aimScore; need *= DIP_K.aimNeed; }
-    if (avail < need * 0.75) return;                                   // 아직 멀었다
-    if (sc > bs) { bs = sc; best = { T: T, need: Math.round(need), avail: avail }; }
+    var wt = aiWant(f, T, prey), PT = PO[T.id], all = avail + (PT && PT.len[b.id] !== undefined ? Math.max(0, PT.sum - aiSpare(f, b)) : 0); sc += wt.s; need *= wt.k;      // v0.43(99): 함께 나설 이웃 도시들까지
+    if (all < need * 0.75) return;                                   // 아직 멀었다
+    if (sc > bs) { bs = sc; best = { T: T, need: Math.round(need), avail: Math.min(all, Math.max(avail, Math.round(need * 1.2))) }; }
   });
   return best;
 }
 /* 우리를 노리는 도시들 → [{ f, from, T, need, avail }](칠 준비가 된 것부터) */
 function aiForesee(me) {
-  var out = [];
-  G.bases.forEach(function (b) { if (b.kind !== 'city' || b.owner < 0 || b.owner === me || pactOn(b.owner, me)) return; var p = aiPlanOf(b.owner, b); if (p && p.T.owner === me) out.push({ f: b.owner, from: b.id, T: p.T.id, need: p.need, avail: p.avail }); });
+  var out = [], PO = {};
+  G.bases.forEach(function (b) { if (b.kind !== 'city' || b.owner < 0 || b.owner === me || pactOn(b.owner, me)) return; var p = aiPlanOf(b.owner, b, PO[b.owner] || (PO[b.owner] = aiPool(b.owner, preyOf(b.owner)))); if (p && p.T.owner === me) out.push({ f: b.owner, from: b.id, T: p.T.id, need: p.need, avail: p.avail }); });
   return out.sort(function (x, y) { return y.avail / y.need - x.avail / x.need || x.from - y.from; });
 }
 function aiFacTroops(f) { var t = 0; G.bases.forEach(function (b) { if (b.owner === f) t += b.troops; }); return t; }
@@ -646,13 +687,13 @@ function aiLogistics(f) {
     if (cmdMoveOfficers(src, [cand[0].id], b.id).ok) moved++;
   }
   if ((G.turn + f) % 3 !== 0) return;
-  var front = cities.filter(function (c3) { return aiIsFront(f, c3); });
+  var front = cities.filter(function (c3) { return aiIsFront(f, c3); }), prey = AISCOPE ? -1 : preyOf(f);
   if (!front.length) return;
   for (ci = 0; ci < cities.length; ci++) {
     b = cities[ci];
     if (front.indexOf(b) >= 0 || F.ap < AP.deploy + 10) continue;
     var dest = null, bd = 1e9;
-    front.forEach(function (fb) { var d = hdist(b.c, b.r, fb.c, fb.r) + fb.troops / 3000; if (d < bd) { bd = d; dest = fb; } });
+    front.forEach(function (fb) { var d = hdist(b.c, b.r, fb.c, fb.r) + fb.troops / 3000 - (prey >= 0 && ADJ[fb.id].some(function (e) { return G.bases[e.to].owner === prey; }) ? RIVAL_K.lean : 0); if (d < bd) { bd = d; dest = fb; } });      // v0.43(99): 먹잇감과 맞닿은 성부터
     if (!dest) continue;
     var here = baseOfficers(b).length;
     var idle = idleOfficers(b).filter(function (o) { return !isLord(o); });
@@ -682,7 +723,11 @@ function aiPhaseStepper(f) {
     if (stage === 1) { if (oneUnit()) return true; stage = 2; }
     if (stage === 2) {
       aiItems(f); aiTies(f); aiTech(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구
-      aiDefense(f); aiHaul(f); aiCaptives(f); aiPoach(f); aiInternal(f); aiOffense(f); aiLogistics(f);      // aiHaul: v0.41(R4)
+      aiDefense(f); aiHaul(f);                                       // aiHaul: v0.41(R4)
+      aiOffense(f);                                                  // v0.43(99): 내정보다 먼저 — 전에는 내정이 행동력과 무장을 다 쓴 뒤에 물어서, 큰 세력일수록 나서지 못했다
+      aiCaptives(f); aiPoach(f);
+      var Fk = G.factions[f], sv = Fk.save === G.turn ? Math.min(Fk.ap, RIVAL_K.ap) : 0; Fk.ap -= sv; aiInternal(f); Fk.ap += sv;
+      aiLogistics(f);
       list = facUnits(f).filter(function (u) { return !u.done; }); i = 0; stage = 3;
       return true;
     }

@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.42';
+var GAME_VERSION = 'v0.43';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -95,6 +95,20 @@ var DIFF = {
   hard:   { name: '어려움', inc: 1.2,  draft: 1.2,  need: 0.9,  recruit: 0, ploy: 0 }
 };
 var DIFF_ORDER = ['easy', 'normal', 'hard'];
+/* v0.43(99) 강한 경쟁자 — AI 세력에게만
+   ratio 병력이 이 배는 되는 이웃만 먹잇감으로 삼는다 · preyTurns 한 번 정하면 이만큼은 그 상대에 매달린다(그 사이 병력의 비가 drop 아래로 떨어지면 그만둔다)
+   score 먹잇감의 성에 주는 과녁 점수 · need 먹잇감을 칠 때 바라는 병력의 곱
+   reach 힘을 모을 수 있는 도시: 내 땅으로 이어진 길이 이 칸 수 안 · ap 여러 부대를 한꺼번에 낼 행동력(모자라면 내정을 줄이고 모은다)
+   apFree · apCity · apMax 큰 세력의 행동력: 도시가 apFree 개를 넘으면 한 개마다 +apCity(위 160 → apMax) — 사람은 군단마다 행동력이 따로 있는데 AI 는 한 주머니뿐이라, 클수록 내정에 다 쓰고 나설 힘이 없었다
+   rest 남의 거점을 빼앗은 뒤 이만큼은 새 싸움을 벌이지 않는다(숨 고르기 — 이미 가고 있는 부대는 그대로) · ripe 판이 열리고 이만큼 지나야 need 가 다 듣는다(처음에는 early 배)
+   lone 성이 하나뿐인 세력이 싸우러 나설 때 남기는 몫 ·
+   me 사람을 먹잇감으로 삼는 것은 판이 열리고 이만큼 지난 뒤부터(난이도마다) — 그때까지는 0.42 처럼 한 성씩 따로 온다
+   lean 후방의 병력을 보낼 때 먹잇감과 맞닿은 성을 이 칸 수만큼 가깝게 친다
+   yield* 항복: 달마다 · 도시 yieldCities 개 아래 · 병력이 yieldRatio 배 넘는 이웃에게 · yieldP % */
+var RIVAL_K = { ratio: 1.1, drop: 0.85, preyTurns: 12, score: 25, need: 0.8, reach: 42, ap: 50, apFree: 6, apCity: 8, apMax: 230, yieldCities: 1, yieldRatio: 4, yieldP: 10, lean: 15, rest: 5, ripe: 72, early: 1.2, war: 12, meek: 0.75, meekMax: 7, meekTop: 9, lone: 0.35, me: { easy: 144, normal: 72, hard: 0 } };
+/* 군주의 야심: 클수록 비등한 상대에게도 덤비고, 빼앗은 뒤 덜 쉰다. meek 아래면 먼저 싸움을 걸지 않는다(빈 성은 차지하고, war 턴 안에 저를 친 세력에게는 갚는다), 빈 성은 도시 meekMax 개까지, 갚는 싸움도 meekTop 개까지만 한다. 표에 없으면 AMB_DEF */
+var AMB_DEF = 0.85, AMB = { '조조': 1.3, '손책': 1.3, '원소': 1.25, '손견': 1.2, '여포': 1.2, '사마의': 1.2, '유비': 1.15, '마초': 1.15, '동탁': 1.1, '공손찬': 1.1, '장각': 1.1, '조비': 1.1, '원술': 1, '조예': 1, '유선': 1, '손권': 1, '공손연': 1,
+  '원담': 0.9, '원상': 0.9, '이각': 0.9, '곽사': 0.9, '공손도': 0.9, '장수': 0.9, '마등': 0.8, '공손강': 0.8, '유언': 0.75, '하진': 0.7, '정원': 0.7, '엄백호': 0.7, '장로': 0.65, '유표': 0.6, '도겸': 0.6, '유요': 0.6, '장양': 0.6, '유대': 0.6, '유기': 0.6, '공손공': 0.6, '유장': 0.55, '공융': 0.5, '왕랑': 0.5, '한복': 0.5, '유우': 0.5, '공주': 0.5, '유종': 0.4 };
 /* 다른 세력의 무장 등용(v0.9). 성공률 = base + (담당 매력−50)×cha + (담당 정치−50)×pol + (내 군주 매력 − 그쪽 군주 매력)×lord − (대상 충성−loy0)×loyK
    + 논객 talker + 대상이 내 군주와 인연이면 bond.  0~max%.  충성이 wall 이상이거나 제 주군과 인연이 있으면 0.
    이 성공률은 '그 달에 응할 확률'이다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번만 권할 수 있다.
@@ -180,7 +194,12 @@ var DIP_K = { rel0: 40, giftGold: 1000, giftBase: 8, giftPol: 10,
   aimTurns: 9, aimBase: -35, aimWar: 15, aimRel: 10, aimScore: 40, aimNeed: 0.85, aimRefuse: 2, aimCool: 6,
   /* v0.16 AI 끼리: 같은 큰 적(병력이 threat 배 이상인 이웃)을 둔 이웃끼리 달마다 aiPact% 로 정전, 정전 중이면 aiPactUp% 로 동맹 */
   threat: 1.4, aiPact: 25, aiPactUp: 20 };
-var PACT_NAME = { truce: '정전', ally: '동맹' };
+var PACT_NAME = { truce: '정전', ally: '동맹', coal: '연합' };
+/* v0.43(99) 연합 — 도시가 cities(난이도마다. AI 끼리는 ai) 개 이상이고 둘째 세력보다 lead 배 많은 세력이 있으면, 달마다 p % 로 그 이웃(과 이웃의 이웃)들이 맹세를 맺는다
+   rel 그 세력과 우호가 이 아래인 세력만 · foe 맹주와의 우호가 이 아래면(원수) 함께하지 않는다 · min 적어도 이만큼 모여야 · max 많아야 이만큼(바로 이웃한 세력부터, 힘 × 야심의 차례로 — 첫째가 맹주) · turns 기한 · cool 흩어진 뒤 다시 모일 때까지
+   score · need 연합이 노리는 성의 과녁 점수 · 바라는 병력의 곱 · press 한 세력이 나서면 이 턴 안에는 다른 세력도 나서기 쉽다(need × pressNeed)
+   exit 그 세력의 도시가 처음의 이 몫 아래로 줄면 할 일을 다 했다고 흩어진다 · terms 연합에 든 세력에게 정전을 청할 때 확률에 더하는 값 */
+var COAL_K = { cities: { easy: 14, normal: 11, hard: 9 }, ai: 16, lead: 1.2, rel: 70, foe: 25, min: 2, max: 6, p: 40, turns: 24, cool: 30, score: 40, need: 0.8, press: 3, pressNeed: 0.85, exit: 0.7, terms: -20 };
 
 /* 전법 */
 /* v0.18: 이름을 바꿨다(id 는 그대로) — 이름만 보고 효과가 떠오르도록 한자 두 글자로.
@@ -357,7 +376,7 @@ var RAM_K = { baseCounter: 0.5 };
 var FIRE_K = { pass: 100, passM: 1, stop: 200, mp: 2, keep: 100 };
 /* v0.38(54) AI 도 진 · 망루를 쓴다 — gold 출진할 때 싣는 군자금 [싣고도 성에 이만큼 남으면, 싣는 금](위에서부터 맞는 것) · campP 지키러 나간 부대가 진을 칠 확률(%) · siteMax 이보다 오래 걸리는 공사는 벌이지 않는다(턴) · cheer 성을 칠 때 기력이 이 아래면 독려한다(v0.41) · haul 물자만 나르는 수송대의 호위 병력 · haulKeep 그때 성에 남길 병력(v0.41)
    towerP 망루를 세울 확률(턴마다) · towerNear 적 부대가 이 칸 안에 있을 때 · tidyCamp 제 부대가 곁에 없는 진을 걷는 턴 · tidyTower 적이 tidyFar 칸 안에 없는 망루를 걷는 턴 */
-var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 70, siteMax: 1, haul: 600, haulKeep: 1500, cheer: 45, towerP: 60, towerNear: 4, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
+var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 100, siteMax: 1, haul: 600, haulKeep: 1500, cheer: 45, towerP: 60, towerNear: 4, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
 var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, campHp: 400, towerHp: 600, towerRange: 2, towerDmg: [140, 220], baseGap: 3, towerGap: 4, build: [[90, 0], [75, 1], [60, 2], [0, 3]], siteHp: 0.4, towerPath: 40 };
 /* v0.41(88) 주(州): 도시 → 주. 관문은 가장 가까운 도시의 것을 따른다(zhouAt). 옛 열세 주 가운데 지도에 있는 열둘 + 익주에서 남중을 떼었다 */
 var ZHOU = { si: '사예', yu: '예주', yan: '연주', ji: '기주', you: '유주', bing: '병주', qing: '청주', xu: '서주', liang: '양주(涼)', yi: '익주', nan: '남중', jing: '형주', yang: '양주(揚)' };

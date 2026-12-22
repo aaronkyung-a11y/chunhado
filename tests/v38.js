@@ -214,8 +214,8 @@ console.log('H 가까이에서 지으면 알린다');
 console.log('I AI 끼리 5년');
 {
   const t0 = Date.now();
-  const i = run(mk(), `
-    newGame(0, 4321); G.aiOnly = true; var out = { camp: 0, tower: 0, choke: 0, maxTw: 0, maxWorks: 0, maxGold: 0, bad: [], corps: 0 };
+  const one = sd => run(mk(), `
+    newGame(0, ${sd}); G.aiOnly = true; var out = { camp: 0, tower: 0, choke: 0, maxTw: 0, maxWorks: 0, maxGold: 0, bad: [], corps: 0 };
     var _cw = cmdWar; cmdWar = function (u, k) { var sp = k === 'tower' ? towerSpot(u) : null, ch = sp ? towerChoke(sp[0], sp[1]) : false; var r = _cw(u, k); if (r.ok) { out[k] = (out[k] || 0) + 1; if (ch) out.choke++; if (u.corps) out.corps++; } return r; };
     for (var t = 0; t < 180 && !G.over; t++) { endTurn();
       var per = {}; (G.works || []).forEach(function (w) { if (w.t === 'tower') per[w.f] = (per[w.f] || 0) + 1; if (!G.factions[w.f] || !G.factions[w.f].alive) out.bad.push('dead owner ' + w.f); var tt = terr(w.c, w.r); if (tt === 'm' || tt === 's' || tt === 'x') out.bad.push('terrain'); if (w.t === 'tower' && UAT[K(w.c, w.r)]) out.bad.push('unit on tower'); });
@@ -223,8 +223,9 @@ console.log('I AI 끼리 5년');
       G.units.forEach(function (u) { if (u.type !== 'trans') out.maxGold = Math.max(out.maxGold, u.gold || 0); if ((u.gold || 0) < 0) out.bad.push('neg gold'); }); }
     out.turns = t; out.alive = G.factions.filter(function (F) { return F.alive; }).length; out.left = (G.works || []).length;
     return out;`);
+  const i = one(4321), i2 = one(1); i.camp += i2.camp; i.tower += i2.tower; i.choke += i2.choke; i.bad = i.bad.concat(i2.bad); i.corps += i2.corps; ['maxTw', 'maxWorks', 'maxGold'].forEach(k => { i[k] = Math.max(i[k], i2[k]); });      // v0.43: 두 판(모아 치게 되면서 들에서 오래 맞서는 일이 줄어 진이 드물다)
   console.log('   진 ' + i.camp + ' · 망루 ' + i.tower + ' (180턴) · 한때 가장 많이 남아 있던 것 ' + i.maxWorks + ' · 끝에 남은 것 ' + i.left + ' · 남은 세력 ' + i.alive + '  (' + Math.round((Date.now() - t0) / 1000) + '초)');
-  ok(i.camp > 0 && i.tower > 0, `AI 끼리 5년: 진 ${i.camp}번 · 망루 ${i.tower}번을 지었다`);
+  ok(i.camp > 0 && i.tower > 0, `AI 끼리 5년씩 두 판: 진 ${i.camp}번 · 망루 ${i.tower}번을 지었다`);
   ok(i.maxTw <= 5 && i.choke === 0 && i.bad.length === 0, `망루는 세력마다 다섯을 넘지 않고(가장 많을 때 ${i.maxTw}), 길목에는 세우지 않았다 ${i.bad.slice(0, 3)}`);
   ok(i.maxWorks <= 60 && i.maxGold <= 800, `쌓이지 않는다: 지도에 한때 가장 많이 ${i.maxWorks}개 · 싸우는 부대가 실은 금은 많아야 ${i.maxGold}`);
 }
