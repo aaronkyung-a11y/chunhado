@@ -15,7 +15,7 @@ embed = '--embed' in sys.argv or pwa
 def rd(n): return open(os.path.join(src, n), encoding='utf-8').read()
 THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js'
 terrain = "var TERRAIN_B64='" + base64.b64encode(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).decode('ascii') + "';\n"
-CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
+CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
 #   아티팩트 판(--split)에는 data/por-<pack>-<지문>.json · data/scn-<pack>-<지문>.json 으로 떼어 페이지가 뜬 뒤에 받아 온다(받기 전에는 그 초상 자리가 빈 종이다).
@@ -212,13 +212,14 @@ def copy_video(d):                                               # v0.19: 영상
     os.makedirs(os.path.join(d, 'video'), exist_ok=True)
     for n in sorted(os.listdir(v)):
         if n.endswith('.mp4') or n.endswith('.webm'): shutil.copy(os.path.join(v, n), os.path.join(d, 'video', n))
-def copy_duel(d):                                                # v0.42(92): 일기토 · 설전의 움직이는 그림(겨루는 두 사람의 것만 그때 받는다)
-    v = os.path.join(root, 'duel'); o = os.path.join(d, 'duel')
-    if not os.path.isdir(v): return
-    if os.path.isdir(o): shutil.rmtree(o)
-    os.makedirs(o)
-    for n in sorted(os.listdir(v)):
-        if n.endswith('.webp'): shutil.copy(os.path.join(v, n), os.path.join(o, n))
+def copy_duel(d):                                                # v0.42(92): 일기토 · 설전의 움직이는 그림(겨루는 두 사람의 것만 그때 받는다) · v0.44(100): 역사의 갈림길 그림
+    for w in ('duel', 'hist'):
+        v = os.path.join(root, w); o = os.path.join(d, w)
+        if not os.path.isdir(v): continue
+        if os.path.isdir(o): shutil.rmtree(o)
+        os.makedirs(o)
+        for n in sorted(os.listdir(v)):
+            if n.endswith('.webp'): shutil.copy(os.path.join(v, n), os.path.join(o, n))
 def copy_voice(d):                                               # v0.41(88): 새 음성 묶음(판이 열린 뒤에 받는다)도 판 옆에
     v = os.path.join(root, 'voice')
     if not os.path.isdir(v): return

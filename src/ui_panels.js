@@ -866,7 +866,7 @@ function showDied(e, then, autoMs) {
   if (FALLEN) hideFallen(true);
   var url = (typeof sceneUrl === 'function' && sceneUrl(o.por)) || POR_URL[o.por] || '', hr = e.heir !== undefined && e.heir >= 0 ? off(e.heir) : null, ax = e.word === '참수';
   var who = F ? '<b style="color:' + F.color + '">' + F.name + '</b>군' + (e.lord ? '의 군주' : (e.title ? ' ' + e.title : '')) : (e.was || '재야');
-  var how = ax ? (e.by >= 0 ? facName(e.by) + '군에게 참수당했습니다' : '참수당했습니다') : (e.word === '병사' ? '병으로 세상을 떠났습니다' : '노환으로 세상을 떠났습니다');
+  var how = e.word === '피살' ? '칼에 쓰러졌습니다' : ax ? (e.by >= 0 ? facName(e.by) + '군에게 참수당했습니다' : '참수당했습니다') : (e.word === '병사' ? '병으로 세상을 떠났습니다' : '노환으로 세상을 떠났습니다');
   porReady(url, 400, function () {
     el.innerHTML = '<div class="fl-in died"><div class="fl-date">' + dateStr() + '</div><div class="fl-pic"><i' + (url ? ' style="background-image:url(' + url + ')"' : '') + '></i><span class="fl-seal">' + (ax ? '斬' : '卒') + '</span></div>' +
       '<h2>' + o.n + '</h2><p class="fl-n">' + who + (e.age ? ' · 향년 ' + e.age + '세' : '') + '</p><p>' + (e.cap && e.at ? e.at + '의 옥에서 ' : '') + how + '.</p>' +
@@ -880,6 +880,7 @@ function showDied(e, then, autoMs) {
 /* ---------- v0.43(99) 연합의 장면 ----------
    e = { on: 1 | 0, vs, lead, mem, turns | why }. 나를 겨눈 연합이면 누를 때까지, 남의 일이면 잠깐. 멸망 · 죽음과 같은 층(#fallen) */
 function coalMine(e) { return e.vs === G.player || (e.mem || []).indexOf(G.player) >= 0; }
+function histMine(e) { return ['f', 'u', 's', 'c', 't', 'z', 'w', 'y', 'vs'].some(function (k) { return e.x[k] === G.player && !(k === 't' && e.id !== 'xuzhou'); }); }      // v0.44: 나와 얽힌 사건인가(t 는 서주에서만 세력이고 다른 사건에서는 거점이다)
 function facB(f) { return '<b style="color:' + G.factions[f].color + '">' + G.factions[f].name + '</b>'; }
 function showCoal(e, then, autoMs) {
   var el = $('fallen'), F = G.factions[e.lead], V = G.factions[e.vs], o = F ? off(F.lord) : null, me = G.player;
@@ -898,8 +899,47 @@ function showCoal(e, then, autoMs) {
     sfx('gong'); if (e.on) sfx('drum');
   });
 }
+/* ---------- v0.44(100) 역사의 갈림길 ----------
+   showHist({ E, x }, r, then): r 이 없으면 묻는 장면(고를 것) · 있으면 뒷이야기. 그림은 그때 받는다(hist/*.webp — 앱은 받은 것을 두고 다시 받지 않는다). 못 받으면 한자만 크게 */
+var HISTV = null;
+function histUrl(E) { return typeof HIST_ART !== 'undefined' && HIST_ART.f[E.pic] ? HIST_ART.dir + HIST_ART.f[E.pic] : ''; }
+function histOn() { return !!HISTV; }
+function showHist(A, r, then) {
+  var el = $('hist'), E = A.E, x = A.x, url = histUrl(E), me = hMe(x.f); if (!el) { if (then) then(); return; }
+  var F0 = G.factions[x.f], s = E.say(x), so = hO(s[0]), opts = r ? null : E.opts(x), re = HISTV && HISTV.id === E.id;
+  HISTV = { id: E.id, A: A, r: r, then: then || null };
+  porReady(url, re ? 0 : 1600, function (okv) {
+    if (!HISTV || HISTV.id !== E.id) return;
+    var h = '<div class="hs-in' + (r ? ' res' : opts.length > 3 ? ' many' : '') + '"><div class="hs-pic' + (url ? '' : ' none') + '">' + (url ? '<i style="background-image:url(' + url + ')"></i>' : '') + '<span class="hs-han">' + E.h + '</span></div>' +
+      '<div class="hs-date">' + dateStr() + '</div><h2>' + E.n + '</h2>';
+    if (!r) {
+      h += '<p class="hs-t">' + E.text(x) + '</p>' + (so ? '<div class="hs-say">' + porTag(so, 'sm') + '<div><b>' + so.n + '</b><q>' + s[1] + '</q></div></div>' : '') +
+        '<div class="hs-opts">' + opts.map(function (o) { return '<button type="button" data-k="' + o.k + '"><b>' + o.t + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+        '<button class="hs-later" type="button" data-later="1">나중에 정하기</button>';
+    } else {
+      h += (me ? '' : '<p class="hs-who">' + (F0 ? '<b style="color:' + F0.color + '">' + F0.name + '</b>의 결정 — ' : '') + r.opt + '</p>') + '<p class="hs-t">' + r.t + '</p>' +
+        (r.e.length ? '<ul class="hs-e">' + r.e.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' : '') + '<button class="btn' + (me ? ' pri' : '') + '" type="button" data-ok="1">확인</button>';
+    }
+    el.innerHTML = h + '</div>'; el.scrollTop = 0; el.hidden = false; el.offsetWidth; el.classList.add('on');
+    if (!re) sfx('gong'); else sfx('ui');
+  });
+}
+function hideHist(quiet) {
+  var el = $('hist'), X = HISTV; if (!X) return; HISTV = null; el.classList.remove('on'); setTimeout(function () { if (!HISTV) el.hidden = true; }, 380);
+  if (!quiet) sfx('ui'); if (X.then) X.then();
+}
+function histTap(e) {
+  var X = HISTV, b = e.target.closest ? e.target.closest('button') : null; if (!X || !b) return;
+  if (b.getAttribute('data-ok')) { hideHist(); return; }
+  if (b.getAttribute('data-later')) { hideHist(); toast('할 일에 남겨 두었습니다 — 턴을 넘기면 맨 아래 것으로 정해집니다'); refreshSheet(); return; }
+  var k = b.getAttribute('data-k'); if (!k) return;
+  var A = X.A, r = histAnswer(k); if (!r.ok) { hideHist(); toast(r.msg); return; }
+  if (typeof reindexScene === 'function') reindexScene();
+  showHist(A, r, function () { refreshHud(); refreshSheet(); afterAction(); requestDraw(); askSoon(400); });
+}
+function flowHist() { var A = histAsk(); if (!A) { toast('이미 지나간 일입니다'); refreshSheet(); return; } showHist(A, null, null); }
 /* 재생을 건너뛴 턴: 내 사람의 죽음은 열흘이 끝난 뒤 하나씩 보여 준다(v0.43: 나와 얽힌 연합도) */
-function diedNext(L, cb) { if (!L || !L.length) { cb(); return; } var e = L.shift(); (e.t === 'coal' ? showCoal : showDied)(e, function () { setTimeout(function () { diedNext(L, cb); }, 60); }, 0); }
+function diedNext(L, cb) { if (!L || !L.length) { cb(); return; } var e = L.shift(); (e.t === 'hist' ? function (q, f) { showHist({ E: histDef(q.id), x: q.x }, q.r, f); } : e.t === 'coal' ? showCoal : showDied)(e, function () { setTimeout(function () { diedNext(L, cb); }, 60); }, 0); }
 
 /* ---------- STATUS 창: 늘 떠 있는 세력 현황 + 지금 할 일 ---------- */
 var HOME = { open: true };
@@ -1238,6 +1278,7 @@ function todoList() {
     var t = off(x.t), o = off(x.o), g = poachGuard(t);
     out.push({ cls: 'warn', ic: '留', t: josa(t.n, '이가') + ' ' + facName(x.f) + '군의 등용에 응하려 합니다', s: '권한 사람 ' + o.n + ' · 붙잡을 사람 ' + g.n + ' · 이번 턴 안에 정해야 합니다', go: ['poach', x.t], lb: '붙잡기', say: josa(t.n, '이가') + ' ' + facName(x.f) + '군으로 넘어가려 합니다. ' + josa(g.n, '이가') + ' 말로 붙잡아 보겠습니다.' });
   });
+  var HA = histAsk(); if (HA) out.push({ cls: 'warn', ic: '史', t: HA.E.n + ' — 정해야 합니다', s: '턴을 넘기면 맨 아래 것으로 정해집니다', go: ['hist'], lb: '정하기', say: HA.E.n + '의 일을 정하셔야 합니다.' });      // v0.44(100)
   var CO = coalNow();                                              // v0.43(99): 우리를 겨눈 연합
   if (CO && CO.vs === f && all.length) { var CL = coalMems(CO), ct = bs.filter(function (b) { return b.kind === 'city'; })[0] || all[0]; if (CL.length) out.push({ cls: 'warn', ic: '盟', t: '우리를 겨눈 연합 — ' + facName(CO.lead) + ' 등 ' + CL.length + '세력', s: days(CO.until - G.turn) + ' 남음 · 정전을 맺으면 빠집니다', go: ['dipall', ct.id], lb: '외교', info: 1 }); }
   dipOffers().forEach(function (x) {                            // v0.14: AI 가 청해 온 정전 · 동맹
@@ -1302,6 +1343,7 @@ function goTodo(g) {
   else if (g[0] === 'end') doEndTurn();
   else if (g[0] === 'corpsnew') showCorpsNew();
   else if (g[0] === 'savefail') showSaveFail();
+  else if (g[0] === 'hist') flowHist();                                 // v0.44(100)
   else if (g[0] === 'dip') flowDipOffer(g[1], g[2]);
   else if (g[0] === 'dipall') { gotoBase(G.bases[g[1]], 'home'); flowDip(G.bases[g[1]]); }      // v0.43(99)
   else if (g[0] === 'dipfac') { gotoBase(G.bases[g[1]], 'home'); flowDipFac(G.bases[g[1]], g[2]); }      // v0.41(83)
@@ -2423,7 +2465,8 @@ function askSoon(wait) {                                           // 내 차례
   var turn = G.turn;
   setTimeout(function () {
     if (!G || G.over || UI.play || G.turn !== turn || !inGame() || UI.busy) return;
-    if (MODAL) { askSoon(600); return; }
+    if (MODAL || HISTV || FALLEN) { askSoon(600); return; }
+    var hk = histAsk() ? [G.seed0, G.turn, histAsk().E.id, histOf().ask.turn].join() : ''; if (hk && UI.histT !== hk) { UI.histT = hk; flowHist(); return; }      // v0.44(100): 한 턴에 한 번만 저절로 뜬다
     var x = duelAsks()[0]; if (x) { flowDuelAsk(x.a, x.d); return; }
     var y = talkAsks()[0]; if (y) { flowTalkAsk(y.a, y.d); return; }            // v0.31: 걸어온 설전
     var z = poachHolds()[0]; if (z) flowPoachHold(z.t);                          // v0.31: 넘어가려는 내 무장
@@ -3800,7 +3843,7 @@ var HELP_HTML = '<div class="help">' +
   '<li><b>출병 요청</b>(행동력 ' + AP.treaty + ') — <b>동맹</b>에게 그 동맹과 이웃한 세력 하나를 쳐 달라고 청합니다. 받아들이면 ' + (DIP_K.aimTurns * 10) + '일 동안 그 세력을 먼저 노립니다(우리 성에 원군이 들어오는 것은 아닙니다). 받아들일 확률 = 우호 + 바탕 ' + DIP_K.aimBase + ' + 사신의 매력(70을 넘는 만큼 × ' + DIP_K.envoyK + ') + 힘의 비 + 둘이 이미 싸우는 사이면 ' + DIP_K.aimWar + '. 거절당하면 우호 −' + DIP_K.aimRefuse + ', ' + (DIP_K.aimCool * 10) + '일 뒤에 다시.</li>' +
   '<li><b>AI 끼리도 손을 잡습니다</b> — 병력이 ' + DIP_K.threat + '배 이상인 같은 이웃을 둔 세력끼리 달이 바뀔 때 ' + DIP_K.aiPact + '%로 정전하고, 정전 중이면 ' + DIP_K.aiPactUp + '%로 동맹으로 올립니다. 외교 창의 세력마다 누구와 협정을 맺었는지 적혀 있습니다.</li>' +
   '<li><b>큰 세력과 연합</b> — 야심 있는 군주는 약한 이웃을 정해 여러 성의 병력을 모아 칩니다. 도시 하나만 남은 세력은 훨씬 큰 이웃에게 항복하기도 합니다. 한 세력이 너무 커지면(우리는 도시 ' + COAL_K.cities.normal + '개부터 — 쉬움 ' + COAL_K.cities.easy + ' · 어려움 ' + COAL_K.cities.hard + '. 둘째보다 ' + COAL_K.lead + '배는 많아야) 이웃들이 연합해 ' + (COAL_K.turns * 10) + '일 동안 그 세력을 먼저 노립니다. 한 세력씩 정전을 맺으면 빠집니다.</li></ul>' +
-  '<h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 다섯 곡이 차례로 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡(두 곡)으로, 싸움이 벌어지면 전투 곡(네 곡)으로 넘어갑니다. <b>성을 치거나 내 성이 맞을 때</b>, 적이 내 성 코앞에 와 있을 때는 공성의 곡이, <b>일기토 · 설전</b> 화면에서는 일기토의 곡이 흐릅니다.</p>' +
+  '<h3>역사의 갈림길</h3><p>때와 사람이 맞으면 삼국지의 큰 사건이 찾아옵니다(반동탁 연합 · 삼고초려 · 적벽 · 번성 · 오장원 … 스물다섯 가지). 내 세력의 일이면 내가 정하고, 남의 일이면 그들이 정합니다. 판이 역사와 다르게 흘렀으면 일어나지 않는 것도 있습니다. 묻는 창을 [나중에 정하기]로 닫아 두면 할 일에 남고, 턴을 넘기면 맨 아래 것으로 정해집니다.</p><h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 다섯 곡이 차례로 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡(두 곡)으로, 싸움이 벌어지면 전투 곡(네 곡)으로 넘어갑니다. <b>성을 치거나 내 성이 맞을 때</b>, 적이 내 성 코앞에 와 있을 때는 공성의 곡이, <b>일기토 · 설전</b> 화면에서는 일기토의 곡이 흐릅니다.</p>' +
   '<h3>저장</h3><p>턴이 끝날 때와 화면을 떠날 때 저절로 저장됩니다(<b>자동</b>) — 제목 화면의 <b>이어하기</b>가 이것을 엽니다. 메뉴의 <b>저장</b>에서 번호 칸 ' + SAVE_SLOTS + '개에 따로 남길 수 있고(찬 칸은 한 번 더 눌러 덮어씁니다), <b>불러오기</b>에서 골라 엽니다. 새 게임을 시작하거나 다른 칸을 불러오면 하던 판은 <b>직전</b> 칸에 한 번 남습니다. 저장은 이 기기의 이 주소에만 남습니다.</p>' +
   '<h3>긴 창</h3><p>창이나 아래 판의 내용이 화면보다 길면 아래 끝에 <b>둥근 큰 화살표</b>가 뜹니다. 밀어 올리거나 그 화살표를 누르면 내려갑니다.</p><h3>성의 내구 막대</h3><p>지도의 성 이름표 아래에 <b>내구 막대</b>가 있습니다 — 가득하면 종이 빛, 60% 아래로 누런빛, 30% 아래로 붉은빛입니다.</p><h3>이동과 등용의 창</h3><p><b>이동</b>(인재 → 이동): 보낼 곳을 목록에서 누르거나, <b>지도에서 우리 성을 눌러</b> 고른 뒤 [보낸다]. 지도에는 성마다 이름과 걸리는 날수가 뜹니다. 길을 떠난 무장의 상태에는 가는 곳이 적힙니다(허창으로 이동 중). <b>등용</b>: 위의 <b>정렬</b> 줄로 가능성 · 능력(다섯 능력치의 합) · 통솔 · 무력 · 지력 · 정치 · 매력 · 병종 적성(창 · 극 · 노 · 기 · 병기) 순으로 볼 수 있습니다.</p><h3>공유</h3><p>제목 화면과 메뉴의 <b>공유</b>를 누르면 주소와 QR이 적힌 창이 열립니다(<b>보내기</b>로 휴대폰의 공유 창). 주소만 보내면 받는 사람은 새 게임으로 시작합니다.</p><p><b>하던 판을 보내려면</b> 같은 창의 <b>세이브 파일 보내기</b>에서 판을 고르세요 — 공유 창에 파일로 싣거나, 파일로 저장하거나, 글자로 복사할 수 있습니다. 받는 사람은 <b>불러오기 → 파일에서 가져오기</b>(복사해 받았으면 <b>붙여넣기로 가져오기</b>)로 빈 저장 칸에 넣고 불러옵니다.</p>' +
   '<h3>앱으로 설치</h3><p>첫 화면의 <b>이 폰에 앱으로 설치</b>를 누르세요. 앱 주소(<b>aaronkyung-a11y.github.io/chunhado</b>)를 안드로이드 크롬으로 열었다면 설치 창이 바로 뜨고, 아이폰 · 다른 브라우저에서는 손으로 하는 길(공유 → <b>홈 화면에 추가</b>)을 알려 줍니다. Claude 안에서 연 화면이라면 앱 주소를 알려 줍니다 — 설치는 그 주소에서만 됩니다. 설치하면 앱처럼 전체 화면으로 열리고, 한 번 연 뒤에는 인터넷이 없어도 됩니다. 저장은 여는 곳마다 따로라서, 다른 주소에서 하던 판은 넘어오지 않습니다.</p>' +
@@ -4359,6 +4402,7 @@ function spdK() { return SPEEDS[UI.pspeed][1] || 1; }
    명령을 기다리는 부대가 있으면 전처럼 늘 묻고, 위험(바닥나는 병량 · 코앞의 적 · 떠날 듯한 무장)만 있을 때는 새로 생긴 것이 있을 때만 묻는다 */
 function endRisks() {
   var f = G.player, out = [], us = directUnits(f), pend = pendingUnits();
+  if (histAsk()) out.push({ k: 'hist', t: '정하지 않은 역사의 갈림길', v: histAsk().E.n, go: ['hist'] });      // v0.44(100)
   if (pend.length) out.push({ k: 'pend', n: pend.length, t: '명령을 기다리는 부대', v: pend.length + '부대', go: ['unit', pend[0].id] });
   us.filter(function (x) { return x.troops > 0 && x.type !== 'trans' && unitFoodTurns(x) <= 3; }).sort(function (x, y) { return unitFoodTurns(x) - unitFoodTurns(y); }).slice(0, 3).forEach(function (x) { var d = unitFoodTurns(x); out.push({ k: 'food' + x.id + (d <= 1 ? '!' : ''), t: uName(x) + '의 병량', v: d < 1 ? '바닥' : days(Math.floor(d)) + '치', hot: d <= 1, go: ['unit', x.id] }); });
   directBases(f).map(function (b) { return { b: b, e: enemyUnitsNear(f, b.c, b.r, 2) }; }).filter(function (x) { return x.e.length; }).slice(0, 3).forEach(function (x) { var t = 0; x.e.forEach(function (e) { t += e.troops; }); out.push({ k: 'near' + x.b.id, t: x.b.n + '에 닿은 적', v: x.e.length + '부대 ' + fmtK(t), hot: 1, go: ['base', x.b.id] }); });
@@ -4369,7 +4413,7 @@ function endRisks() {
 function endqHide() { var e = $('endq'); if (e) e.classList.remove('on'); }
 function endqOn() { var e = $('endq'); return !!e && e.classList.contains('on'); }
 function doEndTurn() {
-  if (UI.busy || !G || G.over || MODAL || UI.play) return;
+  if (UI.busy || !G || G.over || MODAL || UI.play || HISTV) return;
   if (!endqOn()) {
     var L = endRisks(), seen = UI.endSeen || (UI.endSeen = {}), fresh = L.some(function (x) { return x.k === 'pend' || !seen[x.k]; }); UI.endSeen = {}; L.forEach(function (x) { UI.endSeen[x.k] = 1; });
     var sig = G.turn + ':' + pendingUnits().length;
@@ -4526,7 +4570,7 @@ function evClass(e) {
     if (e.old >= 0 && fb.kind === 'city') return 2;                 // 성의 주인이 바뀜: 어디서든 보여 준다
     return nearMine(fb.c, fb.r, 12) ? 1 : 0;                        // 빈 성을 차지했거나 관문: 가까울 때만 짧게
   }
-  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'grown' || e.t === 'died' || e.t === 'coal') return 2;
+  if (e.t === 'fallen' || e.t === 'news' || e.t === 'ask' || e.t === 'grown' || e.t === 'died' || e.t === 'coal' || e.t === 'hist') return 2;
   if (e.t === 'tower') return (e.f === G.player || e.tf === G.player) ? 2 : (nearMine(e.tc, e.tr, 6) ? 1 : 0);      // v0.35(43)
   if (e.t === 'work') return e.f === G.player ? 2 : (nearMine(e.c, e.r, 6) ? 1 : 0);                                                      // v0.38(54): 가까이에서 남이 지은 진 · 망루
   if (e.t === 'stat') return e.f === G.player ? 2 : (nearMine(e.c, e.r, 5) ? 1 : 0);                             // v0.35(41)
@@ -4577,7 +4621,7 @@ function pump() {
   for (;;) {
     var s = P.next(), evs = orderEvs(EVQ.splice(0, EVQ.length)), show = [], i, e, big = false, onlyMoves = false;
     if (s) { if (s.corps) P.cp = s.corps; else if (s.kind !== 'step') P.cp = 0; }             // 군단의 차례인가(자막의 칩에 군단 이름을 붙인다)
-    if (P.skip) { evs.forEach(function (x) { if (((x.t === 'died' && x.f === G.player) || (x.t === 'coal' && coalMine(x))) && !x.seen) (P.died = P.died || []).push(x); }); P.batch = []; if (!s) { finishPlayback(); return; } continue; }
+    if (P.skip) { evs.forEach(function (x) { if (((x.t === 'died' && x.f === G.player) || (x.t === 'coal' && coalMine(x)) || (x.t === 'hist' && histMine(x))) && !x.seen) (P.died = P.died || []).push(x); }); P.batch = []; if (!s) { finishPlayback(); return; } continue; }
     if (s) {
       for (i = 0; i < evs.length; i++) { evs[i].cls = evClass(evs[i]); if (evs[i].cls === 2) big = true; }
       for (i = 0; i < evs.length; i++) {
@@ -4753,6 +4797,9 @@ function presentEvent(e, cb) {
       setCaption(e.f, '<b>' + josa(off(e.id).n, '이가') + ' 세상을 떠났습니다</b>', e.f === G.player ? 'hit' : '');
       requestDraw(); e.seen = 1; showDied(e, pg(cb), e.f === G.player ? 0 : 2600);
     }));
+  } else if (e.t === 'hist') {                                       // v0.44(100): 남이 정한 갈림길 — 누를 때까지
+    var hE = histDef(e.id); if (!hE) { cb(); return; }
+    setCaption(e.f, '<b>' + hE.n + '</b>', 'big'); e.seen = 1; showHist({ E: hE, x: e.x }, e.r, pg(cb));
   } else if (e.t === 'coal') {                                       // v0.43(99)
     setCaption(-1, '<b>반(反) ' + facName(e.vs) + ' 연합' + (e.on ? '' : '이 흩어졌습니다') + '</b>', 'big', e.lead);
     e.seen = 1; showCoal(e, pg(cb), coalMine(e) ? 0 : (e.on ? 4200 : 2600));
@@ -5016,7 +5063,7 @@ function flowCustomEdit(idx) {
   }, true);
 }
 function showFactionSelect() {
-  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
+  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, hist: UI.histPick !== false, diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
   function load() {                                              // v0.23: 시대를 바꾸면 그 시대의 세력으로 다시 채운다(판은 건드리지 않는다)
     S = scenarioPeek(st.scen);
     info = S.factions.map(function (sf, i) {
@@ -5034,6 +5081,7 @@ function showFactionSelect() {
         eraMapHtml(S, st.f) + '<div class="era-leg">' + info.map(function (x) { return '<button type="button" class="elg' + (st.f === x.i ? ' on' : '') + '" data-a="f" data-v="' + x.i + '"><i style="background:' + x.color + '"></i>' + x.n + '<small>' + x.cities.length + '</small></button>'; }).join('') + '</div>' +
         '<p class="era-hint">' + (st.f >= 0 ? '<b>' + info[st.f].n + '</b> — ' + info[st.f].cities.join(' · ') : '지도의 도시나 아래의 군주를 눌러 고르세요') + '</p></div>';      // v0.32(6)
       h += '<button type="button" class="lifeb' + (st.life ? ' on' : '') + '" data-a="life" aria-pressed="' + (st.life ? 'true' : 'false') + '"><b>수명 ' + (st.life ? '켬' : '끔') + '</b><span>' + (st.life ? '무장이 제 수명에 세상을 떠나고, 아이가 태어납니다' : '무장이 늙어 죽지 않습니다 · 아이도 태어나지 않습니다') + '</span></button>';
+      h += '<button type="button" class="lifeb' + (st.hist ? ' on' : '') + '" data-a="hist" aria-pressed="' + (st.hist ? 'true' : 'false') + '"><b>역사 ' + (st.hist ? '켬' : '끔') + '</b><span>' + (st.hist ? '때와 사람이 맞으면 삼국지의 큰 사건이 찾아와 갈림길을 묻습니다' : '역사 속 사건이 일어나지 않습니다') + '</span></button>';      // v0.44(100)
       var cuN = customLoad().filter(function (x) { return x.on !== false; }).length, cuAll = customLoad().length;      // v0.37(14)
       h += '<button type="button" class="lifeb custb' + (cuN ? ' on' : '') + '" data-a="cust"><b>신무장 ' + cuN + '명</b><span>' + (cuAll ? (cuN ? '직접 만든 무장이 내 군주의 성에서 함께 시작합니다' : '만든 무장이 있으나 모두 꺼 두었습니다') + ' — 눌러서 만들기 · 고치기' : '무장을 직접 만들어 이 판에 내보냅니다 — 눌러서 만들기') + '</span></button>';
       h += '<div class="dfb" role="group" aria-label="난이도"><span class="dfl">난이도</span>';      // v0.30(13)
@@ -5048,10 +5096,11 @@ function showFactionSelect() {
     on: {
       scen: function (el) { st.scen = el.getAttribute('data-v'); st.f = -1; UI.scenPick = st.scen; load(); sfx('ui'); refreshDialog(); },
       life: function () { st.life = !st.life; UI.lifePick = st.life; sfx('ui'); refreshDialog(); },
+      hist: function () { st.hist = !st.hist; UI.histPick = st.hist; sfx('ui'); refreshDialog(); },
       diff: function (el) { st.diff = el.getAttribute('data-v'); UI.diffPick = st.diff; sfx('ui'); refreshDialog(); },
       f: function (el) { st.f = +el.getAttribute('data-v'); refreshDialog(); },
       cust: function () { flowCustom(); },
-      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff); customAdd(customLoad().filter(function (x) { return x.on !== false; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
+      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff); if (!st.hist) G.histOff = 1; customAdd(customLoad().filter(function (x) { return x.on !== false; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
     }
   });
 }
@@ -5113,6 +5162,7 @@ function boot(data) {
   $('btnLog').addEventListener('click', function () { audioInit(); sfx('ui'); if (G) showLog(G.log, '기록'); });
   $('btnMenu').addEventListener('click', function () { audioInit(); sfx('ui'); if (G) showMenu(); });
   $('ret').addEventListener('click', function () { if (!G || G.over || UI.busy || UI.play || MODAL) return; audioInit(); sfx('ui'); goRet(); });
+  $('hist').addEventListener('click', histTap);      // v0.44(100)
   $('fallen').addEventListener('click', function () { hideFallen(); });      // v0.28: 멸망 화면은 어디를 눌러도 닫힌다
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;

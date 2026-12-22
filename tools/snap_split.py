@@ -33,6 +33,8 @@ if src.count(_b) == 1: src = src.replace(_b, "a.src = '../bgm/' + file + '.mp3'"
 # v0.42: 일기토 · 설전의 움직이는 그림도 한 칸 위의 duel/ 에 있다
 _d = 'var DUEL_ART={"dir":"duel/"'
 if _d in src: assert src.count(_d) == 1; src = src.replace(_d, 'var DUEL_ART={"dir":"../duel/"')
+_h = 'var HIST_ART={"dir":"hist/"'      # v0.44
+if _h in src: assert src.count(_h) == 1; src = src.replace(_h, 'var HIST_ART={"dir":"../hist/"')
 # v0.41: 새 음성 묶음도 한 칸 위의 voice/ 에 있다
 _v = "url: 'voice/voice41.json'"
 if _v in src: assert src.count(_v) == 1; src = src.replace(_v, "url: '../voice/voice41.json'")

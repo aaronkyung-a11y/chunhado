@@ -625,7 +625,7 @@ function coalMake(vs, mem) {
   for (i = 0; i < mem.length; i++) for (j = i + 1; j < mem.length; j++) coalBind(C, mem[i], mem[j]);
   var c = facCities(C.lead)[0] || facBases(C.lead)[0];
   logMsg(josa(facName(C.lead), '이가') + ' 격문을 돌려 ' + coalName(C) + '이 섰다 — ' + mem.map(facName).join(' · '), c ? c.c : undefined, c ? c.r : undefined, vs === G.player ? G.player : C.lead, vs === G.player ? 3 : 2);
-  ev({ t: 'coal', on: 1, vs: vs, lead: C.lead, mem: mem.slice(), turns: COAL_K.turns });
+  ev({ t: 'coal', on: 1, vs: vs, lead: C.lead, mem: mem.slice(), turns: COAL_K.turns }); chrEv('coal', vs, C.lead, mem.length);
   return C;
 }
 function coalEnd(why) {
@@ -642,7 +642,7 @@ function coalMonth(N) {
   if (C) {
     if (!dipFac(C.vs)) { coalEnd(facName(C.vs) + '의 세력이 사라졌다'); return; }
     var L = coalMems(C).filter(function (m) { return m !== me; });
-    if (L.length && L.indexOf(C.lead) < 0) { C.lead = L[0]; }
+    if (L.length && coalMems(C).indexOf(C.lead) < 0) C.lead = L[0];
     if (L.length < COAL_K.min) coalEnd('함께하는 세력이 남지 않았다');
     else if (facCities(C.vs).length <= C.n0 * COAL_K.exit) coalEnd(facName(C.vs) + '군의 기세가 꺾였다');
     else if (G.turn >= C.until) coalEnd('기한이 다했다');
@@ -654,6 +654,11 @@ function coalMonth(N) {
   C = coalMake(vs, W);
   if (me >= 0 && vs !== me && !pactOn(me, vs) && (dipNear(me, vs, N) || W.some(function (m) { return dipNear(me, m, N); }))) G.dip.offers.push({ from: C.lead, kind: 'coal', turn: G.turn });      // 나에게도 격문이 온다
 }
+/* ---------- 천하의 기록(v0.44 — 101a) ---------- */
+function chrOwn() { return G.bases.map(function (b) { return b.owner < 0 ? '.' : String.fromCharCode(48 + b.owner); }).join(''); }
+function chrOf() { if (!G.chr) G.chr = { t0: G.turn, y: G.year, m: G.month, own: [chrOwn()], last: '', fac: {}, ev: [] }; if (!G.chr.last) G.chr.last = chrOwn(); return G.chr; }
+function chrEv(k) { if (G.over && k !== 'end') return; var R = chrOf(), a = [G.turn].concat([].slice.call(arguments)); R.ev.push(a); if (R.ev.length > 900) R.ev.splice(0, R.ev.length - 900); }      // 갈래: fall 함락 · dead 멸망 · yield 항복 · lord 군주가 바뀜 · coal 연합 · hist 갈림길 · emp 황제
+function chrMonth() { var R = chrOf(), s = chrOwn(); G.factions.forEach(function (F) { if (F.alive) R.fac[F.id] = [F.name, F.color]; }); R.own.push(s === R.last ? 0 : s); R.last = s; }
 function rivalMonth() {
   var N = dipNbrs(), i, n = G.factions.length, moved = false;
   for (i = 0; i < n; i++) if (dipFac(i) && (i !== G.player || G.aiOnly) && rivalYield(i, N)) moved = true;
@@ -1767,7 +1772,7 @@ function roundEnd() {
   for (i = 0; i < G.bases.length; i++) { var gb = G.bases[i]; if (gb.kind === 'gate' && gb.owner >= 0) durHeal(gb); }
   titleTick();                                                        // v0.39(59): 작위가 오르내린 것 · 조정이 사라진 것
   if (newMonth) {                                                     // v0.36: 보수(15) · 포로(39) · 자동 임명(50)
-    payMonth(); meritMonth(); captiveMonth();
+    payMonth(); meritMonth(); captiveMonth(); chrMonth();
     for (i = 0; i < G.factions.length; i++) if (G.factions[i].alive && (i !== G.player || G.aiOnly || G.factions[i].rankAuto !== 0)) rankAuto(i);
   }
   if (newMonth && pg) logMsg('금 수입 +' + nf(pg), undefined, undefined, G.player, 1);
@@ -1808,6 +1813,7 @@ function roundEnd() {
   }
   if (newYear) birthTick();                                              // v0.23: 아이
   if (newMonth) lifeTick();                                              // v0.23: 수명
+  if (newMonth && typeof histMonth === 'function') histMonth();          // v0.44(100): 역사의 갈림길(src/hist.js)
 }
 
 /* 턴 진행을 잘게 쪼갠 실행기. 부를 때마다 한 단계 나아가고 {kind} 를 돌려준다(끝나면 null).
@@ -1888,6 +1894,7 @@ function checkFaction(f, byF, bid) {                  // v0.28: byF = 무너뜨�
     if (p.st === 'captive' && p.capF === f) { releaseCaptive(p); }
   }
   logMsg(F.name + ' 세력이 멸망했다', undefined, undefined, f, 3);
+  chrEv('dead', f, byF === undefined ? -1 : byF, G.factions[f].name);
   ev({ t: 'fallen', f: f, by: byF === undefined ? -1 : byF, b: bid === undefined ? -1 : bid, free: nFree, cap: nCap, capBy: nCapBy });      // free = 재야로 흩어진 무장 · cap = 사로잡힌 채 주인을 잃은 무장(그 가운데 capBy 명은 무너뜨린 세력이 잡고 있다)
   checkVictory();
 }
@@ -2072,6 +2079,7 @@ function captureBase(b, u) {
     lost = sackBase(b);
     if (lost.length) logMsg(b.n + '의 시설 ' + lost.length + '곳이 싸움에 부서졌다 (' + sackText(lost) + ')', b.c, b.r, old, old === G.player || u.f === G.player ? 2 : 0);
   }
+  if (b.kind === 'city' && old >= 0) chrEv('fall', b.id, u.f, old);
   ev({ t: 'fall', b: b.id, by: u.f, old: old, lost: lost.length });
   b.owner = u.f; b.troops = 0;
   if (b.corps || u.corps) b.corps = (u.f === G.player && !G.aiOnly && u.corps && corpsById(u.corps)) ? u.corps : 0;      // 군단의 부대가 차지한 거점은 그 군단에 든다
@@ -3539,6 +3547,7 @@ function facSurrender(t, f) {
   itemsFall(t, f, -1);
   var c = facCities(f)[0] || facBases(f)[0];
   logMsg(facName(t) + '군이 ' + facName(f) + '군에 항복했다 — 거점 ' + nb + '곳 · 무장 ' + no + '명', c ? c.c : undefined, c ? c.r : undefined, t, 3);
+  chrEv('yield', t, f, G.factions[t].name);
   ev({ t: 'fallen', f: t, by: f, b: -1, free: 0, cap: 0, capBy: 0, yield: 1, bases: nb, offs: no });
   reindex();
   checkVictory();
@@ -4318,6 +4327,7 @@ function succeed(f, old, age, word) {
   function span(key, a) { return a[0] + omenRoll(key + '|v') / 100 * (a[1] - a[0]); }
   F.past = (F.past || []).concat([old.n]); F.pastD = (F.pastD || []).concat([old.dad || '']);
   while (F.pastD.length < F.past.length) F.pastD.unshift('');
+  chrEv('lord', f, old.n, h.n, word);
   F.lord = h.id; F.name = h.n; F.heir = -1;
   h.loy = 100; h.merit = Math.max(h.merit, 2000);
   if (!facAdv(f)) autoAdvisor(f);

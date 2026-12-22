@@ -49,11 +49,20 @@ with sync_playwright() as p:
     print('portrait keys all present', pg.evaluate('G.officers.every(function (o) { return !!POR_URL[o.por]; })'), '| zin on old units', pg.evaluate('G.units.map(function (u) { return u.zin; }).slice(0, 4)'))
     pg.screenshot(path=os.path.join(ROOT, 'shots4', 'd8_loaded_%s.png' % s0['page']))
     # 이어서 세 턴 진행(재생 포함) — 행군이 새 규칙(성역)으로 이어지는가
+    def hist():                                                # v0.44: 옛 판을 이어도 역사의 갈림길이 찾아온다 — 물으면 첫째 것을 고르고 뒷이야기를 닫는다
+        for _ in range(6):
+            pg.wait_for_timeout(1600)                              # 차례 첫머리의 물음은 0.6초쯤 뒤에 뜬다
+            if pg.evaluate("() => typeof FALLEN !== 'undefined' && !!FALLEN"): pg.evaluate('hideFallen()'); continue      # 고른 일로 한 세력이 사라졌다
+            if not pg.evaluate("() => typeof HISTV !== 'undefined' && !!HISTV"): return
+            q = pg.locator('#hist [data-k]')
+            if q.count(): print('  갈림길', pg.evaluate("() => document.querySelector('#hist h2') ? document.querySelector('#hist h2').textContent : ''")); q.first.tap(); pg.wait_for_timeout(900)
+            q = pg.locator('#hist [data-ok]')
+            if q.count(): q.first.tap(); pg.wait_for_timeout(700)
     for i in range(3):
-        pg.evaluate('UI.pspeed = 3; clearSel()'); pg.locator('#btnEnd').tap(); pg.wait_for_timeout(250)
-        if not pg.evaluate('!!UI.play'): pg.locator('#btnEnd').tap()
+        hist(); pg.evaluate('UI.pspeed = 3; clearSel()'); pg.locator('#btnEnd').tap(); pg.wait_for_timeout(250)
+        if not pg.evaluate('!!UI.play'): hist(); pg.evaluate('UI.pspeed = 3; clearSel()'); (None if pg.evaluate('!!UI.play') else pg.locator('#btnEnd').tap())
         t0 = time.time()
-        while pg.evaluate('!!UI.play') and time.time() - t0 < 150: pg.wait_for_timeout(100)
+        while pg.evaluate('!!UI.play') and time.time() - t0 < 150: pg.wait_for_timeout(100); pg.evaluate('() => { if (UI.play && UI.play.hold && UI.play.wake) UI.play.wake(); }')      # 누를 때까지 서 있는 소식(자사 · 목 …)은 누른다
         pg.wait_for_timeout(300); pg.evaluate('if (MODAL) closeDialog()')
         print('  turn +%d' % (i + 1), pg.evaluate('[dateStr(), G.over, UI.busy, JSON.stringify(facUnits(G.player).map(function (u) { return [u.c, u.r, u.dest, u.zin, zoneAt(u.c, u.r)]; })), facBases(G.player).map(function (b) { return b.n; }).join(",")]'))
     print('  log tail', pg.evaluate('G.log.slice(-7).map(function (e) { return e.d + " " + e.t; })'))
