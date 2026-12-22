@@ -37,10 +37,13 @@ console.log('① 능선 0.22', JSON.stringify(w1)); console.log('① 능선 0.21
 ok(/^v0\.(2[2-9]|[3-9]\d)/.test(w1.ver), '판 번호가 v0.22 이후 [' + w1.ver + ']');
 ok(w1.n === 149 && w1.bad === 0 && w1.onBase === 0, '능선의 변 149곳: 이웃한 두 칸 사이이고 양쪽에서 막혔다 · 거점 칸에 닿지 않는다');
 ok(w1.onPlot === 0 && w1.inZone === 0, '부지 칸에도, 성에서 2칸 안의 칸에도 닿지 않는다 (0.21: 부지에 닿은 변 ' + w0.onPlot + ' · 성역에 닿은 칸 ' + w0.inZone + ')');
-ok(w1.cut === 0 && w0.cut === 9 && w1.pairs === w0.pairs, '한 성의 이웃한 부지 ' + w1.pairs + '쌍 가운데 능선에 갈린 것이 없다 (0.21: ' + w0.cut + '쌍 — ' + Object.keys(w0.cutAt).join(' · ') + ')');
-ok(w1.edges === 76 && w1.hl.join() === '낙양 7,진류 12,허창 12' && w1.dg.join() === '무관 13,장안 17,홍농 10' && w1.yp.join() === '검각 14,천수 17,한중 7', '길의 그래프는 0.21 과 같다(허창 — 호로관 · 동관 — 무관 · 양평관 — 검각)');
+ok(w1.cut === 0 && w0.cut === 9 && w1.pairs >= w0.pairs, '한 성의 이웃한 부지 ' + w1.pairs + '쌍 가운데 능선에 갈린 것이 없다 (0.21: ' + w0.cut + '쌍 — ' + Object.keys(w0.cutAt).join(' · ') + ')');
+ok(w1.edges === 83 && w1.hl.join() === '낙양 7,진류 12,허창 12' && w1.dg.join() === '무관 13,장안 17,홍농 10' && w1.yp.join() === '검각 14,천수 17,한중 7', '길의 그래프는 0.21 과 같다(허창 — 호로관 · 동관 — 무관 · 양평관 — 검각)');
 const same = `return { t: MAPDATA.t, road: MAPDATA.road, bases: MAPDATA.bases.map(function (b) { return [b.n, b.k, b.c, b.r, b.sz]; }), plots: MAPDATA.plots, edges: MAPDATA.edges };`;
-ok(JSON.stringify(run(NEW, same)) === JSON.stringify(run(OLD, same)), '땅 · 길 · 거점 · 부지 · 길의 그래프는 0.21 과 같다(능선만 옮겼다)');
+// v0.45: 남쪽이 늘고(H 216 → 282) 거점 셋과 길 일곱이 뒤에 붙었다 — 앞의 것만 견준다. 칸은 물(호수 · 물길)이 되었거나 변경에서 열린 것만 다를 수 있다
+function same45(n, o) { var N = o.bases.length, k, bad = 0; if (JSON.stringify(n.bases.slice(0, N)) !== JSON.stringify(o.bases)) return false; for (k in o.plots) if (JSON.stringify(n.plots[k]) !== JSON.stringify(o.plots[k])) return false; if (o.edges && JSON.stringify(n.edges.slice(0, o.edges.length)) !== JSON.stringify(o.edges)) return false;
+  for (k = 0; k < o.t.length; k++) if (n.t[k] !== o.t[k] && 'sw'.indexOf(n.t[k]) < 0 && o.t[k] !== 'x') bad++; for (k = 0; k < o.road.length; k++) if (n.road[k] !== o.road[k]) { if (n.road[k] === '0' && n.t[k] !== 's') bad++; } return bad === 0; }
+ok(same45(run(NEW, same), run(OLD, same)), '땅 · 길 · 거점 · 부지 · 길의 그래프는 0.21 과 같다(능선만 옮겼다)');
 const GATES = `newGame(0, 7);
   var FOOT = { p: 3, f: 5, h: 5, d: 4 };
   function step(k) { var t = MAPDATA.t.charAt(k), rd = MAPDATA.road.charAt(k) === '1'; return t === 'w' ? (rd ? 4 : 8) : (rd ? 2 : FOOT[t]); }
@@ -150,9 +153,9 @@ NEW.__SAVES = saves;
 const mg = run(NEW, `var S = __SAVES, out = [];
   for (var i = 0; i < S.length; i++) {
     var raw = JSON.parse(S[i]), okk = deserialize(S[i]), x = { ok: !!okk, n: G.bases.length };
-    x.same = G.bases.every(function (g, k) { var r = raw.bases[k]; return g.n === r.n && g.owner === r.owner && g.troops === r.troops && g.dur === r.dur; });
+    x.same = G.bases.slice(0, raw.bases.length).every(function (g, k) { var r = raw.bases[k]; return g.n === r.n && g.owner === r.owner && g.troops === r.troops && g.dur === r.dur; });
     x.units = G.units.length === raw.units.length && G.units.every(function (u, k) { return u.c === raw.units[k].c && u.r === raw.units[k].r; });
-    x.facs = G.bases.every(function (g, k) { return g.plots.every(function (p, j) { var q = raw.bases[k].plots[j]; return (!!p.fac) === (!!q.fac) && (!p.fac || p.fac.t === q.fac.t); }); });
+    x.facs = G.bases.slice(0, raw.bases.length).every(function (g, k) { return g.plots.every(function (p, j) { var q = raw.bases[k].plots[j]; return (!!p.fac) === (!!q.fac) && (!p.fac || p.fac.t === q.fac.t); }); });
     x.nu = G.units.length; var s1 = serialize(); deserialize(s1); x.stable = serialize() === s1;
     var err = ''; G.aiOnly = true; try { for (var t = 0; t < 30 && !G.over; t++) endTurn(); } catch (e) { err = String(e && e.stack || e).slice(0, 300); } x.err = err; x.turn = G.turn;
     x.onBase = G.units.filter(function (u) { return BAT[K(u.c, u.r)] !== undefined; }).length;
@@ -160,7 +163,7 @@ const mg = run(NEW, `var S = __SAVES, out = [];
   }
   return out;`);
 mg.forEach((x, i) => console.log('⑤ 0.21 의 저장 ' + (i + 1), JSON.stringify(x)));
-ok(mg.length === 3 && mg.every(x => x.ok && x.n === 50 && x.same && x.units && x.facs && x.stable), '세 판 모두 그대로 열린다(거점 · 시설 · 부대의 자리) · 저장 → 열기가 같다');
+ok(mg.length === 3 && mg.every(x => x.ok && x.n === 53 && x.same && x.units && x.facs && x.stable), '세 판 모두 그대로 열린다(거점 · 시설 · 부대의 자리) · 저장 → 열기가 같다');
 ok(mg.every(x => !x.err && x.onBase === 0), '연 판을 AI 끼리 30턴 더: 탈 없음' + mg.map(x => x.err).join(''));
 
 console.log('\nv22: ' + pass + ' passed, ' + fail + ' failed');

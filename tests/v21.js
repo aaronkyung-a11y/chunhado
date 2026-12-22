@@ -34,13 +34,16 @@ console.log('① 능선', JSON.stringify(w1));
 ok(/^v0\.(2[1-9]|[3-9]\d)/.test(w1.ver), '판 번호가 v0.21 이후 [' + w1.ver + ']');
 ok(w0.walls === 0 && w1.n === 149 && w1.bad === 0 && w1.far === 0 && w1.nb === 0, '능선의 변 149곳: 서로 이웃한 두 칸 사이이고 양쪽에서 이웃이 아니다');      // v0.22: 부지와 성역을 피해 다시 세웠다(0.21 은 143곳 — tests/v22.js)
 ok(w1.onBase === 0, '거점 칸에 닿은 능선은 없다(성 둘레의 여섯 칸은 늘 드나든다)');
-ok(w1.edges === 76 && w0.edges === 76, '길의 수는 76 그대로');
+ok(w1.edges === 83 && w0.edges === 76, '길의 수는 76(v0.45: 남쪽 일곱을 더해 83)');
 ok(w1.hl.join() === '낙양 7,진류 12,허창 12' && w1.ly.indexOf('허창 18') < 0 && w1.hc.indexOf('호로관 12') >= 0, '허창 — 낙양 길은 호로관을 지난다: ' + w1.hl.join(' · '));
 ok(w1.dg.join() === '무관 13,장안 17,홍농 10' && w1.ca.indexOf('무관 29') < 0 && w1.mg.join() === '동관 13,완 21', '장안 — 무관 길은 동관을 지난다: ' + w1.dg.join(' · '));
 ok(w1.yp.join() === '검각 14,천수 17,한중 7' && w1.hz.indexOf('검각 22') < 0 && w1.gg.join() === '양평관 14,자동 8', '한중 — 검각 길은 양평관을 지난다: ' + w1.yp.join(' · '));
 const same = run(NEW, `return { t: MAPDATA.t, road: MAPDATA.road, bases: MAPDATA.bases.map(function (b) { return [b.n, b.k, b.c, b.r, b.sz]; }), plots: MAPDATA.plots };`);
 const sameO = run(OLD, `return { t: MAPDATA.t, road: MAPDATA.road, bases: MAPDATA.bases.map(function (b) { return [b.n, b.k, b.c, b.r, b.sz]; }), plots: MAPDATA.plots };`);
-ok(JSON.stringify(same) === JSON.stringify(sameO), '땅 · 길의 칸 · 거점 · 부지는 0.20 과 같다(칸은 바꾸지 않았다)');
+// v0.45: 남쪽이 늘고(H 216 → 282) 거점 셋과 길 일곱이 뒤에 붙었다 — 앞의 것만 견준다. 칸은 물(호수 · 물길)이 되었거나 변경에서 열린 것만 다를 수 있다
+function same45(n, o) { var N = o.bases.length, k, bad = 0; if (JSON.stringify(n.bases.slice(0, N)) !== JSON.stringify(o.bases)) return false; for (k in o.plots) if (JSON.stringify(n.plots[k]) !== JSON.stringify(o.plots[k])) return false; if (o.edges && JSON.stringify(n.edges.slice(0, o.edges.length)) !== JSON.stringify(o.edges)) return false;
+  for (k = 0; k < o.t.length; k++) if (n.t[k] !== o.t[k] && 'sw'.indexOf(n.t[k]) < 0 && o.t[k] !== 'x') bad++; for (k = 0; k < o.road.length; k++) if (n.road[k] !== o.road[k]) { if (n.road[k] === '0' && n.t[k] !== 's') bad++; } return bad === 0; }
+ok(same45(same, sameO), '땅 · 길의 칸 · 거점 · 부지는 0.20 과 같다(칸은 바꾸지 않았다)');
 
 /* ② 관문마다 */
 const g2 = run(NEW, `newGame(0, 7);
@@ -114,7 +117,7 @@ NEW.__SAVES = saves;
 const mg = run(NEW, `var S = __SAVES, out = [];
   for (var i = 0; i < S.length; i++) {
     var raw = JSON.parse(S[i]), okk = deserialize(S[i]), x = { ok: !!okk, n: G.bases.length };
-    x.same = G.bases.every(function (g, k) { var r = raw.bases[k]; return g.n === r.n && g.owner === r.owner && g.troops === r.troops && g.dur === r.dur; });
+    x.same = G.bases.slice(0, raw.bases.length).every(function (g, k) { var r = raw.bases[k]; return g.n === r.n && g.owner === r.owner && g.troops === r.troops && g.dur === r.dur; });
     x.units = G.units.length === raw.units.length && G.units.every(function (u, k) { return u.c === raw.units[k].c && u.r === raw.units[k].r; });
     x.nu = G.units.length; var s1 = serialize(); deserialize(s1); x.stable = serialize() === s1;
     var err = ''; G.aiOnly = true; try { for (var t = 0; t < 30 && !G.over; t++) endTurn(); } catch (e) { err = String(e && e.stack || e).slice(0, 300); } x.err = err; x.turn = G.turn;
@@ -123,7 +126,7 @@ const mg = run(NEW, `var S = __SAVES, out = [];
   }
   return out;`);
 mg.forEach((x, i) => console.log('④ 0.20 의 저장 ' + (i + 1), JSON.stringify(x)));
-ok(mg.length === 3 && mg.every(x => x.ok && x.n === 50 && x.same && x.units && x.stable), '세 판 모두 그대로 열린다(거점 · 부대의 자리) · 저장 → 열기가 같다');
+ok(mg.length === 3 && mg.every(x => x.ok && x.n === 53 && x.same && x.units && x.stable), '세 판 모두 그대로 열린다(거점 · 부대의 자리) · 저장 → 열기가 같다');
 ok(mg.every(x => !x.err && x.onBase === 0), '연 판을 AI 끼리 30턴 더: 탈 없음' + mg.map(x => x.err).join(''));
 
 /* ⑤ 충성 100 · 등용 */

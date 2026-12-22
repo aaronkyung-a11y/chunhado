@@ -135,7 +135,7 @@ function run(N) {
     for (var q = 0; q < 4000; q++) { Dd.troops = D24; A.done = false; sum += unitAttack0(A, { kind: 'unit', u: Dd, c: Dd.c, r: Dd.r }).dmg; A.troops = 9000; }
     chk('강 위의 부대: 기대 피해에 −30% 가 들어 있다', Math.abs(ex.dealt / (land * (critNormal(A, Dd) ? 1.3 : 1)) - 0.7) < 1e-6, (ex.dealt / land).toFixed(3));
     chk('강 위의 부대: 기대 피해 = 실제 평균', Math.abs(sum / 4000 - ex.dealt) < ex.dealt * 0.015 + 3, (sum / 4000).toFixed(1) + ' / ' + ex.dealt.toFixed(1));
-    chk('v0.9 의 예상(estUU)은 강 위에서 실제보다 컸다', estUU(A, Dd, 1, false) > sum / 4000 * 1.3, estUU(A, Dd, 1, false).toFixed(0) + ' vs ' + (sum / 4000).toFixed(0));
+    chk('AI 의 예상(estUU)도 물 위에서 실제와 맞는다(v0.45 — 그 전에는 실제보다 컸다)', Math.abs(estUU(A, Dd, 1, false) * (critNormal(A, Dd) ? 1.3 : 1) / (sum / 4000) - 1) < 0.35, estUU(A, Dd, 1, false).toFixed(0) + ' vs ' + (sum / 4000).toFixed(0));
     ROWS.push('강 위의 장합 → 유비: 실제 평균 ' + (sum / 4000).toFixed(0) + ' · 기대(attackExpect) ' + ex.dealt.toFixed(0) + ' · v0.9 의 예상(estUU) ' + estUU(A, Dd, 1, false).toFixed(0));
   } else ROWS.push('강 옆 빈 평지를 찾지 못해 강 위 확인은 건너뜀');
   park(St);

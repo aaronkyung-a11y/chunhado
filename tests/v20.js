@@ -1,6 +1,6 @@
 // v0.20 — 규칙 시험: 홍농(새 거점) · 옛 저장에 거점 덧붙이기 · 부대의 참모(싸움터의 조언).   OLD=build/logs/v020/src0191 node tests/v20.js
 //   ① 새 판: 홍농은 49번(맨 뒤), 이각의 둘째 성, 함곡관 — 홍농 — 동관으로 이어진다. 앞선 거점의 번호 · 자리 · 부지는 0.19.1 과 같다.
-//   ② 옛 저장(0.19.1 의 규칙으로 만든 판)을 열면: 거점이 50곳이 되고, 홍농의 주인은 장안을 쥔 세력(없으면 빈 성), 그 칸에 서 있던 부대는 옆으로 비킨다.
+//   ② 옛 저장(0.19.1 의 규칙으로 만든 판)을 열면: 거점이 53곳이 되고(홍농 · 교주의 셋), 홍농의 주인은 장안을 쥔 세력(없으면 빈 성), 그 칸에 서 있던 부대는 옆으로 비킨다.
 //      연 판은 저장 → 열기를 되풀이해도 같고, AI 끼리 20턴을 더 돌려도 탈이 없다.
 //   ③ 참모: 부장 가운데 지력 · 통솔이 높은 사람(없으면 주장). 조언의 맞을 확률은 참모의 지력, 추천을 바르게 짚을 확률 · 예상 피해가 벌어지는 폭은 통솔(과 지력).
 const fs = require('fs'), vm = require('vm'), path = require('path');
@@ -20,7 +20,7 @@ function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg);
 const SHAPE = `return { ver: typeof GAME_VERSION === 'string' ? GAME_VERSION : '', n: MAPDATA.bases.length, bases: MAPDATA.bases.map(function (b) { return [b.n, b.k, b.c, b.r, b.sz]; }), plots: MAPDATA.bases.map(function (b) { return JSON.stringify(MAPDATA.plots[b.n] || []); }), edges: MAPDATA.edges.length };`;
 const sN = run(NEW, SHAPE), sO = run(OLD, SHAPE);
 ok(/^v0\.(2\d|[3-9]\d)/.test(sN.ver), '판 번호가 v0.20 이후 [' + sN.ver + ']');
-ok(sO.n === 49 && sN.n === 50 && sN.bases[49][0] === '홍농' && sN.bases[49][1] === 'city', '거점 49 → 50, 맨 뒤가 홍농: ' + JSON.stringify(sN.bases[49]));
+ok(sO.n === 49 && sN.n === 53 && sN.bases[49][0] === '홍농' && sN.bases[49][1] === 'city', '거점 49 → 50(v0.45: 53), 쉰째가 홍농: ' + JSON.stringify(sN.bases[49]));
 ok(JSON.stringify(sN.bases.slice(0, 49)) === JSON.stringify(sO.bases) && JSON.stringify(sN.plots.slice(0, 49)) === JSON.stringify(sO.plots), '앞선 49곳의 이름 · 자리 · 부지는 0.19.1 과 같다');
 const g1 = run(NEW, `newGame(15, 3); var b = G.bases[baseByName('홍농')], hg = G.bases[baseByName('함곡관')], dg = G.bases[baseByName('동관')];
   return { id: b.id, owner: b.owner, f: G.factions[b.owner] ? G.factions[b.owner].name : '', troops: b.troops, plots: b.plots.length, facs: b.plots.filter(function (p) { return p.fac && p.fac.done; }).map(function (p) { return p.fac.t; }),
@@ -52,7 +52,7 @@ const M = `function shape() { return JSON.stringify(G.bases.map(function (b) { r
     x.onBase = G.units.filter(function (u) { return BAT[K(u.c, u.r)] !== undefined; }).length; x.units = G.units.length; x.rawUnits = raw.units.length;
     x.moved = raw.units.filter(function (u) { return u.c === 112 && u.r === 100; }).map(function (u) { var v = UMAP[u.id]; return v ? [v.c, v.r, hdist(v.c, v.r, 112, 100), UAT[K(v.c, v.r)] === v] : null; });
     x.log = G.log.filter(function (l) { return String(l.text || l.t || '').indexOf('홍농') >= 0; }).length;
-    var s1 = serialize(); deserialize(s1); x.stable = serialize() === s1 && G.bases.length === 50;
+    var s1 = serialize(); deserialize(s1); x.stable = serialize() === s1 && G.bases.length === 53;
     var err = ''; G.aiOnly = true; try { for (var t = 0; t < 20 && !G.over; t++) endTurn(); } catch (e) { err = String(e && e.stack || e).slice(0, 300); } x.err = err; x.turn = G.turn;
     out.push(x);
   }
@@ -60,7 +60,7 @@ const M = `function shape() { return JSON.stringify(G.bases.map(function (b) { r
 NEW.__SAVES = saves;
 const mg = run(NEW, M);
 mg.forEach((x, i) => console.log('② 옛 저장 ' + (i + 1), JSON.stringify(x)));
-ok(mg.every(x => x.ok && x.rawN === 49 && x.n === 50 && x.same), '옛 저장 네 판: 열리고, 거점이 50곳이 되고, 앞선 49곳은 그대로');
+ok(mg.every(x => x.ok && x.rawN === 49 && x.n === 53 && x.same), '옛 저장 네 판: 열리고, 거점이 53곳이 되고(홍농 · 교주의 셋), 앞선 49곳은 그대로');
 ok(mg.every(x => x.b && x.b[0] === '홍농' && x.b[1] === 49 && x.b[4] === 10 && x.b[6] && x.b[7]), '덧붙은 거점은 홍농(49번 · 부지 10곳 · 내구 가득)');
 ok(mg.slice(0, 3).every(x => x.b[2] === x.ca && x.ca >= 0 && x.b[3] === 4000 && x.b[5] === 3), '주인 = 장안을 쥔 세력 · 병력 4,000 · 시설 셋');
 ok(mg[3].ca === -1 && mg[3].b[2] === -1 && mg[3].b[3] === 0 && mg[3].b[5] === 0, '장안이 빈 성이면 홍농도 빈 성(병력 0 · 시설 없음)');

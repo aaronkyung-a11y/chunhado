@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.44';
+var GAME_VERSION = 'v0.45';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -17,10 +17,22 @@ var UNIT_TYPES = {
   trans:   { name: '수송대', g: '수', cls: 'trans', mp: 18, atk: 0.30, def: 0.50, range: 1, weapon: null,    siege: 0.2, vsBase: 0.2 }
 };
 var COMBAT_TYPES = ['sword', 'spear', 'halberd', 'bow', 'cav', 'ram'];
+/* ---------- 수군(v0.45 — 95) ----------
+   coast 바다는 뭍에서 이만큼의 칸까지 · step 물에서 물로 한 칸 · in/inRoad 배에 오르기(나루) · out/outRoad 내리기 · heavy 누선 · 기병 · 충차는 물에서 한 칸에 이만큼 더
+   portR 물이 이 안이면 나루가 있는 도시 · portMin 그 물이 이만큼은 이어져야(못은 아니다) · toLand 배에서 뭍의 적을 · tower 누선이 뭍의 적을 · fromLand 뭍에서 물 위의 적을(맞붙어) · trans 수송대의 배
+   fire 물 위의 불에 입는 피해의 곱 · spread 곁의 배로 옮겨 붙을 확률(%) · fireP 배에 지르는 화계의 성공률 덧셈 · aiRoute AI 가 큰 배를 태우는 물길의 길이(칸) */
+var NAVY_K = { coast: 6, step: 1, 'in': 5, inRoad: 2, out: 2, outRoad: 1, heavy: 1, portR: 2, portMin: 30, toLand: 0.75, tower: 0.95, fromLand: 0.8, trans: 0.5, fire: 1.5, spread: 35, fireP: 10, aiRoute: 5, aiFar: 30, counter: 1.15 };
+var SHIPS = {
+  s1: { name: '주가', han: '走舸', atk: 0.80, def: 0.80, range: 1, siege: 0.4, vsBase: 0.6, beats: 's2', desc: '작고 빠른 배. 어느 부대나 물에 들면 저절로 탄다' },
+  s2: { name: '몽충', han: '蒙衝', atk: 1.02, def: 1.00, range: 1, siege: 0.6, vsBase: 0.7, beats: 's3', desc: '소가죽을 씌운 빠른 싸움배. 들이받아 누선의 배허리를 뚫는다' },
+  s3: { name: '누선', han: '樓船', atk: 1.12, def: 1.22, range: 2, siege: 1.2, vsBase: 1.0, beats: 's1', desc: '삼층 누각의 큰 배. 느리지만 두 칸 밖까지 쏘고 성도 친다' }
+};
+/* 수군 적성: 여기 없는 이름은 C. 자료가 있는 사람(강동 · 형주의 수군)은 이름으로, 나머지는 어디서 살았는가로 매겼다 — 강가의 사람 B · 북쪽 뭍의 사람 D */
+var NAVY_APT = {}; [['S', '감녕 주유'], ['A', '관우 손소 손책 정보 황개 한당 여범 태사자 하제 동습 채모 장윤 문빙 황조 능조 주태 장흠 진무 여몽 서성 반장 육손 능통 주환 주연 정봉 전종 손환 손견 여대 육항 유찬'], ['B', '장료 유비 장비 진도 조운 주치 손정 오경 손분 유요 장영 번능 우미 설례 허소 시의 엄백호 엄여 허공 추타 전동 왕랑 우번 주흔 유표 괴량 괴월 왕위 이적 한숭 부손 왕찬 채중 채화 이엄 곽준 소비 진취 황충 유반 한현 오의 장소 장굉 화흠 좌자 사마휘 우길 고옹 만총 노숙 대교 제갈근 감택 위연 형도영 김선 손권 관평 사마의 서서 방통 유파 제갈량 마량 유봉 마속 서곤 오국태 채부인 교현 손익 소교 원씨 보즐 반준 뇌서 최주평 번씨 서씨 보연사 서모 손상향 오찬 부동 한기 손교 설종 왕쌍 손노반 조무 유기 유종 낙통 주거 장온 제갈각 손등 손준 손침 육개 주이 손휴 손호 사섭 사일 사무 사휘 오거'], ['D', '조조 하후돈 하후연 조인 조홍 악진 이전 전위 순욱 정욱 우금 모개 사환 조순 여포 고순 진궁 송헌 위속 후성 성렴 초선 장막 학맹 조성 원소 전풍 저수 심배 봉기 곽도 순심 신평 진림 허유 안량 문추 장합 고람 국의 순우경 원담 장의거 한맹 여광 여상 고간 마연 장개 원희 견초 신비 공손찬 전예 엄강 공손속 단경 전해 관정 추단 공손도 공손강 유의 공손공 공손모 장양 동소 설홍 휴고 등룡 이각 곽사 장제 번조 가후 장수 이몽 왕방 양봉 한섬 서황 이별 호봉 이감 호진 동승 단외 종요 호거아 마등 마초 방덕 마철 마휴 한수 성공영 염행 양추 후선 성의 정은 장연 황보숭 주준 전주 선우보 관녕 병원 왕렬 장세평 답돈 순유 곽가 가규 미형 한호 진군 여령기 조범 유도 원상 조비 조창 학소 곽회 양수 여건 필심 변씨 엄씨 최염 유씨 추정 추씨 마운록 마완 채염 조아 당희 복황후 조휴 장기 두기 두습 조엄 양부 왕릉 견씨 노육 곽여왕 조진 온회 고유 조앙 저곡 유정 왕이 사마부 하후상 서막 유방 장춘화 윤봉 손자 포훈 가비능 장기영 신헌영 조식 왕창 하후패 하후덕 왕숙 철리길 월길 하후무 조절 진태 호준 관구검 동탁 장각 장보 장량 장만성 파재 정원지 등무 하진 노식 왕윤 정원 한복 유우 유대 공주 교모 포신 왕광 장초 화웅 이유 서영 우보 동민 이숙 채옹 반봉 경무 조예 사마랑 주령 양습 조상 하후현 사마사 사마소 종회 석포 가충 양호 두예 손례 공손연']].forEach(function (x) { x[1].split(' ').forEach(function (n) { NAVY_APT[n] = x[0]; }); });
 var APT_IDX = { spear: 0, halberd: 1, bow: 2, cav: 3, ram: 4 };
-var APT_MUL = { C: 0.85, B: 0.95, A: 1.05, S: 1.15 };
-var APT_RANK = { C: 0, B: 1, A: 2, S: 3 };
-var WEAPON_NAMES = { spear: '창', halberd: '극', bow: '노', horse: '군마', ram: '충차' };
+var APT_MUL = { D: 0.72, C: 0.85, B: 0.95, A: 1.05, S: 1.15 };      // v0.45: D 는 수군 적성에만 있다
+var APT_RANK = { D: -1, C: 0, B: 1, A: 2, S: 3 };
+var WEAPON_NAMES = { spear: '창', halberd: '극', bow: '노', horse: '군마', ram: '충차', s2: '몽충', s3: '누선' };
 
 /* 병과 상성: COMPAT[공격][방어] */
 var COMPAT = {
@@ -38,7 +50,7 @@ var ZONE_R = 2;
 var TERRAIN_NAME = { p: '평지', f: '숲', h: '구릉', d: '황무지', w: '강', m: '산', s: '바다', x: '변경' };
 var TERRAIN_DESC = {
   p: '이동이 쉽다. 기병이 평지의 적을 치면 +10%, 기병 전법은 10% 더 세고 잘 통한다(+5).', f: '이동이 느리다(기병은 더 느리다). 받는 피해 -15%(화살은 -15% 더). 기병은 -15%, 기병 전법은 덜 통한다(-10).', h: '이동이 느리다(기병은 더 느리다). 받는 피해 -15%. 기병은 -15%.',
-  d: '조금 느리다.', w: '건너는 데 이동력이 많이 든다. 물 위에서는 공격 -30%, 받는 피해 +20%. 기병 전법은 쓸 수 없다.', m: '지나갈 수 없다.', s: '지나갈 수 없다.', x: '지나갈 수 없다.'
+  d: '조금 느리다.', w: '배를 타고 다닌다. 배에 오르고 내리는 데 이동력이 들지만, 타고 나면 큰길의 두 배로 빠르다. 물 위에서는 병과가 아니라 배와 수군 적성으로 싸운다.', m: '지나갈 수 없다.', s: '배로 다닌다. 바다는 뭍에서 여섯 칸 안까지만 나갈 수 있다.', x: '지나갈 수 없다.'
 };
 /* 지형이 싸움에 미치는 값(v0.15)
    ELEV_K: 높이 한 단(지도 높이 0.1) 차이에 피해 ±step, max 단까지
@@ -107,7 +119,7 @@ var DIFF_ORDER = ['easy', 'normal', 'hard'];
    yield* 항복: 달마다 · 도시 yieldCities 개 아래 · 병력이 yieldRatio 배 넘는 이웃에게 · yieldP % */
 var RIVAL_K = { ratio: 1.1, drop: 0.85, preyTurns: 12, score: 25, need: 0.8, reach: 42, ap: 50, apFree: 6, apCity: 8, apMax: 230, yieldCities: 1, yieldRatio: 4, yieldP: 10, lean: 15, rest: 5, ripe: 72, early: 1.2, war: 12, meek: 0.75, meekMax: 7, meekTop: 9, lone: 0.35, me: { easy: 144, normal: 72, hard: 0 } };
 /* 군주의 야심: 클수록 비등한 상대에게도 덤비고, 빼앗은 뒤 덜 쉰다. meek 아래면 먼저 싸움을 걸지 않는다(빈 성은 차지하고, war 턴 안에 저를 친 세력에게는 갚는다), 빈 성은 도시 meekMax 개까지, 갚는 싸움도 meekTop 개까지만 한다. 표에 없으면 AMB_DEF */
-var AMB_DEF = 0.85, AMB = { '조조': 1.3, '손책': 1.3, '원소': 1.25, '손견': 1.2, '여포': 1.2, '사마의': 1.2, '유비': 1.15, '마초': 1.15, '동탁': 1.1, '공손찬': 1.1, '장각': 1.1, '조비': 1.1, '원술': 1, '조예': 1, '유선': 1, '손권': 1, '공손연': 1,
+var AMB_DEF = 0.85, AMB = { '사섭': 0.4, '조조': 1.3, '손책': 1.3, '원소': 1.25, '손견': 1.2, '여포': 1.2, '사마의': 1.2, '유비': 1.15, '마초': 1.15, '동탁': 1.1, '공손찬': 1.1, '장각': 1.1, '조비': 1.1, '원술': 1, '조예': 1, '유선': 1, '손권': 1, '공손연': 1,
   '원담': 0.9, '원상': 0.9, '이각': 0.9, '곽사': 0.9, '공손도': 0.9, '장수': 0.9, '마등': 0.8, '공손강': 0.8, '유언': 0.75, '하진': 0.7, '정원': 0.7, '엄백호': 0.7, '장로': 0.65, '유표': 0.6, '도겸': 0.6, '유요': 0.6, '장양': 0.6, '유대': 0.6, '유기': 0.6, '공손공': 0.6, '유장': 0.55, '공융': 0.5, '왕랑': 0.5, '한복': 0.5, '유우': 0.5, '공주': 0.5, '유종': 0.4 };
 /* 다른 세력의 무장 등용(v0.9). 성공률 = base + (담당 매력−50)×cha + (담당 정치−50)×pol + (내 군주 매력 − 그쪽 군주 매력)×lord − (대상 충성−loy0)×loyK
    + 논객 talker + 대상이 내 군주와 인연이면 bond.  0~max%.  충성이 wall 이상이거나 제 주군과 인연이 있으면 0.
@@ -154,7 +166,7 @@ var BASE_FOOD = { L: 4000, M: 2900, S: 2000 };
 var FOOD_K = { per: 20, save: 40 };      // v0.41: 열흘에 먹는 병량 = 병력 ÷ per(둔전이 있으면 ÷ save) — 셈은 core.js 의 foodPer 한 곳에서만 한다
 var DEPUTY_K = 0.5;                      // v0.41(82): 부대의 공격 · 방어에서 '부대에서 가장 높은 사람'의 몫(나머지는 주장). 0.40 까지 0.3
 var DEPLOY_FOOD = [9, 18, 27, 36];      // 출진할 때 고르는 군량(턴 수): 90 · 180 · 270 · 360일분(v0.11 — 전에는 60~240일분)
-var COST = { draft: 200, patrol: 60, produce: 200, ram: 400, ramInv: 200, reward: 60, merge: 100 };   // merge 는 레벨마다
+var COST = { draft: 200, patrol: 60, produce: 200, ram: 400, ramInv: 200, s2: 400, s3: 800, reward: 60, merge: 100 };   // merge 는 레벨마다
 /* 시설 */
 var FAC = {
   market:   { name: '시장',   g: '시', color: '#c9972b', cost: 140, build: 300, desc: '매월 금 수입 +' + MARKET_INC[1] + ' (Lv2 ' + MARKET_INC[2] + ', Lv3 ' + MARKET_INC[3] + ')' },
@@ -162,13 +174,13 @@ var FAC = {
   barracks: { name: '병영',   g: '병', color: '#a04a3a', cost: 200, build: 400, desc: '징병 가능. 레벨이 오르면 징병량 증가' },
   smithy:   { name: '대장간', g: '야', color: '#5d6d7e', cost: 200, build: 400, desc: '창·극·노 생산. 레벨이 오르면 생산량 증가' },
   stable:   { name: '마구간', g: '마', color: '#8e6b3e', cost: 200, build: 400, desc: '군마 생산' },
-  workshop: { name: '공방',   g: '공', color: '#6c5b7b', cost: 270, build: 500, desc: '충차 생산', noLv: true },      // noLv(v0.18): 레벨이 없는 시설 — 레벨이 효과에 쓰이지 않는다
+  workshop: { name: '공방',   g: '공', color: '#6c5b7b', cost: 270, build: 500, desc: '충차 생산 · 물가의 도시에서는 배(몽충 · 누선)도 만든다', noLv: true },      // noLv(v0.18): 레벨이 없는 시설 — 레벨이 효과에 쓰이지 않는다
   mint:     { name: '조폐',   g: '폐', color: '#d4b04a', cost: 200, build: 400, desc: '인접한 시장의 수입 +50%', noLv: true },
   granary:  { name: '곡창',   g: '곡', color: '#9bb04a', cost: 200, build: 400, desc: '인접한 농장의 수입 +50%', noLv: true }
 };
 var FAC_ORDER = ['market', 'farm', 'barracks', 'smithy', 'stable', 'workshop', 'mint', 'granary'];
 var BASES_OLD = 49;                                         // v0.20: 0.19.1 까지의 거점 수(옛 저장은 이만큼만 가지고 있다)
-var BASE_GROW = { '홍농': '장안' };                          // 옛 저장에 덧붙일 때의 주인: 이 성을 쥔 세력(없으면 빈 성)
+var BASE_GROW = { '홍농': '장안', '창오': '영릉', '남해': '계양', '교지': '계양' };                          // 옛 저장에 덧붙일 때의 주인: 이 성을 쥔 세력(없으면 빈 성)
 var MAX_DUR = { L: 3000, M: 2400, S: 1800, G: 2200 };
 var DUR_HEAL = { wait: 2, pct: 4 };      // v0.21 성의 내구: 맞지 않은 지 wait 턴이 지나면 턴마다 최대 내구의 pct % 씩 돌아온다
 var FAC_HP = 800;
@@ -230,6 +242,12 @@ var TACTICS = {
     { id: 'dolgyeok', name: '축출', han: '逐出', tag: '밀어내고 전진', cost: 10, mult: 1.25, push: 1, follow: true, need: 'C', noRiver: true, great: { push: 2 }, fx: '적을 한 칸 밀어내고 그 자리로 전진', gfx: '두 칸 밀어내며 전진', desc: '적을 밀어내고 그 자리로 전진한다. 대성공이면 두 칸.' },
     { id: 'dolpa',    name: '관진', han: '貫陣', tag: '뚫고 지나감 · 반격 없음', cost: 15, mult: 1.1, pass: true, noCounter: true, need: 'B', noRiver: true, great: { moraleDmg: 15 }, fx: '적을 뚫고 반대편으로. 반격을 받지 않는다', gfx: '적 기력 -15', desc: '적을 뚫고 반대편으로 빠져나간다. 반격을 받지 않는다. 대성공이면 적 기력 -15.' },
     { id: 'doljin',   name: '유린', han: '蹂躪', tag: '두 칸 밀고 혼란', cost: 20, mult: 1.5, push: 2, follow: true, confuse: 0.2, need: 'A', noRiver: true, great: { confuse: 0.5 }, fx: '두 칸 밀어내며 전진. 혼란(기본 20%)', gfx: '혼란 확률이 기본 50%로', desc: '적을 두 칸 밀어내며 큰 피해. 혼란(기본 20%, 상대의 지력·통솔이 높으면 낮아진다). 대성공이면 기본 50%.' }
+  ],
+  /* v0.45 배의 전법: 병과가 무엇이든 배를 탄 동안에는 이 셋을 쓴다(적성도 수군 적성). ship = 이 배들만 */
+  ship: [
+    { id: 'hwaseon',   name: '화선', han: '火船', tag: '불붙은 배를 보냄', cost: 15, mult: 0.85, fire: true, need: 'C', great: { fireT: 3, moraleDmg: 15 }, fx: '적의 배에 불(20일). 곁에 붙은 배로 옮겨 붙기 쉽다', gfx: '불이 30일 타고 적 기력 -15', desc: '마른 짚과 기름을 실은 배를 적진에 보낸다. 물 위의 불은 곁의 배로 잘 옮겨 붙는다.' },
+    { id: 'chunggak',  name: '충각', han: '衝角', tag: '들이받아 밀어냄', cost: 15, mult: 1.3, push: 1, confuse: 0.2, need: 'B', ship: ['s2', 's3'], great: { push: 2, confuse: 0.45 }, fx: '적의 배를 한 칸 밀어내고 흔든다. 뒤가 막혀 있으면 피해 +20%', gfx: '두 칸 밀어내고 더 크게 흔든다', desc: '뱃머리로 적의 옆구리를 들이받는다. 몽충과 누선만 쓸 수 있다.' },
+    { id: 'jeophyeon', name: '접현', han: '接舷', tag: '건너가 배를 빼앗음', cost: 20, mult: 1.2, board: 0.25, moraleDmg: 10, need: 'A', great: { board: 0.4, moraleDmg: 20 }, fx: '준 피해의 25%만큼 병사를 얻고 적 기력 -10. 적을 무너뜨리면 그 배를 빼앗는다', gfx: '40%를 얻고 적 기력 -20', desc: '갈고리를 걸고 적의 배로 건너가 싸운다.' }
   ]
 };
 /* 옛 이름 → id (v0.17 까지의 저장에 남은 지난 열흘의 기록을 다시 보여 줄 때) */
@@ -237,7 +255,7 @@ var TACTIC_OLD = { '돌출': 'dolchul', '나선첨': 'naseon', '이단첨': 'ida
 var TACTIC_BY_ID = {};
 (function () { for (var k in TACTICS) TACTICS[k].forEach(function (t) { TACTIC_BY_ID[t.id] = t; }); })();
 function tacIdOf(res) { return res && res.kind === 'tactic' ? (res.tacId || TACTIC_OLD[res.tac] || '') : ''; }
-var TACTIC_RATE = { C: 55, B: 63, A: 71, S: 80 };   // 전법 성공률의 바탕(병과 적성). v0.7: 65/72/80/88 — 그때는 상대를 보지 않았다
+var TACTIC_RATE = { D: 47, C: 55, B: 63, A: 71, S: 80 };   // 전법 성공률의 바탕(병과 적성). v0.7: 65/72/80/88 — 그때는 상대를 보지 않았다
 /* 전법의 숫자(보통 공격의 피해 = 1, 보통 공격이 받는 반격 = 0.55)
    okCounter: 성공했을 때 받는 반격 · failDmg: 실패했을 때 주는 피해 · failCounter: 실패했을 때 받는 반격 · crit: 대성공 배수(critGod: 궁신·기신)
    stat: 무장 항의 기울기 — (내 부대 최고 무력×0.6 + 주장 통솔×0.4 − 상대 부대 최고 통솔) × stat, statLo ~ statHi
@@ -379,8 +397,8 @@ var FIRE_K = { pass: 100, passM: 1, stop: 200, mp: 2, keep: 100 };
 var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 100, siteMax: 1, haul: 600, haulKeep: 1500, cheer: 45, towerP: 60, towerNear: 4, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
 var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, campHp: 400, towerHp: 600, towerRange: 2, towerDmg: [140, 220], baseGap: 3, towerGap: 4, build: [[90, 0], [75, 1], [60, 2], [0, 3]], siteHp: 0.4, towerPath: 40 };
 /* v0.41(88) 주(州): 도시 → 주. 관문은 가장 가까운 도시의 것을 따른다(zhouAt). 옛 열세 주 가운데 지도에 있는 열둘 + 익주에서 남중을 떼었다 */
-var ZHOU = { si: '사예', yu: '예주', yan: '연주', ji: '기주', you: '유주', bing: '병주', qing: '청주', xu: '서주', liang: '양주(涼)', yi: '익주', nan: '남중', jing: '형주', yang: '양주(揚)' };
-var ZHOU_OF = { '낙양': 'si', '장안': 'si', '홍농': 'si', '허창': 'yu', '여남': 'yu', '진류': 'yan', '복양': 'yan', '업': 'ji', '남피': 'ji', '계': 'you', '북평': 'you', '양평': 'you', '진양': 'bing',
+var ZHOU = { jiao: '교주', si: '사예', yu: '예주', yan: '연주', ji: '기주', you: '유주', bing: '병주', qing: '청주', xu: '서주', liang: '양주(涼)', yi: '익주', nan: '남중', jing: '형주', yang: '양주(揚)' };
+var ZHOU_OF = { '교지': 'jiao', '남해': 'jiao', '창오': 'jiao', '낙양': 'si', '장안': 'si', '홍농': 'si', '허창': 'yu', '여남': 'yu', '진류': 'yan', '복양': 'yan', '업': 'ji', '남피': 'ji', '계': 'you', '북평': 'you', '양평': 'you', '진양': 'bing',
   '북해': 'qing', '평원': 'qing', '하비': 'xu', '소패': 'xu', '안정': 'liang', '천수': 'liang', '무위': 'liang', '한중': 'yi', '자동': 'yi', '강주': 'yi', '영안': 'yi', '성도': 'yi', '건녕': 'nan', '운남': 'nan',
   '상용': 'jing', '완': 'jing', '신야': 'jing', '양양': 'jing', '강릉': 'jing', '강하': 'jing', '장사': 'jing', '무릉': 'jing', '계양': 'jing', '영릉': 'jing', '수춘': 'yang', '여강': 'yang', '건업': 'yang', '오': 'yang', '회계': 'yang', '시상': 'yang' };
 var SEASONS = ['봄', '여름', '가을', '겨울'];

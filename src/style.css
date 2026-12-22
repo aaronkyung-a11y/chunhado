@@ -587,7 +587,7 @@ details.more .rules { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line
 .ap5 span { display: inline-flex; align-items: baseline; gap: 2px; }
 .ap5 i { font-style: normal; }
 .ap5 b { font-weight: 700; color: var(--ink-2); }
-.ap5 b.S { color: var(--seal); font-weight: 800; } .ap5 b.A { color: var(--ochre); } .ap5 b.C { color: var(--dim); font-weight: 400; }
+.ap5 b.S { color: var(--seal); font-weight: 800; } .ap5 b.A { color: var(--ochre); } .ap5 b.C, .ap5 b.D { color: var(--dim); font-weight: 400; } .ap5 b.D { opacity: .62; }
 .ap5 span.on { box-shadow: inset 0 -2px 0 var(--seal); }
 .ap5 span.on i { color: var(--ink); font-weight: 700; }
 .note.aptn { margin: 0 0 8px; }
@@ -1450,3 +1450,13 @@ details.more.tiem { margin: -2px 0 8px; border-top: 0; } details.more.tiem > sum
 .hs-e li::before { content: '· '; color: var(--seal); font-weight: 900; }
 #hist .btn { min-width: 132px; }
 @media (max-height: 700px) { .hs-pic { max-height: 32vh; } .hs-t { font-size: 14px; line-height: 1.58; } #hist h2 { font-size: 23px; margin-bottom: 5px; } .hs-opts button { padding: 9px 11px; } }
+
+/* v0.45 수군 */
+.apt { gap: 5px; } .apt .D b { color: var(--dim); opacity: .7; }
+.opts.ship3 { grid-template-columns: repeat(3, 1fr); } .opts.ship3 .opt b { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.terrl b.nv.S { color: var(--seal); } .terrl b.nv.A { color: var(--ochre); } .terrl b.nv.D { color: var(--dim); }
+.terrl .ico { display: inline-block; vertical-align: -3px; margin-right: 2px; }
+#mini { height: 118px; }
+.row .ap5 { gap: 7px; } .tr .c-2 .ap5 { gap: 5px; }
+.dlg-b.rct .ap5 { grid-template-columns: 30px 30px 30px 30px 42px 30px; } .srt.rth .rth2 button { width: 30px; } .srt.rth .rth2 button:nth-of-type(5) { width: 42px; } .srt.rth .rth2 button.rth-x { width: auto; }
+@media (max-width: 380px) { .row .ap5 { gap: 4px; font-size: 11px; } .row .st5 { gap: 4px; font-size: 11.5px; } }

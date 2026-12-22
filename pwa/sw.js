@@ -133,11 +133,16 @@ function font(e, req, keep) {
     });
   });
 }
+var tileSet = '';
+function tileTidy(c, url) {                                  // v0.45: 지도가 바뀌면 옛 조각(다른 지문의 폴더)은 다시 쓰이지 않는다 — 한 번만 치운다
+  var m = /\/tiles\/(t4-[0-9a-f]+)\//.exec(url); if (!m || tileSet === m[1]) return; tileSet = m[1];
+  c.keys().then(function (ks) { ks.forEach(function (k) { if (k.url.indexOf('/tiles/' + tileSet + '/') < 0) c.delete(k); }); });
+}
 function tile(req) {                                         // 조각: 저장해 둔 것이 있으면 그것, 없으면 받아서 저장
   return caches.open(TILE).then(function (c) {
     return c.match(req).then(function (hit) {
       if (hit) return hit;
-      return fetch(req).then(function (r) { if (r && r.ok) c.put(req, r.clone()); return r; });
+      return fetch(req).then(function (r) { if (r && r.ok) { c.put(req, r.clone()); tileTidy(c, req.url); } return r; });
     });
   });
 }

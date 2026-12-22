@@ -212,11 +212,11 @@ function hiInit() {
   for (i = 0; i < HI_SLOTS; i++) HT.slot.push({ key: '', k: 0, to: 0 });
   U.hiF.value.set(C.m / 2 / C.w, C.m / 2 / C.h);                    // 가장자리 16점에 걸쳐 스민다(겹침 32점의 절반 — 이웃 조각과 맞닿는 곳에서는 두 조각이 다 온전하다)
 }
-function hiRect(key, v) { var C = HT.C, a = key.split('_'), du = 1 / C.nx, dv = 1 / C.ny, mu = C.m / C.W, mv = C.m / C.H; return v.set(+a[0] * du - mu, +a[1] * dv - mv, 1 / (du + 2 * mu), 1 / (dv + 2 * mv)); }
+function hiRect(key, v) { var C = HT.C, a = key.split('_'), du = 1 / C.nx, dv = C.th ? C.th / C.H : 1 / C.ny, mu = C.m / C.W, mv = C.m / C.H; return v.set(+a[0] * du - mu, +a[1] * dv - mv, 1 / (du + 2 * mu), 1 / (dv + 2 * mv)); }
 function hiWant() {                                                  // 지금 보이는 땅에 걸친 조각 가운데 화면 가운데에 가까운 넷
   if (cam.z < HI_Z || CW < 60 || CH < 60) return [];
   var C = HT.C, D = camDist(), hw = D * K3 * (CW / CH) / 2 * 1.15, hd = D * K3 / 2 / Math.max(0.4, Math.sin(camPitch()));
-  var x0 = cam.x - hw, x1 = cam.x + hw, y0 = cam.y - hd * 1.5, y1 = cam.y + hd * 0.9, tw = MAP3D.WX / C.nx, th = MAP3D.WZ / C.ny, out = [], i, j;
+  var x0 = cam.x - hw, x1 = cam.x + hw, y0 = cam.y - hd * 1.5, y1 = cam.y + hd * 0.9, tw = MAP3D.WX / C.nx, th = C.th ? MAP3D.WZ * C.th / C.H : MAP3D.WZ / C.ny, out = [], i, j;      // v0.45: 마지막 줄은 지도 아래로 넘친다
   for (j = Math.max(0, Math.floor(y0 / th)); j <= Math.min(C.ny - 1, Math.floor(y1 / th)); j++)
     for (i = Math.max(0, Math.floor(x0 / tw)); i <= Math.min(C.nx - 1, Math.floor(x1 / tw)); i++) {
       var dx = (i + 0.5) * tw - cam.x, dy = (j + 0.5) * th - (cam.y - hd * 0.2);
@@ -425,7 +425,7 @@ function init3d() {
   R3 = { renderer: renderer, scene: scene, cam: camera, bases: [], units: {}, facs: {}, fires: {}, works: {}, bhold: {}, fhold: {}, whold: {}, labelK: 0, pitch: -1, billboard: true, ready: false, loading: 0, labelCache: {} };
   // 헥스 자료 텍스처
   var st = new Uint8Array(NHEX * 4), i;
-  for (i = 0; i < NHEX; i++) { var t = TCH[i]; st[i * 4] = (t === 120 || t === 115 || t === 109) ? 0 : 255; st[i * 4 + 3] = 255; }
+  for (i = 0; i < NHEX; i++) { var t = TCH[i]; st[i * 4] = (t === 120 || t === 109 || (t === 115 && !WTR[i])) ? 0 : 255; st[i * 4 + 3] = 255; }
   R3.stTex = new THREE.DataTexture(st, W, H); R3.stTex.magFilter = R3.stTex.minFilter = THREE.NearestFilter; R3.stTex.needsUpdate = true;
   R3.ovData = new Uint8Array(NHEX * 4);
   R3.ovTex = new THREE.DataTexture(R3.ovData, W, H); R3.ovTex.magFilter = R3.ovTex.minFilter = THREE.NearestFilter; R3.ovTex.needsUpdate = true;
@@ -491,6 +491,21 @@ function roadBrush() {                                    // 붓 자국 한 토�
   var t = cvTex(c); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
   return t;
 }
+/* v0.45: 그 자리가 호수 · 바다의 칸인가(물에 잠긴 길은 긋지 않는다) */
+function lakeAt(x, z) {
+  var r0 = Math.round((z - 1) / 1.5), b = -1, bd = 1e9;
+  for (var r = r0 - 1; r <= r0 + 1; r++) { var c0 = Math.round((x - SQ3 / 2) / SQ3 - 0.5 * (r & 1)); for (var c = c0 - 1; c <= c0 + 1; c++) { if (!inMap(c, r)) continue; var p = hexCenter(c, r), d = (p[0] - x) * (p[0] - x) + (p[1] - z) * (p[1] - z); if (d < bd) { bd = d; b = K(c, r); } } }
+  return b >= 0 && WTR[b] === 2;
+}
+/* 나루: 물가의 도시마다 가장 가까운 물 칸에 하나(성 쪽으로 조금 당겨 세운다) */
+function buildDocks() {
+  PORT.forEach(function (k, i) {
+    if (k < 0) return;
+    var b = MAPDATA.bases[i], p = hexCenter(k % W, (k - k % W) / W), q = hexCenter(b.c, b.r), x = p[0] + (q[0] - p[0]) * 0.22, z = p[1] + (q[1] - p[1]) * 0.22, sp = spriteObj('dock', 1.25, 1.9);
+    if (q[0] < p[0]) setSprite(sp, 'dock', 1.25, true);
+    sp.position.set(x, groundY(x, z), z); R3.objs.add(sp); (R3.docks = R3.docks || []).push(sp);
+  });
+}
 function buildRoads() {
   var pos = [], uvs = [], idx = [], n = 0, w = 0.088;
   MAP3D.roads.forEach(function (f, fi) {
@@ -502,7 +517,7 @@ function buildRoads() {
       if (i) { var dx0 = x - f[2 * i - 2], dz0 = z - f[2 * i - 1]; run += Math.sqrt(dx0 * dx0 + dz0 * dz0); }
       uvs.push(run * 0.62, 0, run * 0.62, 1);
       pos.push(x + px, y, z + pz, x - px, y, z - pz); n += 2;
-      if (i) idx.push(base + 2 * i - 2, base + 2 * i - 1, base + 2 * i, base + 2 * i - 1, base + 2 * i + 1, base + 2 * i);
+      if (i && !lakeAt((x + f[2 * i - 2]) / 2, (z + f[2 * i - 1]) / 2)) idx.push(base + 2 * i - 2, base + 2 * i - 1, base + 2 * i, base + 2 * i - 1, base + 2 * i + 1, base + 2 * i);
     }
   });
   var g = new THREE.BufferGeometry();
@@ -674,7 +689,13 @@ function loadAssets() {
   if (typeof TITLE_IMG === 'string' && TITLE_IMG) $('title').style.backgroundImage = 'url(' + TITLE_IMG + ')';      // v0.18: 만든 판에서는 CSS 에 들어 있다(첫 화면부터 그려지게 — tools/build.py)
   if (typeof HANJI_IMG === 'string') document.documentElement.style.setProperty('--hanji', 'url(' + HANJI_IMG + ')');
   function img(src, done) { var im = new Image(); R3.loading++; im.onload = function () { done(im); R3.loading--; if (!R3.loading) { R3.ready = true; requestDraw(); } }; im.onerror = function () { R3.loading--; }; im.src = src; }
-  img(URL.createObjectURL(b64blob(TERRAIN_B64, 'image/jpeg')), function (im) {
+  function ground(done) {                                                // v0.45: 아티팩트 판은 바탕 그림을 따로 받는다(페이지 하나는 16MiB 까지) — 못 받으면 세 번까지 다시, 그래도 안 되면 바탕 없이 연다
+    if (typeof TERRAIN_URL !== 'string') { img(URL.createObjectURL(b64blob(TERRAIN_B64, 'image/jpeg')), done); return; }
+    var n = 0; R3.loading++;
+    function fin(im) { if (im) done(im); R3.loading--; if (!R3.loading) { R3.ready = true; requestDraw(); } }
+    (function go() { var im = new Image(); im.onload = function () { fin(im); }; im.onerror = function () { if (++n < 3) setTimeout(go, 700 * n); else fin(null); }; im.src = TERRAIN_URL + (n ? '?r=' + n : ''); })();
+  }
+  ground(function (im) {
     var t = new THREE.Texture(im); t.flipY = false; t.anisotropy = Math.min(8, R3.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
     R3.tmat.uniforms.map.value = t; R3.tmat.uniforms.mapN.value.set(im.width, im.height);
   });
@@ -1001,8 +1022,10 @@ function siteUrl(t) {
 var SOL_WASH = 0.5, UNIT_DIM = 0.52;                              // 행동을 마친 내 부대: 병사는 종이 빛으로 절반 바래고(SOL_WASH), 묶음 그림 o.sp 는 0.52 로 비친다(UNIT_DIM — 0.28 까지의 값)
 var SOL_H = 0.60, SOL_PX = 140, SOL_FRONT = 0.10, SOL_TEX = {}, SOL_T = { value: 0 }, SOL_GEO = null, _solM = null, _solO = [];
 var SOL_N = { cav: [2.6, 2, 24], ram: [2.2, 2, 16], trans: [2.0, 2, 14], _: [3.8, 2, 36] };      // 병사 수 = 곱 × √(병력 ÷ 1000) — [곱, 적어도, 많아도]. 1천 4명 · 1만 12명 · 7만 32명(기병은 3 · 8 · 22기)
+var SHIP_LOOK = { ship1: { k: 0.78, per: 3000, max: 4 }, ship2: { k: 0.92, per: 6000, max: 3 }, ship3: { k: 1.0, per: 15000, max: 2 } };      // v0.45: 크기 · 병력 얼마에 한 척 · 많아도
+var SHIP_AT = [[], [[0, 0]], [[-0.42, -0.26], [0.36, 0.04]], [[0.42, -0.30], [-0.46, -0.16], [0.12, 0.10]], [[0.46, -0.36], [-0.42, -0.28], [0.42, 0.06], [-0.44, 0.12]], [[0.44, -0.40], [-0.44, -0.34], [0.02, -0.12], [0.50, 0.08], [-0.44, 0.12]]];
 var SOL_GAP = { cav: [0.40, 0.30], _: [0.25, 0.21] };                                          // 앞뒤 · 좌우 사이(지도 단위 — 칸의 반지름이 1)
-var SOL_WALK = { cav: [7.5, 0.07], ram: [5, 0.03], trans: [6, 0.045, 1, 0.05], _: [6.6, 0.055, 1, 0.075] };        // 걷는 그림을 바꾸는 빠르기(초당) · 위아래로 흔들리는 크기 · v0.41(87): 1 = 선 그림을 사이에 넣는 네 박자 · 좌우로 기우는 각(라디안)
+var SOL_WALK = { cav: [7.5, 0.07], ram: [5, 0.03], trans: [6, 0.045, 1, 0.05], ship: [2.2, 0.03, 1, 0.045], _: [6.6, 0.055, 1, 0.075] };        // 걷는 그림을 바꾸는 빠르기(초당) · 위아래로 흔들리는 크기 · v0.41(87): 1 = 선 그림을 사이에 넣는 네 박자 · 좌우로 기우는 각(라디안)
 function solCount(type, troops) { var K0 = SOL_N[type] || SOL_N._; return clamp(Math.round(K0[0] * Math.sqrt(Math.max(0, troops) / 1000)), K0[1], K0[2]); }
 function solVehicles(type, troops) { return (type === 'ram' || type === 'trans') ? (troops <= 3000 ? 1 : (troops <= 10000 ? 2 : 3)) : 0; }
 var SOL_VS = [
@@ -1045,6 +1068,7 @@ function solSlots(o, form) {
   return out;
 }
 function solSlots0(o, form) {
+  if (o.sol.ship) return SHIP_AT[Math.min(5, o.sol.n)].map(function (p) { return [p[0] * (o.face < 0 ? -1 : 1), p[1]]; });      // v0.45: 배의 자리
   var S = o.sol, type = S.type, n = S.n, G2 = SOL_GAP[type] || SOL_GAP._, loose = clamp(1.6 - n / 40, 1, 1.5), dx = G2[0] * loose, dz = G2[1] * loose, out = [], i, face = o.face < 0 ? -1 : 1;
   function jit(i2, a) { return (hash2(S.seed + i2 * 13, a) - 0.5) * 0.06; }
   if (S.nv) {                                                // 충차 · 수송대: 사람은 수레의 뒤와 앞쪽(카메라 쪽) 옆에 두 줄로 — 수레를 먼저 그리므로 수레 뒤(먼 쪽)에는 세우지 않는다
@@ -1110,19 +1134,27 @@ function solDrop(o) {
   o.sol = null;
 }
 /* 부대의 병사들을 세운다(병과 · 병사 수가 그대로면 아무것도 하지 않는다) */
+/* 지금 그리는 자리가 물인가 — 움직이는 동안에는 지나는 칸(o.fxWet), 서 있으면 그 칸 */
+function solWet(o, u) { return o.fxWet !== undefined ? o.fxWet : afloat(u); }
+function solWetStep(o, id, k) { var w = WTR[k] > 0, u = UMAP[id]; if (!u || o.fxWet === w) return; o.fxWet = w; solBuild(o, u); solSync(o); solWalk(o, true); }
 function solBuild(o, u) {
   if (typeof SOLDIERS === 'undefined') return;
-  var type = u.type, tkS = typeof techTop === 'function' ? techTop(u.f, type) : null /* v0.31: 기술 연구로 바뀐 병종의 그림 */, name = (tkS && SOLDIERS[tkS.sol]) ? tkS.sol : (SOLDIERS[type] ? type : 'sword'), n = solCount(type, u.troops), nv = SOLDIERS[name + '_v'] ? solVehicles(type, u.troops) : 0, key = name + '|' + n + '|' + nv, i;
+  var type = u.type, tkS = typeof techTop === 'function' ? techTop(u.f, type) : null /* v0.31: 기술 연구로 바뀐 병종의 그림 */, name = (tkS && SOLDIERS[tkS.sol]) ? tkS.sol : (SOLDIERS[type] ? type : 'sword'), n = solCount(type, u.troops), nv = SOLDIERS[name + '_v'] ? solVehicles(type, u.troops) : 0, key, i, ship = '';
+  if (solWet(o, u)) {                                                  // v0.45: 물 위에서는 배
+    ship = 'ship' + (u.type === 'trans' ? '1' : shipKey(u).charAt(1)); if (SOLDIERS[ship]) { var SL = SHIP_LOOK[ship]; name = ship; type = 'ship'; nv = 0; n = clamp(Math.ceil(u.troops / SL.per), 1, SL.max); } else ship = '';
+  }
+  key = name + '|' + n + '|' + nv;
   if (o.sol && o.sol.key === key) return;
   var old = o.sol, form = old ? old.form : 'march', dir = old ? old.dir : null, walk = old && !old.morphing ? old.mat.uniforms.uWalk.value : 0, frame = old ? old.mat.uniforms.uFrame.value : 0;      // 대형을 바꾸던 중이었으면(그 걸음은 옛 메시의 것) 새 메시는 곧바로 새 대형에 선다
   solDrop(o);
   if (!SOL_GEO) { SOL_GEO = new THREE.PlaneGeometry(1, 1); SOL_GEO.translate(0, 0.5, 0); }
-  var S = o.sol = { key: key, type: type, name: name, n: n, nv: nv, seed: (u.id * 7919) % 100003, form: form, dir: dir, pos: null, info: [], face: 1, morph: 0 };
+  var S = o.sol = { ship: ship, key: key, type: type, name: name, n: n, nv: nv, seed: (u.id * 7919) % 100003, form: form, dir: dir, pos: null, info: [], face: 1, morph: 0 };
   var g = SOL_GEO.clone(); S.attr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('sInfo', S.attr);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2.6);
   S.mat = solMat(name, type); S.mat.uniforms.uWalk.value = walk; S.mat.uniforms.uFrame.value = frame;
   S.mesh = new THREE.InstancedMesh(g, S.mat, n); S.mesh.renderOrder = 3;
-  for (i = 0; i < n; i++) S.info.push([hash2(S.seed + i, 3) * (type === 'cav' ? 1 : 0.2), 0.96 + 0.08 * hash2(S.seed + i, 4), 0.93 + 0.07 * hash2(S.seed + i, 5)]);
+  if (ship) for (i = 0; i < n; i++) S.info.push([hash2(S.seed + i, 3) * 4, SHIP_LOOK[ship].k * (n > 1 ? 0.94 : 1) * (0.98 + 0.04 * hash2(S.seed + i, 4)), 0.97 + 0.03 * hash2(S.seed + i, 5)]);
+  else for (i = 0; i < n; i++) S.info.push([hash2(S.seed + i, 3) * (type === 'cav' ? 1 : 0.2), 0.96 + 0.08 * hash2(S.seed + i, 4), 0.93 + 0.07 * hash2(S.seed + i, 5)]);
   if (nv) {
     var gv = SOL_GEO.clone(), av = new Float32Array(nv * 4); for (i = 0; i < nv; i++) { av[i * 4] = hash2(S.seed + i, 7); av[i * 4 + 1] = 1; av[i * 4 + 2] = 1; }
     gv.setAttribute('sInfo', new THREE.InstancedBufferAttribute(av, 4)); gv.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2.6);
@@ -1134,7 +1166,7 @@ function solBuild(o, u) {
   S.pos = solSlots(o, form); solWrite(o);
   var back = 0; for (i = 0; i < n; i++) back = Math.max(back, -S.pos[i][1]);
   o.sp.visible = false;
-  o.sp.userData.solTop = Math.max(SOL_H * (type === 'cav' ? 1.5 : 1.1) + back * 0.62 + 0.12, nv ? 1.0 : 0);      // 머리 위의 딱지 · 고르는 네모가 병사들의 키에 맞게
+  o.sp.userData.solTop = ship ? SOLDIERS[ship].ch * SOL_H / SOL_PX * SHIP_LOOK[ship].k + back * 0.5 + 0.06 : Math.max(SOL_H * (type === 'cav' ? 1.5 : 1.1) + back * 0.62 + 0.12, nv ? 1.0 : 0);      // 머리 위의 딱지 · 고르는 네모가 병사들의 키에 맞게
   o.sp.userData.top = o.sp.userData.solTop;
   R3.billboard = true;                                       // 새 메시의 방향(땅에 눕힌 좌표)을 다음 그림에서 맞춘다
 }
@@ -1327,6 +1359,7 @@ function syncScene() {
   }
   for (fk2 in R3.fires) if (!G.fires[fk2]) { R3.objs.remove(R3.fires[fk2]); delete R3.fires[fk2]; }
   // v0.35(43): 진 · 망루
+  if (!R3.docks && TEX.dock) buildDocks();                           // v0.45
   var wsL = G.works || [], wseen = {};
   for (j = 0; j < wsL.length; j++) {
     var wk = wsL[j], wo = R3.works[wk.id], wh = R3.whold[wk.id], wsk = (wk.left > 0 || wh === 2) ? siteTexKey(wk.t, wk.left > 1 ? 0 : 1) : '', wsig = wk.f + '|' + wk.t + '|' + wk.c + '|' + wk.r + '|' + wsk;
@@ -1535,7 +1568,7 @@ function animMove(vis, from, path, done, slow) {
   var pts = [hexPos(from[0], from[1])], i, o = R3.units[vis.id];
   for (i = 0; i < path.length; i++) { var k = path[i], c = k % W; pts.push(hexPos(c, (k - c) / W)); }
   if (!o || !path.length) { if (o) { o.anim = false; o.sig = ''; } UI.hide = -1; if (done) done(); return; }
-  UI.busy = true; o.anim = true; o.g.visible = o.ring.visible = true; solWalk(o, true);
+  UI.busy = true; o.anim = true; o.g.visible = o.ring.visible = true; solWalk(o, true); solWetStep(o, vis.id, K(from[0], from[1]));
   var dur = Math.min(1500, 150 * path.length + 120) * (slow || 1), last = -1, hop = vis.type === 'cav' ? 0.16 : (vis.type === 'ram' || vis.type === 'trans' ? 0.04 : 0.10);
   var mtype = vis.type;
   if (!vis.type) { var uu = UMAP[vis.id]; if (uu) { mtype = uu.type; hop = uu.type === 'cav' ? 0.16 : (uu.type === 'ram' || uu.type === 'trans' ? 0.04 : 0.10); } }
@@ -1551,9 +1584,10 @@ function animMove(vis, from, path, done, slow) {
     var f = t * (pts.length - 1), i2 = Math.min(pts.length - 2, Math.floor(f)), w = f - i2, a = pts[i2], b = pts[i2 + 1];
     var x = a[0] + (b[0] - a[0]) * w, z = a[2] + (b[2] - a[2]) * w, y = groundY(x, z);
     o.g.position.set(x, y + (o.sol ? 0 : Math.abs(Math.sin(w * Math.PI * 2)) * hop), z); o.ring.position.set(x, y + 0.04, z);
-    if (i2 !== last) { last = i2; if (typeof fxDust === 'function') fxDust(a[0], a[1], a[2], 0.8); var nf_ = Math.abs(b[0] - a[0]) > 0.2 ? (b[0] < a[0] ? -1 : 1) : o.face; if (nf_ !== o.face) { o.face = nf_; setSprite(o.sp, o.sp.userData.key, UNIT_W, nf_ < 0); } }
+    if (o.fxWet !== undefined && w > 0.5) solWetStep(o, vis.id, path[i2]);      // v0.45: 물가를 넘으면 배로(뭍에 닿으면 다시 병사로)
+    if (i2 !== last) { last = i2; if (typeof fxDust === 'function' && !o.fxWet) fxDust(a[0], a[1], a[2], 0.8); var nf_ = Math.abs(b[0] - a[0]) > 0.2 ? (b[0] < a[0] ? -1 : 1) : o.face; if (nf_ !== o.face) { o.face = nf_; setSprite(o.sp, o.sp.userData.key, UNIT_W, nf_ < 0); } }
   }, function () {
-    var lastK = path[path.length - 1], lc = lastK % W; o.c = lc; o.r = (lastK - lc) / W; solWalk(o, false); if (o.sol) solWrite(o);
+    var lastK = path[path.length - 1], lc = lastK % W; o.c = lc; o.r = (lastK - lc) / W; delete o.fxWet; var uE = UMAP[vis.id]; if (uE) solBuild(o, uE); solWalk(o, false); if (o.sol) solWrite(o);
     o.anim = false; o.sig = ''; UI.hide = -1; UI.busy = !!UI.play; requestDraw(); if (done) done();
   });
 }

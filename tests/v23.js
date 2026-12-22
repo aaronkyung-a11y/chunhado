@@ -39,7 +39,7 @@ function inv() {                                   // 판이 어긋난 데가 �
 // ───────── A 명부 ─────────
 console.log('A 명부');
 const R = J('ROSTER'), LIFE = J('LIFE');
-ok(R.length === 508 && new Set(R.map(r => r.n)).size === R.length, '무장 ' + R.length + '명 · 이름이 겹치지 않는다');
+ok(R.length === 514 && new Set(R.map(r => r.n)).size === R.length, '무장 ' + R.length + '명 · 이름이 겹치지 않는다');
 ok(R.every(r => r.by > 100 && r.hd > r.by + 15 && r.dm >= 1 && r.dm <= 12), '태어난 해 · 죽은 해 · 달이 모두 있다');
 const badLife = R.filter(r => r.dy !== (r.k ? Math.max(r.hd + LIFE.add, r.by + LIFE.min) : r.hd));
 ok(badLife.length === 0, '수명: 병사 · 자연사는 역사의 해, 처형 · 전사는 max(+' + LIFE.add + '년, ' + LIFE.min + '세) — 어긋난 사람 ' + badLife.map(r => r.n).slice(0, 5).join(' '));
@@ -61,7 +61,7 @@ if (fs.existsSync(oldP)) {
     if (JSON.stringify(o[k]) !== JSON.stringify(n[k])) d++; }      // v0.24: 공용 초상을 쓰던 사람의 초상 열쇠만 바뀌었다(0.24 능력에 맞는 공용 초상 → 0.25 제 초상)
   for (const k of ['st', 'y', 'j', 'sk']) if ((k in n) !== (k in o)) d++; });
   ok(d === 0 && O.officers.length === 425, '194년 판: 예전 명부의 425명이 글자까지 같다(능력 · 세력 · 도시 · 등장 연도)');
-  ok(JSON.stringify(O.factions.map(f => [f.n, f.cities])) === JSON.stringify(S.factions.map(f => [f.n, f.cities])) && JSON.stringify(O.gates) === JSON.stringify(S.gates) && JSON.stringify(O.women) === JSON.stringify(S.women), '194년 판: 세력 · 땅 · 관문 · 여성 표가 같다');
+  ok(JSON.stringify(O.factions.map(f => [f.n, f.cities])) === JSON.stringify(S.factions.filter(f => f.n !== '사섭').map(f => [f.n, f.cities])) && JSON.stringify(O.gates) === JSON.stringify(S.gates) && JSON.stringify(O.women) === JSON.stringify(S.women), '194년 판: 세력 · 땅 · 관문 · 여성 표가 같다(v0.45: 맨 뒤의 사섭은 빼고)');
   const nw = S.officers.slice(425);
   console.log('   194년 판의 새 무장: 있음 ' + nw.filter(o => o.f >= 0).map(o => o.n).join('·') + ' · 재야 ' + nw.filter(o => o.st === 'free').map(o => o.n).join('·') + ' · 숨음 ' + nw.filter(o => o.st === 'hidden').length + ' · 죽음 ' + nw.filter(o => o.st === 'dead').length);
 } else console.log('   (build/roster.v0221.js 가 없어 예전 명부와의 대조는 건너뛴다)');
@@ -69,7 +69,7 @@ if (fs.existsSync(oldP)) {
 // ───────── B 시대 ─────────
 console.log('B 시대');
 const SC = J('scenarioList()');
-ok(SC.map(s => s.id).join() === '184,190,194,200,207,219,221,227,234' && SC.map(s => s.nf).join() === '10,20,19,9,9,4,4,4,4', '시대 아홉(v0.32: 221년 이릉대전을 더했다): ' + SC.map(s => s.year + ' ' + s.name + '(' + s.nf + ')').join(' · '));
+ok(SC.map(s => s.id).join() === '184,190,194,200,207,219,221,227,234' && SC.map(s => s.nf).join() === '10,21,20,10,10,4,4,4,4', '시대 아홉(v0.32: 221년 이릉대전을 더했다): ' + SC.map(s => s.year + ' ' + s.name + '(' + s.nf + ')').join(' · '));
 for (const s of SC) {
   const r = J(`(function () {
     newGame(0, 5, '${s.id}');
@@ -95,7 +95,7 @@ for (const s of SC) {
     out.gates = Object.keys(S.gates).filter(function (g) { var b = G.bases[baseByName(g)]; return !b || b.owner !== S.gates[g]; });
     return out;
   })()`);
-  ok(r.scen === s.id && r.y === s.year && r.m === 1 && r.d1 === s.year + '년 1월 상순' && r.n === 508, s.year + '년 ' + s.name + ': 판이 그 해 1월 상순에 시작한다');
+  ok(r.scen === s.id && r.y === s.year && r.m === 1 && r.d1 === s.year + '년 1월 상순' && r.n === 514, s.year + '년 ' + s.name + ': 판이 그 해 1월 상순에 시작한다');
   ok(r.bad.length === 0 && r.gates.length === 0 && r.inv.length === 0, s.year + '년: 군주 · 본거지 · 땅 · 관문 · 병력 · 무장의 자리 — ' + r.bad.concat(r.gates, r.inv).slice(0, 6).join(' | '));
   console.log('   ' + s.year + ' ' + s.name + ': 있음 ' + (r.cnt.active || 0) + ' · 숨음 ' + (r.cnt.hidden || 0) + ' · 재야 ' + (r.cnt.free || 0) + ' · 죽음 ' + (r.cnt.dead || 0));
 }
@@ -267,7 +267,7 @@ const f1 = J(`(function () {
   return out;
 })()`);
 console.log('   ' + f1.log.join(' / ') + ' · 수명이 지나 있던 사람 ' + f1.late + '명이 떠난 해: ' + JSON.stringify(f1.per));
-ok(f1.ok && f1.scen === '194' && f1.sy === 194 && f1.n === 508 && f1.life === 1 && f1.by && f1.fac && f1.sun === '손견/손견', '예전 저장: 194년 판으로 열리고, 무장이 508명으로 늘고, 생몰년 · 집안이 붙는다');
+ok(f1.ok && f1.scen === '194' && f1.sy === 194 && f1.n === 514 && f1.life === 1 && f1.by && f1.fac && f1.sun === '손견/손견', '예전 저장: 194년 판으로 열리고, 무장이 514명으로 늘고, 생몰년 · 집안이 붙는다');
 ok(f1.newDead >= 25 && f1.dz === 'dead' && f1.zl[0] === 'active' && f1.zl[1] === 0, '새 무장: 이미 죽은 사람은 죽은 채로(' + f1.newDead + '명) · 주령은 조조의 세력으로');
 ok(f1.late >= 5 && f1.lateOk && f1.none === 0 && Object.keys(f1.per).length >= 3 && f1.inv.length === 0, '이미 수명이 지난 ' + f1.late + '명은 한꺼번에 떠나지 않고 1 ~ ' + LIFE.old + '년에 걸쳐 떠난다');
 
@@ -315,7 +315,7 @@ const h1 = J(`(function () {
   return out;
 })()`);
 console.log('   ' + h1.note.join(' / ') + ' · 조조의 아이 ' + JSON.stringify(h1.cao) + ' · 두 글자 성 ' + h1.two.join(' ') + ' · 조조의 자식 ' + h1.caoKids.join(' '));
-ok(h1.pre.join() === 'hidden,207,222,유비,유비' && h1.note.length === 1 && /^207년 1월 상순 유비에게 아들 유선이 태어났다#1$/.test(h1.note[0]) && h1.kidsOff === 508, '명부의 아이: 유선은 207년에 태어났다고 알린다(수명을 꺼도) · 수명을 끈 판에서는 가상의 아이가 태어나지 않는다');
+ok(h1.pre.join() === 'hidden,207,222,유비,유비' && h1.note.length === 1 && /^207년 1월 상순 유비에게 아들 유선이 태어났다#1$/.test(h1.note[0]) && h1.kidsOff === 514, '명부의 아이: 유선은 207년에 태어났다고 알린다(수명을 꺼도) · 수명을 끈 판에서는 가상의 아이가 태어나지 않는다');
 ok(h1.debut.join() === 'active,true,혈연,100,유선', '222년에 유비의 세력으로 장성 — 혈연 · 충성 100 · 뒤를 이을 맨 앞 차례');
 ok(h1.made[0] === h1.made[1] && h1.made[2] === h1.made[0] && h1.made[0] > 100 && h1.made[3], '가상의 아이: 확률을 100%로 두면 벼슬하는 남자 무장(' + BIRTH_TXT() + ') ' + h1.made[1] + '명 모두에게서 · 판의 난수는 쓰지 않는다');
 ok(h1.dup.length === 0 && h1.bad.length === 0 && h1.noW, '이름이 겹치지 않고(아버지의 성 + 한 글자), 능력은 아버지를 닮고(±' + J('BIRTH.vr') + '), 숨은 채로 15년 뒤를 기다린다 — ' + h1.dup.concat(h1.bad).slice(0, 5).join(' '));

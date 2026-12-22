@@ -66,11 +66,11 @@ if (!only || only === 'A') {
     newGame(1, 3, '221'); G.aiOnly = true; var err = ''; try { for (var t = 0; t < 72 && !G.over; t++) endTurn(); } catch (e) { err = String(e && e.stack || e).slice(0, 300); }
     out.sim = { err: err, turn: G.turn, alive: G.factions.filter(function (F) { return F.alive; }).length, date: dateStr() };
     return out;`);
-  ok(a.list === '184:10 190:20 194:19 200:9 207:9 219:4 221:4 227:4 234:4', `시대 아홉: ${a.list}`);
-  ok(a.date === '221년 1월 상순' && a.scen === '221' && a.me === '유비' && a.fs.join(' ') === '조비:24:황제:황제 유비:7:황제:황제 손권:11:왕:왕 공손공:1:태수:', `221년: ${a.fs.join(' · ')}`);
+  ok(a.list === '184:10 190:21 194:20 200:10 207:10 219:4 221:4 227:4 234:4', `시대 아홉: ${a.list}`);
+  ok(a.date === '221년 1월 상순' && a.scen === '221' && a.me === '유비' && a.fs.join(' ') === '조비:24:황제:황제 유비:7:황제:황제 손권:14:왕:왕 공손공:1:태수:', `221년: ${a.fs.join(' · ')}`);
   ok(a.lordAt.join() === '낙양,성도,건업,양평' && a.han && a.jing && /양평관:1/.test(a.gates) && /검각:1/.test(a.gates) && /함곡관:0/.test(a.gates), `본거지 ${a.lordAt.join(' · ')} · 한중은 유비, 강릉은 손권 · 관문 ${a.gates}`);
   ok(a.who.zgl.join() === 'active,1,성도' && a.who.ls.join() === 'active,2,강릉' && a.who.zf.join() === 'active,1,자동' && a.who.zy.join() === 'active,1,강주' && a.who.smy.join() === 'active,0,낙양' && a.who.md.join() === 'active,0,상용', `자리: 제갈량 성도 · 육손 강릉 · 장비 자동 · 조운 강주 · 사마의 낙양 · 맹달 상용`);
-  ok(a.who.gy[0] === 'dead' && a.who.cc[0] === 'dead' && a.who.lm[0] === 'dead' && a.who.hz[0] === 'dead' && a.cnt.join() === '116,60,43,3', `세상을 떠난 사람(관우 · 조조 · 여몽 · 황충)은 나오지 않는다 · 무장 ${a.cnt.join(' / ')}`);
+  ok(a.who.gy[0] === 'dead' && a.who.cc[0] === 'dead' && a.who.lm[0] === 'dead' && a.who.hz[0] === 'dead' && a.cnt.join() === '116,60,47,3', `세상을 떠난 사람(관우 · 조조 · 여몽 · 황충)은 나오지 않는다 · 무장 ${a.cnt.join(' / ')}`);
   ok(a.items.seal === '조비' && a.items.ql === '@강릉' && a.items.zixiong === '유비', `보물: 옥새 ${a.items.seal} · 청룡언월도 ${a.items.ql} · 자웅일대검 ${a.items.zixiong}`);
   ok(a.t0 === '왕' && a.t3.join() === '3,왕' && a.t21[0] >= 20 && a.t21[1] === '황제' && a.gong === '태수' && a.rt === '황제,황제,왕,|221' && !a.f194[0] && a.f194[1] === '태수' && a.f227 === '황제,황제,왕,태수' && a.f234 === '황제,황제,황제,태수' && !a.sim.err && a.sim.turn === 73,
     `작위: 손권은 도시 3곳이 되어도 왕, 20곳이면 황제 · 저장해도 남는다 · 194년에는 없다 · 227년 ${a.f227} · 234년 ${a.f234} · AI 끼리 2년(${a.sim.date}, 남은 세력 ${a.sim.alive}) ${a.sim.err}`);
@@ -128,7 +128,7 @@ if (!only || only === 'C') {
     var far = null, best = 0; G.bases.forEach(function (x) { var d = hdist(u.c, u.r, x.c, x.r); if (x.kind !== 'gate' && d > best && d < 40) { best = d; far = x; } });
     var gk = null; nbrs(far.c, far.r).forEach(function (n) { if (gk === null && free(n[0], n[1])) gk = K(n[0], n[1]); });
     var path = marchPath(u, gk);
-    function mine(month, xun, mp0) { G.month = month; G.xun = xun; u.mp = mp0; var left = mp0, turns = 1, t = G.turn; for (var i = 0; i < path.length; i++) { var cc = path[i] % W, mc = moveCost(u, cc, (path[i] - cc) / W); if (mc > left) { turns++; t++; left = Math.round(12 * (seasonOf(turnMonth(t)) === 3 ? 0.85 : 1)); } left -= mc; } return turns; }
+    function mine(month, xun, mp0) { G.month = month; G.xun = xun; u.mp = mp0; var left = mp0, turns = 1, t = G.turn; for (var i = 0; i < path.length; i++) { var mc = stepCost(u, path, i); if (mc > left) { turns++; t++; left = Math.round(12 * (seasonOf(turnMonth(t)) === 3 ? 0.85 : 1)); } left -= mc; } return turns; }
     out.len = path ? path.length : 0;
     var r = {}; [[1, 0, 10], [2, 2, 10], [6, 0, 12], [11, 0, 12], [11, 2, 12]].forEach(function (q) { var w = mine(q[0], q[1], q[2]); G.month = q[0]; G.xun = q[1]; u.mp = q[2]; r[q[0] + '.' + q[1]] = [marchTurns(u, path), w]; });
     out.turns = r;

@@ -90,7 +90,7 @@ console.log('D 지도 그림 — 진 · 망루(62)');
 {
   const s = fs.readFileSync(path.join(root, 'sprites.js'), 'utf8'), S = JSON.parse(s.replace(/^var SPRITES\s*=\s*/, '').replace(/;\s*$/, ''));
   const keys = Object.keys(S), c = S.camp, t = S.tower;
-  ok(keys.length === 21 && keys.indexOf('camp') >= 0 && keys.indexOf('tower') >= 0 && keys.slice(0, 19).join(',') === 'city_L,city_M,city_S,gate,market,farm,barracks,smithy,stable,workshop,mint,granary,u_sword,u_spear,u_halberd,u_bow,u_cav,u_ram,u_trans', `지도 그림 21장 = 전의 19장 + 진 · 망루`);
+  ok(keys.length === 22 && keys.indexOf('camp') >= 0 && keys.indexOf('tower') >= 0 && keys.slice(0, 19).join(',') === 'city_L,city_M,city_S,gate,market,farm,barracks,smithy,stable,workshop,mint,granary,u_sword,u_spear,u_halberd,u_bow,u_cav,u_ram,u_trans', `지도 그림 22장 = 전의 19장 + 진 · 망루 + 나루(v0.45)`);
   ok(c && /^data:image\/webp;base64,/.test(c.u) && c.w === 520 && c.h > 300 && c.h < 440 && c.ay > 0.25 && c.ay < 0.45, `진: ${c.w}×${c.h} · 기준점 ${c.ay}(땅의 가운데) — 옆으로 넓은 그림`);
   ok(t && /^data:image\/webp;base64,/.test(t.u) && t.h === 600 && t.w > 260 && t.w < 400 && t.ay > 0.05 && t.ay < 0.2, `망루: ${t.w}×${t.h} · 기준점 ${t.ay}(발치) — 위로 긴 그림`);
   ok(c.u.length > 40000 && t.u.length > 30000, `그림의 크기(base64): 진 ${c.u.length.toLocaleString()}자 · 망루 ${t.u.length.toLocaleString()}자 — 선으로 그린 것이 아니라 그림이다`);

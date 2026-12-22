@@ -51,6 +51,31 @@ var MC = [new Uint8Array(NHEX), new Uint8Array(NHEX), new Uint8Array(NHEX)];
     });
   });
 })();
+/* ---------- 배로 다니는 물(v0.45) ---------- WTR: 1 = 강 · 2 = 호수와 바닷가(뭍에서 NAVY_K.coast 칸 안). MC 의 물 칸은 '물에서 물로' 드는 값이고, 오르내리는 몫은 navX 가 더한다 */
+var WTR = new Uint8Array(NHEX), WCOMP = new Int32Array(NHEX), WSIZE = [0];
+(function () {
+  var k, i, q = [], h = 0, D = new Int16Array(NHEX);
+  for (k = 0; k < NHEX; k++) if (TCH[k] === 119) WTR[k] = 1; else if (TCH[k] !== 115) q.push(k);      // w 강 · s 바다와 호수
+  while (h < q.length) { k = q[h++]; if (D[k] >= NAVY_K.coast) continue; for (i = 0; i < 6; i++) { var n = NBR[k * 6 + i]; if (n >= 0 && TCH[n] === 115 && !WTR[n]) { WTR[n] = 2; D[n] = D[k] + 1; q.push(n); } } }
+  for (k = 0; k < NHEX; k++) {
+    if (WTR[k]) for (i = 0; i < 3; i++) MC[i][k] = NAVY_K.step;
+    if (!WTR[k] || WCOMP[k]) continue;
+    var id = WSIZE.length, st = [k], sz = 0; WCOMP[k] = id;
+    while (st.length) { var p = st.pop(); sz++; for (i = 0; i < 6; i++) { var m = NBR[p * 6 + i]; if (m >= 0 && WTR[m] && !WCOMP[m]) { WCOMP[m] = id; st.push(m); } } }
+    WSIZE.push(sz);
+  }
+})();
+function wet(c, r) { return WTR[r * W + c] > 0; }
+function afloat(u) { return WTR[u.r * W + u.c] > 0; }                            // 배를 타고 있는가
+function shipKey(u) { return SHIPS[u.ship] ? u.ship : 's1'; }
+function shipOf(u) { return SHIPS[shipKey(u)]; }
+function waterName(k) { return TCH[k] === 119 ? (WNAME[k] || '강') : (WNAME[k] || (WTR[k] ? '바닷가' : '먼바다')); }
+var WNAME = {}; (function () { for (var n in (MAPDATA.wn || {})) MAPDATA.wn[n].forEach(function (k) { WNAME[k] = n; }); })();
+/* k0 에서 옆 칸 k1 로 갈 때 MC 에 더 드는 이동력: 배에 오르기 · 내리기 · 무거운 배와 말 · 수레 */
+function navX(u, k0, k1) {
+  if (WTR[k1]) return (WTR[k0] ? 0 : (RDB[k1] ? NAVY_K.inRoad : NAVY_K['in'])) + (u.ship === 's3' || clsIdx(u) ? NAVY_K.heavy : 0);
+  return WTR[k0] ? (RDB[k1] || BAT[k1] !== undefined ? NAVY_K.outRoad : NAVY_K.out) : 0;
+}
 function walled(k1, k2) { return WALLS[k1 * 65536 + k2] === 1; }                 // 두 칸 사이에 능선이 있는가
 /* 지나갈 수 있는 관문인가 — 제 세력의 관문만(v0.21) */
 function gateOpen(f, k) { var bi = BAT[k]; if (bi === undefined) return false; var b = G.bases[bi]; return b.kind === 'gate' && b.owner === f; }
@@ -141,10 +166,23 @@ function pick(arr) { return arr[Math.floor(rnd() * arr.length)]; }
   }
   for (i = 0; i < MAPDATA.edges.length; i++) {
     var e = MAPDATA.edges[i];
-    ADJ[e[0]].push({ to: e[1], len: e[2] });
-    ADJ[e[1]].push({ to: e[0], len: e[2] });
+    ADJ[e[0]].push(e[3] ? { to: e[1], len: e[2], sea: 1 } : { to: e[1], len: e[2] });      // v0.45: sea = 뱃길(길을 그리지 않는다)
+    ADJ[e[1]].push(e[3] ? { to: e[0], len: e[2], sea: 1 } : { to: e[0], len: e[2] });
   }
 })();
+/* 나루(v0.45): 도시마다 NAVY_K.portR 칸 안의 가장 가까운 물 칸(이어진 물이 NAVY_K.portMin 칸 넘는 것) — 없으면 -1. DOCK = 나루 그림이 서는 칸 */
+var PORT = MAPDATA.bases.map(function (b) {
+  if (b.k !== 'city') return -1;
+  var best = -1, bd = 1e9;
+  for (var r = Math.max(0, b.r - NAVY_K.portR); r <= Math.min(H - 1, b.r + NAVY_K.portR); r++) for (var cc = Math.max(0, b.c - NAVY_K.portR - 1); cc <= Math.min(W - 1, b.c + NAVY_K.portR + 1); cc++) {
+    var k = r * W + cc, dd = hdist(cc, r, b.c, b.r); if (dd < 1 || dd > NAVY_K.portR || !WTR[k] || WSIZE[WCOMP[k]] < NAVY_K.portMin) continue;
+    dd += (r < b.r ? 0.2 : 0) + Math.abs(cc - b.c) * 0.01; if (dd < bd) { bd = dd; best = k; }
+  }
+  return best;
+});
+function isPort(b) { return b.kind === 'city' && PORT[b.id] >= 0; }
+function sameWater(a, b) { return PORT[a.id] >= 0 && PORT[b.id] >= 0 && WCOMP[PORT[a.id]] === WCOMP[PORT[b.id]]; }
+function shipN(b, k) { return (b.w && b.w[k]) || 0; }
 /* 성역(城域): 성 둘레 ZONE_R 칸. 값 = 그 성의 번호, 성역 밖은 -1. 관문에는 성역이 없다.
    v0.8부터 이동을 막지 않는다(0.5~0.7에서는 경계를 넘으면 그 턴 이동이 끝났다) — 이름·고리 표시·긴장한 음악의 기준으로만 쓴다. */
 var ZONE = new Int16Array(NHEX);
@@ -227,7 +265,7 @@ function towerSpot(u) {
   G.bases.forEach(function (b) { if (b.owner >= 0 && b.owner !== u.f && !pactOn(u.f, b.owner) && hdist(u.c, u.r, b.c, b.r) <= 10) foes.push(b); });
   for (var i = 0; i < ns.length; i++) {
     var c = ns[i][0], r = ns[i][1], k = K(c, r), t = terr(c, r);
-    if (t === 'm' || t === 's' || t === 'x' || t === 'w' || UAT[k] || BAT[k] !== undefined || PAT[k] || WAT[k]) continue;
+    if (t === 'm' || t === 's' || t === 'x' || WTR[k] || UAT[k] || BAT[k] !== undefined || PAT[k] || WAT[k]) continue;
     if (workBaseGap(c, r) || mine.some(function (w) { return hdist(c, r, w.c, w.r) < WAR_K.towerGap; })) continue;
     var dd = 1e6 + i; foes.forEach(function (x) { dd = Math.min(dd, hdist(c, r, x.c, x.r) * 10 + i * 0.01); });
     if (dd < bd) { bd = dd; best = [c, r]; }
@@ -251,7 +289,7 @@ function warErr(u, kind) {                                            // 지금 
   var k = K(u.c, u.r);
   if (kind === 'camp' || kind === 'tower') {
     if (u.done) return '이미 행동을 마쳤습니다';
-    if (kind === 'camp') { if (WAT[k]) return '이미 ' + josa(workName(WAT[k]), '이가') + ' 있습니다'; if (terr(u.c, u.r) === 'w' || PAT[k] || BAT[k] !== undefined) return '여기에는 진을 칠 수 없습니다'; var gb = workBaseGap(u.c, u.r); if (gb) return gb.n + '에 너무 가깝습니다 — 성에서 ' + WAR_K.baseGap + '칸은 떨어져야 합니다'; }
+    if (kind === 'camp') { if (WAT[k]) return '이미 ' + josa(workName(WAT[k]), '이가') + ' 있습니다'; if (wet(u.c, u.r) || PAT[k] || BAT[k] !== undefined) return '여기에는 진을 칠 수 없습니다'; var gb = workBaseGap(u.c, u.r); if (gb) return gb.n + '에 너무 가깝습니다 — 성에서 ' + WAR_K.baseGap + '칸은 떨어져야 합니다'; }
     else if (!towerSpot(u)) {                                       // 까닭을 가려 말한다
       var gt = workBaseGap(u.c, u.r); if (gt && hdist(u.c, u.r, gt.c, gt.r) < WAR_K.baseGap - 1) return gt.n + '에 너무 가깝습니다 — 성에서 ' + WAR_K.baseGap + '칸은 떨어져야 합니다';
       if (worksOf(u.f, 'tower').some(function (w) { return hdist(u.c, u.r, w.c, w.r) < WAR_K.towerGap; })) return '우리 망루가 가깝습니다 — 망루끼리는 ' + WAR_K.towerGap + '칸을 띄웁니다';
@@ -301,8 +339,8 @@ function losBlocked(c1, r1, c2, r2) {
   for (var i = 0; i < a.length; i++) if (hdist(a[i][0], a[i][1], c2, r2) === 1) { n++; if (terr(a[i][0], a[i][1]) === 'm') m++; }
   return n > 0 && m === n;
 }
-function shotBlocked(u, c, r) { return u.type === 'bow' && losBlocked(u.c, u.r, c, r); }
-function bowBack(d, u) { return d.type === 'bow' && hdist(d.c, d.r, u.c, u.r) <= uRange(d) && !shotBlocked(d, u.c, u.r); }      // 맞은 노병 d 가 u 에게 되쏠 수 있는가      // 노병만 — 벽력거는 넘겨 던지고 계략은 넘어간다
+function shotBlocked(u, c, r) { return (u.type === 'bow' || afloat(u)) && losBlocked(u.c, u.r, c, r); }
+function bowBack(d, u) { return (d.type === 'bow' || (afloat(d) && shipOf(d).range > 1)) && hdist(d.c, d.r, u.c, u.r) <= uRange(d) && !shotBlocked(d, u.c, u.r); }      // 맞은 노병 d 가 u 에게 되쏠 수 있는가      // 노병만 — 벽력거는 넘겨 던지고 계략은 넘어간다
 function facName(f) { return f < 0 ? '재야' : G.factions[f].name; }
 function isLord(o) { return o.f >= 0 && G.factions[o.f].lord === o.id; }
 /* ---------- 군사(軍師, v0.9) ----------
@@ -1218,6 +1256,7 @@ function uTypeName(u) { return typeName(u.f, u.type); }
 function wpName(f, k) { return k === 'ram' ? typeName(f >= 0 ? f : G.player, 'ram') : WEAPON_NAMES[k]; }      // v0.34(34): 병기의 이름 — 벽력거를 연구한 세력의 충차는 '벽력거'
 function techMul(a, d) {                                              // 치는 쪽 · 맞는 쪽 세력의 연구에 따른 피해의 곱
   var m = 1;
+  if (afloat(a) || afloat(d)) return a.type === 'bow' && techHas(a.f, 'xbow') ? TECH_K.xbow : 1;      // v0.45: 물 위에서는 쇠뇌의 연구만 듣는다
   if (a.type === 'bow' && techHas(a.f, 'xbow')) m *= TECH_K.xbow;
   if (d.type === 'cav' && techHas(d.f, 'armor')) m *= TECH_K.armor;
   if (a.type === 'spear' && d.type === 'cav' && techHas(a.f, 'pike')) m *= TECH_K.pikeAtk;
@@ -1316,14 +1355,18 @@ function uHas(u, sk) { for (var i = 0; i < u.off.length; i++) if (off(u.off[i]).
 function uInt(u) { return bestOf(uMembers(u), 'int'); }
 function uWar(u) { return bestOf(uMembers(u), 'war'); }
 function uApt(u) {
+  if (afloat(u)) return uNav(u);                                       // v0.45: 배를 탄 동안에는 수군 적성
   var idx = APT_IDX[u.type];
   if (idx === undefined) return 'B';
   var best = 'C', ms = uMembers(u);
   for (var i = 0; i < ms.length; i++) { var a = ms[i].apt.charAt(idx); if (APT_RANK[a] > APT_RANK[best]) best = a; }
   return best;
 }
-function uAtk(u) { var L = uLeader(u); return (L.war * (1 - DEPUTY_K) + uWar(u) * DEPUTY_K) * UNIT_TYPES[u.type].atk * APT_MUL[uApt(u)]; }
-function uDef(u) { var L = uLeader(u); return (L.ldr * (1 - DEPUTY_K) + bestOf(uMembers(u), 'ldr') * DEPUTY_K) * UNIT_TYPES[u.type].def * APT_MUL[uApt(u)]; }
+function navApt(o) { return (o && (o.nav || NAVY_APT[o.n])) || 'C'; }                 // v0.45 수군 적성(o.nav: 손으로 준 것이 있으면 그것)
+function uNav(u) { var best = 'D', ms = uMembers(u); for (var i = 0; i < ms.length; i++) { var a = navApt(ms[i]); if (APT_RANK[a] > APT_RANK[best]) best = a; } return best; }
+function uBody(u, k) { return afloat(u) ? shipOf(u)[k] * (u.type === 'trans' ? NAVY_K.trans : 1) : UNIT_TYPES[u.type][k]; }      // 물 위에서는 병과가 아니라 배의 값
+function uAtk(u) { var L = uLeader(u); return (L.war * (1 - DEPUTY_K) + uWar(u) * DEPUTY_K) * uBody(u, 'atk') * APT_MUL[uApt(u)]; }
+function uDef(u) { var L = uLeader(u); return (L.ldr * (1 - DEPUTY_K) + bestOf(uMembers(u), 'ldr') * DEPUTY_K) * uBody(u, 'def') * APT_MUL[uApt(u)]; }
 /* v0.41 병량의 셈은 여기 한 곳: 부대(또는 { off: [무장 번호들], troops } 꼴)가 열흘에 먹는 병량. 둔전은 주장 · 부장 누구에게 있어도 듣는다(uHas) */
 function foodPer(u, troops) { return Math.ceil((troops === undefined ? u.troops : troops) / (uHas(u, '둔전') ? FOOD_K.save : FOOD_K.per)); }
 function foodTurns(food, u, troops) { var p = foodPer(u, troops); return p > 0 ? Math.floor(food / p) : 0; }      // 그 병량으로 몇 턴
@@ -1333,7 +1376,7 @@ function uMaxMpAt(u, t) {                                             // v0.32: 
   return mp;
 }
 function uMaxMp(u) { return uMaxMpAt(u, G.turn); }
-function uRange(u) { return (u.type === 'ram' && techHas(u.f, 'treb')) ? TECH_K.trebRange : UNIT_TYPES[u.type].range; }      // v0.31: 벽력거
+function uRange(u) { if (afloat(u)) return Math.max(u.type === 'bow' ? 2 : 1, shipOf(u).range); return (u.type === 'ram' && techHas(u.f, 'treb')) ? TECH_K.trebRange : UNIT_TYPES[u.type].range; }      // v0.31: 벽력거
 function uName(u) { return uLeader(u).n + '대'; }
 function troopFactor(t) { return clamp(0.35 + 0.65 * Math.sqrt(Math.max(0, t) / 5000), 0.35, 1.25); }
 
@@ -1385,6 +1428,7 @@ function unitReach(u) {
       var cc = ns[i][0], rr = ns[i][1], nk = K(cc, rr);
       var mc = moveCost(u, cc, rr);
       if (mc >= 99) continue;
+      mc += navX(u, k, nk);                                            // v0.45: 배에 오르고 내리기
       if (G.fires[nk] && !fireProof) mc += FIRE_K.mp;                  // v0.35(44): 불 칸은 더 든다 — 돌아갈 수 있으면 돌아간다
       var nd = d + mc;
       if (nd > u.mp) continue;
@@ -1402,6 +1446,8 @@ function unitReach(u) {
   delete stop[start];
   return { cost: cost, prev: prev, stop: stop };
 }
+/* v0.45: 길(칸들의 목록)에서 i 번째 칸에 드는 이동력 — 배에 오르고 내리는 몫까지 */
+function stepCost(u, path, i) { var k = path[i], c = k % W, mc = moveCost(u, c, (k - c) / W); return mc >= 99 ? mc : mc + navX(u, i ? path[i - 1] : K(u.c, u.r), k); }
 function pathFromReach(rc, u, c, r) {
   var path = [], k = K(c, r), start = K(u.c, u.r);
   while (k !== start) { path.push(k); k = rc.prev[k]; if (k === undefined) return null; }
@@ -1424,10 +1470,36 @@ function pathNear(f, path) {
   }
   return null;
 }
+/* v0.45: 칸마다 목적지(거점, 또는 그 둘레 rg 칸)까지 드는 가장 적은 이동력 — 부대 · 불 · 망루를 빼고 땅만 본 값이라 실제보다 크지 않다. longPath 가 어림값으로 쓴다.
+   병과 · 무거운 배 · 답파마다 따로이고, 최근에 쓴 FLD_K.max 장만 들고 있는다. 갈 수 없는 칸은 65535 */
+var FLD_K = { max: 48, n: 0 }, FLD = [], BKD = new Uint8Array(NHEX);                       // BKD: 거점 칸 — 1 지나갈 수 없는 성 · 2 관문
+MAPDATA.bases.forEach(function (b) { BKD[K(b.c, b.r)] = b.k === 'gate' || b.kind === 'gate' ? 2 : 1; });
+function costField(gk, rg, ci, heavy, dapa) {
+  var key = ((gk * 8 + rg) * 3 + ci) * 4 + (heavy ? 2 : 0) + (dapa ? 1 : 0), i, j, e;
+  for (i = 0; i < FLD.length; i++) if (FLD[i].key === key) { e = FLD[i]; if (i) { FLD.splice(i, 1); FLD.unshift(e); } return e.a; }
+  e = FLD.length >= FLD_K.max ? FLD.pop() : { a: new Uint16Array(NHEX) }; e.key = key; FLD.unshift(e); FLD_K.n++;
+  var a = e.a, M = MC[ci], pc = MOVE_COST.p[ci], hv = heavy ? NAVY_K.heavy : 0, B = [], n = 0, d = 0, gc = gk % W, gr = (gk - gc) / W, nb = NBR, wt = WTR, rb = RDB, tch = TCH, bk = BKD, kIn = NAVY_K['in'], kInR = NAVY_K.inRoad, kOut = NAVY_K.out, kOutR = NAVY_K.outRoad;
+  a.fill(65535); for (i = 0; i < 64; i++) B.push([]);
+  if (!rg) { a[gk] = 0; B[0].push(gk); n = 1; }
+  else for (i = gc - rg - 1; i <= gc + rg + 1; i++) for (j = gr - rg; j <= gr + rg; j++) if (inMap(i, j) && hdist(i, j, gc, gr) <= rg && BAT[K(i, j)] === undefined && M[K(i, j)] < 99) { a[K(i, j)] = 0; B[0].push(K(i, j)); n++; }
+  for (; n > 0; d++) for (var q = B[d & 63]; q.length;) {
+    var k = q.pop(), bi = bk[k]; n--;
+    if (a[k] !== d || (d && bi === 1)) continue;             // 거점은 지나갈 수 없다(관문은 지난다고 본다)
+    var mc = dapa && !rb[k] && (tch[k] === 102 || tch[k] === 104) ? pc : M[k], w = wt[k], y = w ? (rb[k] ? kInR : kIn) : (rb[k] || bi ? kOutR : kOut), v0 = d + mc + (w ? hv : 0), v1 = v0 + y, k6 = k * 6;
+    for (i = 0; i < 6; i++) {
+      var p = nb[k6 + i]; if (p < 0 || M[p] >= 99) continue;
+      var v = !w === !wt[p] ? v0 : v1;
+      if (v < a[p]) { a[p] = v; B[v & 63].push(p); n++; }
+    }
+  }
+  return a;
+}
 function longPath(u, goalFn, maxCost, hint, opt) {
-  var start = K(u.c, u.r), h = new Heap(), found = -1, ci = clsIdx(u), dapa = uHas(u, '답파'), mcT = MC[ci], pc = MOVE_COST.p[ci], minStep = ROAD_COST[ci];
+  var start = K(u.c, u.r), h = new Heap(), found = -1, ci = clsIdx(u), dapa = uHas(u, '답파'), mcT = MC[ci], pc = MOVE_COST.p[ci], minStep = ci || u.ship === 's3' ? ROAD_COST[ci] : NAVY_K.step;
   var hc = hint ? hint[0] : -1, hr = hint ? hint[1] : 0, slack = hint ? (hint[2] || 0) : 0;
-  function heur(k) { if (hc < 0) return 0; var c = k % W, d = hdist(c, (k - c) / W, hc, hr) - slack; return d > 0 ? d * minStep : 0; }
+  var fld = hint && (!slack || BAT[K(hc, hr)] !== undefined) ? costField(K(hc, hr), slack, ci, u.ship === 's3' || ci, dapa) : null;      // v0.45
+  if (fld && fld[start] === 65535) return null;
+  function heur(k) { if (fld) return fld[k]; if (hc < 0) return 0; var c = k % W, d = hdist(c, (k - c) / W, hc, hr) - slack; return d > 0 ? d * minStep : 0; }
   maxCost = maxCost || 900;
   LP_GEN++;
   var zoc = !!(opt && opt.zoc) && !uHas(u, '비장'), shy = !!(opt && opt.shy), zi, zj;
@@ -1450,6 +1522,7 @@ function longPath(u, goalFn, maxCost, hint, opt) {
       if (mc >= 99) continue;
       if (WAT[nk] && workShut(nk, u.f)) mc += WAR_K.towerPath;      // v0.35(43): 망루(v0.41: 남의 진도) — 돌아갈 길이 있으면 돌아가고, 없으면 그 앞까지 가서 부순다
       if (dapa && !RDB[nk] && (TCH[nk] === 102 || TCH[nk] === 104)) mc = pc;
+      if (WTR[nk] || WTR[k]) mc += navX(u, k, nk);                     // v0.45
       var bi = BAT[nk];
       if (bi !== undefined) { var b = G.bases[bi]; if (b.owner !== u.f && b.owner !== -1 && !goalFn(nk)) continue; }
       var ou = UAT[nk];
@@ -1692,7 +1765,7 @@ function phaseStart(f) {
     }
     // 불
     if (G.fires[K(u.c, u.r)] && !uHas(u, '화신')) {
-      var fd = ri(250, 400);
+      var fd = Math.round(ri(250, 400) * (afloat(u) ? NAVY_K.fire : 1));
       u.morale = Math.max(0, u.morale - 5);
       if (f === G.player) logMsg(uName(u) + ' 불길에 ' + nf(fd) + '명 피해', u.c, u.r, f, 1);
       if (hurtUnit(u, fd, -1)) continue;
@@ -1733,7 +1806,10 @@ function roundEnd() {
     var c = k % W, r = (k - c) / W;
     var pf = PAT[k];
     if (pf) { var fc = G.bases[pf.b].plots[pf.i].fac; if (fc) { fc.hp -= 200; if (fc.hp <= 0) { G.bases[pf.b].plots[pf.i].fac = null; logMsg(G.bases[pf.b].n + '의 ' + FAC[fc.t].name + ' 소실', c, r, G.bases[pf.b].owner, 1); } } }
-    if (G.fires[k] >= 2 && !wet) {
+    if (WTR[k]) {                                                      // v0.45: 배의 불 — 곁의 배로 옮겨 붙고, 배가 떠났거나 가라앉았으면 꺼진다
+      if (!UAT[k]) { delete G.fires[k]; continue; }
+      if (G.fires[k] >= 2 && !wet) nbrs(c, r).forEach(function (n) { var nk2 = K(n[0], n[1]); if (WTR[nk2] && UAT[nk2] && !G.fires[nk2] && chance(NAVY_K.spread)) G.fires[nk2] = 2; });
+    } else if (G.fires[k] >= 2 && !wet) {
       var ns = nbrs(c, r);
       for (var j = 0; j < ns.length; j++) { var nk = K(ns[j][0], ns[j][1]); if (!G.fires[nk] && terr(ns[j][0], ns[j][1]) === 'f' && chance(20)) G.fires[nk] = 2; }
     }
@@ -2029,6 +2105,7 @@ function enterBase(u, b, viaMove) {
   b.troops = nt; b.food += u.food; b.gold += u.gold;
   var wp = UNIT_TYPES[u.type].weapon;
   if (wp === 'ram') b.w.ram += 1; else if (wp) b.w[wp] += u.troops;
+  if (u.ship && u.ship !== 's1') b.w[u.ship] = shipN(b, u.ship) + 1;      // v0.45: 배도 돌려놓는다
   if (u.cargo) for (var k in u.cargo) b.w[k] += u.cargo[k];
   var hb = viaMove ? transHome(u, b) : null, bt = hb ? travelTurns(b, hb) : 0;
   for (var i = 0; i < u.off.length; i++) { var o = off(u.off[i]); o.unit = null; o.loc = b.id; o.acted = true; if (hb) { o.st = 'travel'; o.dest = hb.id; o.eta = bt; } }
@@ -2461,16 +2538,18 @@ function produceAmount(b, kind, os) {
   else if (anyHas(os, '능리')) v *= 1.5;
   return Math.round(v / 10) * 10;
 }
+function shipCost(kind, os) { return Math.round(COST[kind] * (anyHas(os || [], '발명') ? 0.5 : 1)); }      // v0.45
 function cmdProduce(b, kind, ids) {
   var os = getIdle(b, ids); if (!os || !os.length || os.length > 3) return ERR('담당 무장을 고르세요');
-  var need = kind === 'ram' ? 'workshop' : (kind === 'horse' ? 'stable' : 'smithy');
+  var ship = !!SHIPS[kind] && kind !== 's1', need = kind === 'ram' || ship ? 'workshop' : (kind === 'horse' ? 'stable' : 'smithy');
+  if (ship && !isPort(b)) return ERR('나루가 있는 도시에서만 배를 만듭니다');
   if (!hasFac(b, need)) return ERR(josa(FAC[need].name, '이가') + ' 필요합니다');
-  var cost = kind === 'ram' ? (anyHas(os, '발명') ? COST.ramInv : COST.ram) : COST.produce;
+  var cost = ship ? shipCost(kind, os) : (kind === 'ram' ? (anyHas(os, '발명') ? COST.ramInv : COST.ram) : COST.produce);
   if (b.gold < cost) return ERR('금이 부족합니다 (' + cost + ' 필요)');
   if (!needAP(b.owner, AP.produce)) return ERR('행동력이 부족합니다');
   b.gold -= cost; useAP(b.owner, AP.produce);
-  var n = kind === 'ram' ? 1 : produceAmount(b, kind, os);
-  b.w[kind] += n; jot('produce', b, n, kind);
+  var n = kind === 'ram' || ship ? 1 : produceAmount(b, kind, os);
+  b.w[kind] = (b.w[kind] || 0) + n; jot('produce', b, n, kind);
   markActed(os, 30);
   return { ok: true, n: n };
 }
@@ -2697,7 +2776,7 @@ function deploySpot(b, toward) {
   var ns = nbrs(b.c, b.r), best = null, bs = 1e9;
   for (var i = 0; i < ns.length; i++) {
     var c = ns[i][0], r = ns[i][1], k = K(c, r), t = terr(c, r);
-    if (t === 'm' || t === 's' || t === 'x') continue;
+    if (t === 'm' || t === 'x' || (t === 's' && !WTR[k])) continue;
     if (UAT[k] || BAT[k] !== undefined || workShut(k, b.owner)) continue;
     var pf = PAT[k], onFac = pf && G.bases[pf.b].plots[pf.i].fac ? 1 : 0;                      // v0.12: 시설 칸으로도 나갈 수 있다(빈 땅이 먼저)
     var s = (t === 'w' ? 10 : 0) + (isRoad(c, r) ? 0 : 2) + (G.fires[k] ? 20 : 0) + onFac * 4;
@@ -2727,6 +2806,7 @@ function cmdDeploy(b, spec) {
   if (spec.type !== 'trans' && troops > cmdCap(os[0])) return ERR('주장의 지휘 한도(' + cmdCap(os[0]) + ')를 넘습니다');
   if (T.weapon === 'ram') { if (b.w.ram < 1) return ERR(josa(wpName(b.owner, 'ram'), '이가') + ' 없습니다'); }
   else if (T.weapon && b.w[T.weapon] < troops) return ERR(josa(WEAPON_NAMES[T.weapon], '이가') + ' 부족합니다 (' + b.w[T.weapon] + ')');
+  if (spec.ship && spec.ship !== 's1' && (!SHIPS[spec.ship] || shipN(b, spec.ship) < 1)) return ERR(josa(SHIPS[spec.ship] ? SHIPS[spec.ship].name : '배', '이가') + ' 없습니다');      // v0.45
   var food = Math.floor(spec.food || 0), gold = Math.floor(spec.gold || 0);
   if (food > b.food) return ERR('병량이 부족합니다');
   if (gold > b.gold) return ERR('금이 부족합니다');
@@ -2748,6 +2828,7 @@ function cmdDeploy(b, spec) {
     morale: b.morale, food: food, gold: gold, cargo: cargo, status: null, stT: 0, done: false, moved: false, mp: 0, home: b.id, ox: -1, oy: -1, omp: 0, born: G.turn, ai: null, dest: -1 };
   for (var i = 0; i < os.length; i++) { os[i].unit = u.id; os[i].acted = true; }
   if (spec.type === 'trans' && spec.back) u.back = true;       // v0.18.1: 짐을 내리면 돌아온다
+  if (spec.ship && spec.ship !== 's1') { u.ship = spec.ship; b.w[spec.ship]--; }      // v0.45: 싣고 가는 배(물에 들면 탄다)
   u.mp = uMaxMp(u);
   if (spec.dest !== undefined && spec.dest >= 0) u.dest = spec.dest;
   addUnit(u); jot('deploy', b, troops, spec.type);
@@ -2851,7 +2932,7 @@ function marchPath(u, gk) { var gc = gk % W; return longPath(u, function (k) { r
 function marchTurns(u, path) {
   var left = u.done ? 0 : u.mp, turns = 1, t = G.turn;                   // v0.32: 턴마다 그 달의 이동력으로(겨울에 걸치면 더 걸린다)
   for (var i = 0; i < path.length; i++) {
-    var c = path[i] % W, mc = moveCost(u, c, (path[i] - c) / W);
+    var mc = stepCost(u, path, i);
     if (mc > left) { turns++; t++; left = uMaxMpAt(u, t); }
     left -= mc;
   }
@@ -2930,7 +3011,7 @@ function aimApproach(u) {
     k = +k; if (BAT[k] !== undefined || G.fires[k]) continue;
     var c = k % W, r = (k - c) / W, d = hdist(c, r, t.c, t.r);
     if (d < 1 || d > rg) continue;
-    var tt = terr(c, r), v = (d === rg ? 30 : 0) + (tt === 'f' || tt === 'h' ? 12 : 0) - (tt === 'w' ? 60 : 0) - hdist(u.c, u.r, c, r) * 2;
+    var tt = terr(c, r), v = (d === rg ? 30 : 0) + (tt === 'f' || tt === 'h' ? 12 : 0) - (WTR[k] && !wet(t.c, t.r) ? 60 : 0) - hdist(u.c, u.r, c, r) * 2;
     if (v > bv) { bv = v; best = k; }
   }
   if (best >= 0) { var bc = best % W, res = unitMove(u, bc, (best - bc) / W, rc); if (res.ok && UMAP[u.id]) u.dest = -1; return res.ok ? res : null; }
@@ -3003,7 +3084,7 @@ function autoValue(kind, b, os, ctx) {
   else if (kind === 'draft') v = draftAmount(b, os) + (anyHas(os, '인덕') ? 150 : 0);
   else if (kind === 'patrol') { v = Math.round(5 + Math.max(bestOf(os, 'war'), bestOf(os, 'ldr')) / 9 + (os.length - 1) * 2); if (anyHas(os, '위압')) v *= 2; v *= 10; }
   else if (kind === 'train') v = Math.round(8 + bestOf(os, 'ldr') / 8 + (os.length - 1) * 2) * 10;
-  else if (kind === 'produce') { if (ctx && ctx.kind === 'ram') v = anyHas(os, '발명') ? 1000 : (os.length > 1 ? -1 : 0); else v = produceAmount(b, ctx.kind, os); }
+  else if (kind === 'produce') { if (ctx && (ctx.kind === 'ram' || SHIPS[ctx.kind])) v = anyHas(os, '발명') ? 1000 : (os.length > 1 ? -1 : 0); else v = produceAmount(b, ctx.kind, os); }
   else if (kind === 'search') v = (25 + os[0].pol * 0.35 + os[0].cha * 0.15) * (os[0].sk === '안력' ? 2 : 1) * 10;
   else if (kind === 'recruit') v = recruitChance(b, os[0], ctx.target) * 10;
   else if (kind === 'merge') v = 0;
@@ -3062,12 +3143,26 @@ function autoTeam(b, type, want) {
    치는 부대 a 가 맞는 부대 d 에게 주는 피해에 곱해지는 값들. ranged = 두 칸 밖에서 쏘는가. 화면도 이것으로 내역을 적는다 */
 function elevOf(c, r) { return ELV[r * W + c]; }
 function elevDiff(a, d) { return clamp(ELV[a.r * W + a.c] - ELV[d.r * W + d.c], -ELEV_K.max, ELEV_K.max); }
+/* v0.45 물 위의 싸움: 배끼리는 물고 물린다(몽충 → 누선 → 주가 → 몽충) · 배에서 뭍의 적을 치기는 어렵다(누선은 덜하다) · 뭍에서 물 위의 적은 쏘는 수밖에 없다 */
+function navMods(a, d, ranged, out) {
+  var fa = afloat(a), fd = afloat(d); if (!fa && !fd) return;
+  if (fa && fd) { var sa = shipOf(a), kd = shipKey(d); if (sa.beats === kd && shipKey(a) !== kd) out.push({ k: josa(sa.name, '이가') + ' ' + josa(SHIPS[kd].name, '을를') + ' 침', m: NAVY_K.counter }); }
+  else if (fa) out.push({ k: '배에서 뭍으로', m: shipKey(a) === 's3' ? NAVY_K.tower : NAVY_K.toLand });
+  else if (!ranged) out.push({ k: '뭍에서 물 위의 적을', m: NAVY_K.fromLand });
+}
+function navMul(a, d, ranged) { var ms = [], x = 1; navMods(a, d, ranged, ms); for (var i = 0; i < ms.length; i++) x *= ms[i].m; return x; }
+/* 병과의 물고 물림은 둘 다 뭍에 있을 때만 */
+function typeMul(a, d, ranged) {
+  if (afloat(a) || afloat(d)) return d.type === 'trans' ? VS_TYPE.trans : 1;
+  var x = (COMPAT[a.type] && COMPAT[a.type][d.type]) || 1;
+  if (VS_TYPE[d.type] && (!ranged || d.type === 'trans' || d.type === 'ram')) x *= VS_TYPE[d.type];
+  return x;
+}
 function terrMods(a, d, ranged) {
   var out = [], td = terr(d.c, d.r), ta = terr(a.c, a.r), T = TERR_K;
   if (td === 'f' || td === 'h') out.push({ k: TERRAIN_NAME[td] + '의 적', m: T.cover });
-  else if (td === 'w') out.push({ k: '강 위의 적', m: T.riverDef });
   if (ranged && td === 'f') out.push({ k: '숲 속으로 쏨', m: T.forestShot });
-  if (ta === 'w') out.push({ k: '강 위에서', m: T.riverAtk });
+  navMods(a, d, ranged, out);                                    // v0.45: 배와 배 · 배와 뭍
   if (UNIT_TYPES[a.type].cls === 'horse' && !ranged) {
     if (ta === 'f' || ta === 'h' || td === 'f' || td === 'h') out.push({ k: '기병 · 험한 땅', m: T.cavRough });
     else if (ta === 'p' && td === 'p') out.push({ k: '기병 · 평지', m: T.cavPlain });
@@ -3095,9 +3190,7 @@ function terrainFix() {
 
 function dmgBase(a, d, mult, ranged) {
   var x = 620 * Math.pow(uAtk(a) / Math.max(10, uDef(d)), 0.9) * troopFactor(a.troops) * mult;
-  var c = (COMPAT[a.type] && COMPAT[a.type][d.type]) || 1;
-  if (VS_TYPE[d.type] && (!ranged || d.type === 'trans' || d.type === 'ram')) c *= VS_TYPE[d.type];
-  x *= c;
+  x *= typeMul(a, d, ranged);
   x *= terrMul(a, d, ranged);                                  // v0.15: 지형 · 높낮이 · 병과
   x *= techMul(a, d);                                          // v0.31: 기술 연구
   if (d.status === 'confuse') x *= 1.25;
@@ -3113,14 +3206,11 @@ function baseDefVal(b) {
   return l * (b.kind === 'gate' ? 1.6 : 1.3) * (0.7 + 0.3 * b.dur / b.maxDur) * govK(b, 'ldr');      // v0.30 태수의 통솔
 }
 function dmgUB(a, b) {
-  var T = UNIT_TYPES[a.type];
-  var x = 620 * Math.pow(uAtk(a) / baseDefVal(b), 0.9) * troopFactor(a.troops) * T.vsBase * (0.92 + rnd() * 0.16);
-  if (terr(a.c, a.r) === 'w') x *= TERR_K.riverAtk;
+  var x = 620 * Math.pow(uAtk(a) / baseDefVal(b), 0.9) * troopFactor(a.troops) * uBody(a, 'vsBase') * (0.92 + rnd() * 0.16);
   return Math.max(20, Math.round(x));
 }
 function durDmgUB(a) {
-  var T = UNIT_TYPES[a.type];
-  var x = (uAtk(a) * 1.2 + 40) * troopFactor(a.troops) * T.siege;
+  var x = (uAtk(a) * 1.2 + 40) * troopFactor(a.troops) * uBody(a, 'siege');
   if (uHas(a, '공성')) x *= 1.5;
   return Math.round(x);
 }
@@ -3150,7 +3240,8 @@ function statusName(st) { return st === 'confuse' ? '혼란' : (st === 'rumor' ?
 function unitOnFire(u) { return !!G.fires[K(u.c, u.r)]; }
 function setFire(c, r, turns) {
   var t = terr(c, r);
-  if (t === 'w' || t === 's' || t === 'm' || t === 'x') return false;
+  if (wet(c, r)) { if (!UAT[K(c, r)]) return false; }                  // v0.45: 물 위에서는 배가 탄다(배가 없으면 붙을 것이 없다)
+  else if (t === 's' || t === 'm' || t === 'x') return false;
   if (BAT[K(c, r)] !== undefined) return false;
   G.fires[K(c, r)] = Math.max(G.fires[K(c, r)] || 0, turns);
   return true;
@@ -3690,13 +3781,14 @@ function unitAttack0(u, t) {
 
 /* 전법 */
 function tacticList(u) {
-  var list = TACTICS[u.type] || [], apt = uApt(u), out = [];
-  for (var i = 0; i < list.length; i++) if (APT_RANK[apt] >= APT_RANK[list[i].need]) out.push(list[i]);
+  var sea = afloat(u), list = TACTICS[sea && u.type !== 'trans' ? 'ship' : u.type] || [], apt = uApt(u), out = [];
+  for (var i = 0; i < list.length; i++) if (APT_RANK[apt] >= APT_RANK[list[i].need] && !(list[i].ship && list[i].ship.indexOf(shipKey(u)) < 0)) out.push(list[i]);
   return out;
 }
 function tacticCrit(u, d) {                    // 성공한 전법이 반드시 대성공이 되는가 → 그때의 배수(아니면 0). 여럿이 겹치면 큰 쪽
   var c = TACTIC_K.crit, g = TACTIC_K.critGod, m = 0;
   if (critNormal(u, d)) m = uHas(u, '신장') ? g : c;            // v0.9.3: 보통 공격이 치명타가 되는 조건(비장·용장·신장 + 상대보다 무력이 높다)이면 전법도. 신장은 피해 +10%
+  if (afloat(u)) return m;                                             // v0.45: 병과의 특기는 뭍에서만
   if (u.type === 'spear' && (uHas(u, '창장') || uHas(u, '투신'))) m = Math.max(m, c);
   if (u.type === 'halberd' && (uHas(u, '극장') || uHas(u, '투신'))) m = Math.max(m, c);
   if (u.type === 'bow') { if (uHas(u, '궁신')) m = Math.max(m, g); else if (uHas(u, '궁장')) m = Math.max(m, c); }
@@ -3711,7 +3803,7 @@ function tacticCrit(u, d) {                    // 성공한 전법이 반드시 
         + 적이 선 곳: 숲·구릉 −5, 강 +5   + 적이 혼란 중 +10   + 맞는 특기(창장·기장…, 무력이 낮은 적을 치는 비장·용장·신장) +5
         → 10 ~ 95
    대성공 = 적성 + 무력 + (내 무력 − 상대 통솔). 맞는 특기가 있으면 성공한 전법은 모두 대성공 */
-var TACTIC_CRIT = { C: 4, B: 8, A: 12, S: 18 };
+var TACTIC_CRIT = { D: 2, C: 4, B: 8, A: 12, S: 18 };
 function uLdr(u) { return bestOf(uMembers(u), 'ldr'); }
 /* v0.30 기병 전법과 땅: 피해에 곱하는 값(평지에서 평지의 적에게) · 성공률에 더하는 값(숲 −10, 평지끼리 +5) */
 function isHorse(u) { return UNIT_TYPES[u.type].cls === 'horse'; }
@@ -3727,7 +3819,7 @@ function tacticParts(u, d) {
     stat: Math.round(clamp((pow - uLdr(d)) * TACTIC_K.stat, TACTIC_K.statLo, TACTIC_K.statHi)),
     troops: Math.round(clamp(Math.log(Math.max(1, u.troops) / Math.max(1, d.troops)) / Math.LN2 * 8, -16, 8)),
     dapt: -3 * (APT_RANK[uApt(d)] - 1),
-    terr: ((td === 'f' || td === 'h') ? -5 : (td === 'w' ? 5 : 0)) + tacticTerrP(u, d),
+    terr: ((td === 'f' || td === 'h') ? -5 : (afloat(d) && !afloat(u) ? 5 : 0)) + tacticTerrP(u, d),
     conf: d.status === 'confuse' ? 10 : 0,
     skill: tacticCrit(u, d) ? 5 : 0 };
 }
@@ -3757,13 +3849,13 @@ function confuseOdds(e, d) {
 }
 function tacticTargets(u, tac) {
   if (u.morale < tac.cost) return [];
-  if (tac.noRiver && terr(u.c, u.r) === 'w') return [];      // v0.30: 기병 전법은 강 위에서, 강 위의 적에게는 못 쓴다(0.29 까지는 숲에서 못 썼다 — 이제 숲에서는 덜 통할 뿐이다)
-  return attackTargets(u).filter(function (t) { return t.kind === 'unit' && !(tac.noRiver && terr(t.c, t.r) === 'w'); });
+  if (tac.noRiver && afloat(u)) return [];      // v0.30: 기병 전법은 강 위에서, 강 위의 적에게는 못 쓴다(0.29 까지는 숲에서 못 썼다 — 이제 숲에서는 덜 통할 뿐이다)
+  return attackTargets(u).filter(function (t) { return t.kind === 'unit' && !(tac.noRiver && wet(t.c, t.r)); });
 }
 function canPushInto(c, r, u) {
   if (!inMap(c, r)) return false;
   var t = terr(c, r), k = K(c, r);
-  if (t === 'm' || t === 's' || t === 'x') return false;
+  if (t === 'm' || t === 'x' || (t === 's' && !WTR[k])) return false;
   if (UAT[k] || BAT[k] !== undefined || workShut(k, u.f)) return false;      // v0.41: 남의 진으로도 밀려 들어가지 않는다
   return true;                                                     // v0.12: 시설 칸으로도 밀려난다
 }
@@ -3873,9 +3965,13 @@ function unitTactic0(u, tac, t) {
     else res.noPull = true;
   }
   res.dmg = dmg; res.tc = d.c; res.tr = d.r;
-  var dead = hurtUnit(d, dmg, u.f, u);
+  var dship = afloat(d) ? shipKey(d) : '', dead = hurtUnit(d, dmg, u.f, u);
   afterHit(u, d, dmg);
   res.killed = dead;
+  if (e.board) {                                                       // v0.45 접현: 적병을 얻고, 무너뜨리면 배를 빼앗는다
+    var got = Math.min(u.max - u.troops, Math.round(dmg * e.board / 10) * 10); if (got > 0) { u.troops += got; res.gain = got; }
+    if (dead && dship && dship !== 's1' && (shipKey(u) === 's1' || dship === 's3')) { u.ship = dship; res.prize = dship; logMsg(uName(u) + ' — 적의 ' + josa(SHIPS[dship].name, '을를') + ' 빼앗음', u.c, u.r, u.f, 1); }
+  }
   if (!dead) {
     if (e.moraleDmg) { var md = Math.min(d.morale, e.moraleDmg); d.morale -= md; if (md) res.mor = md; }
     var cp = confuseOdds(e, d);
@@ -3924,7 +4020,7 @@ function ployTargets(u, ploy) {
     var k = K(c, r), ou = UAT[k];
     if (ploy.id === 'fire') {
       var t = terr(c, r);
-      if (t === 'w' || t === 's' || t === 'm' || t === 'x' || BAT[k] !== undefined) continue;
+      if (WTR[k] ? !ou : (t === 's' || t === 'm' || t === 'x' || BAT[k] !== undefined)) continue;      // v0.45: 배에는 불을 지를 수 있다
       if (ou && (ou.f === u.f || pactOn(u.f, ou.f))) continue;
       var pf = PAT[k], enemyFac = pf && G.bases[pf.b].plots[pf.i].fac && G.bases[pf.b].owner !== u.f && !pactOn(u.f, G.bases[pf.b].owner);
       if (!ou && !enemyFac) continue;
@@ -3953,6 +4049,7 @@ function ployChance(u, ploy, tu) {
   if (u.f === G.player && !G.aiOnly) p += diffOf().ploy;             // v0.30 난이도(쉬움)
   if (uHas(u, '허실')) p += 20;
   if (ploy.id === 'fire' && uHas(u, '화공')) p += 20;
+  if (ploy.id === 'fire' && afloat(tu)) p += NAVY_K.fireP;             // v0.45: 배는 잘 탄다
   if (ploy.id === 'fire') p += wxFireTerms(u, tu).sum;                 // v0.32 날씨: 비 · 눈 − · 바람을 등지면 + · 안으면 −
   return clamp(Math.round(p), 5, 95);
 }
@@ -4477,9 +4574,13 @@ function rosterGrow(g) {
   var n0 = g.officers.length, i, n = 0;
   if (n0 >= SCENARIO.officers.length) return 0;
   for (i = 0; i < n0; i++) if (!SCENARIO.officers[i] || SCENARIO.officers[i].n !== g.officers[i].n) return 0;       // 다른 명부로 만든 저장이면 건드리지 않는다
-  for (i = n0; i < SCENARIO.officers.length; i++) {
-    var so = SCENARIO.officers[i], loc = baseByName(so.c), b = g.bases[loc];
-    var o = { id: i, n: so.n, ldr: so.ldr, war: so.war, int: so.int, pol: so.pol, cha: so.cha, apt: so.apt, sk: so.sk || '', por: so.por,
+  for (i = n0; i < SCENARIO.officers.length; i++) { growOfficer(g, SCENARIO.officers[i]); n++; }
+  return n;
+}
+/* 명부의 한 사람을 저장본의 맨 뒤에 더한다(v0.45: 번호는 지금의 사람 수 — 아이나 신무장이 뒤에 있어도 된다) */
+function growOfficer(g, so) {
+    var loc = baseByName(so.c), b = g.bases[loc];
+    var o = { id: g.officers.length, n: so.n, ldr: so.ldr, war: so.war, int: so.int, pol: so.pol, cha: so.cha, apt: so.apt, sk: so.sk || '', por: so.por,
       f: -1, st: (so.st === 'dead' || so.st === 'free') ? so.st : 'hidden', loc: loc, unit: null, loy: 100, merit: 0, acted: false, y: so.y || 0, j: so.j || null, capF: -1, dest: -1, eta: 0, pf: so.f, grown: 1 };      // v0.23: 그 시대에 이미 죽은 사람 · 재야
     lifeInit(o, so);
     var F = so.f >= 0 ? g.factions[so.f] : null;
@@ -4490,8 +4591,25 @@ function rosterGrow(g) {
       if (!home) for (k = 0; k < g.bases.length && !home; k++) if (g.bases[k].owner === so.f) home = g.bases[k];
       if (home) { o.f = so.f; o.st = 'active'; o.loc = home.id; o.merit = Math.max(0, (o.ldr + o.war - 120) * 20); }
     }
-    g.officers.push(o); n++;
-  }
+    g.officers.push(o);
+    return o;
+}
+/* v0.45(103): 교주. 그 시대에 사섭의 세력이 있는데(명부의 맨 뒤) 저장본에는 없으면 붙인다. 이미 그가 떠난 해(226)가 지났으면 망한 세력으로 */
+var SOUTH_P = ['사섭', '사일', '사유', '사무', '사휘', '오거'];
+function southFac(g) {
+  var L = SCENARIO.factions, n = L.length, sf = L[n - 1], i; if (sf.n !== '사섭' || g.factions.length !== n - 1) return 0;
+  for (i = 0; i < n - 1; i++) if ((g.factions[i].n0 || g.factions[i].name) !== L[i].n) return 0;
+  g.factions.push({ id: n - 1, name: sf.n, color: sf.color, lord: -1, ap: 80, alive: g.year < 226, adv: -1, n0: sf.n, house: sf.house || sf.n, past: [], heir: -1, south: 1 });
+  return 1;
+}
+function southPeople(g) {                                                 // 사람: 이름이 없는 것만
+  var have = {}, n = 0; g.officers.forEach(function (o) { have[o.n] = 1; });
+  SCENARIO.officers.forEach(function (so) { if (SOUTH_P.indexOf(so.n) < 0 || have[so.n]) return; var o = growOfficer(g, so); if (o.st !== 'dead' && so.dy <= g.year) { o.st = 'dead'; o.f = -1; } n++; });
+  g.factions.forEach(function (F) {
+    if (!F.south) return; delete F.south;
+    var L = g.officers.filter(function (o) { return o.n === '사섭'; })[0]; if (L && L.f === F.id) { F.lord = L.id; L.merit = 2000; } else F.alive = false;
+    if (!F.alive) { g.bases.forEach(function (b) { if (b.owner === F.id) { b.owner = -1; b.troops = 0; } }); g.officers.forEach(function (o) { if (o.f === F.id) { o.f = -1; if (o.st === 'active') o.st = 'free'; } }); }
+  });
   return n;
 }
 /* v0.20: 거점이 늘었다(홍농). 옛 저장에는 없다 — 뒤에 덧붙인다(앞선 거점의 번호와 자리는 그대로다).
@@ -4502,7 +4620,9 @@ function baseGrow(g) {
   for (i = 0; i < n0; i++) if (!g.bases[i] || g.bases[i].n !== MAPDATA.bases[i].n) return 0;       // 다른 지도로 만든 저장이면 건드리지 않는다
   for (i = n0; i < MAPDATA.bases.length; i++) {
     var mb = MAPDATA.bases[i], ni = BASE_GROW[mb.n] ? baseByName(BASE_GROW[mb.n]) : -1, nb = ni >= 0 && ni < n0 ? g.bases[ni] : null;
-    var own = (nb && nb.owner >= 0 && g.factions[nb.owner] && g.factions[nb.owner].alive !== false) ? nb.owner : -1, has = own >= 0 && mb.k === 'city';
+    var own = (nb && nb.owner >= 0 && g.factions[nb.owner] && g.factions[nb.owner].alive !== false) ? nb.owner : -1, sF = g.factions[g.factions.length - 1], has;
+    if (sF.south && sF.alive && SCENARIO.factions[sF.id].cities.indexOf(mb.n) >= 0) own = sF.id;      // v0.45: 사섭의 땅
+    has = own >= 0 && mb.k === 'city';
     var b = { id: i, n: mb.n, kind: mb.k, c: mb.c, r: mb.r, sz: mb.sz, owner: own, gold: has ? 600 : 0, food: has ? 6000 : 0, troops: has ? 4000 : 0, morale: 60, order: 60,
       dur: MAX_DUR[mb.sz], maxDur: MAX_DUR[mb.sz], w: { spear: has ? 1600 : 0, halberd: has ? 1000 : 0, bow: has ? 1000 : 0, horse: 0, ram: 0 }, plots: [], captives: [], ai: {}, grown: 1 };
     var pl = MAPDATA.plots[mb.n] || [];
@@ -4537,6 +4657,7 @@ function deserialize(s) {
   if (!g || g.ver !== 2) return false;
   if (!g.scen) g.scen = '194';                                           // v0.23: 시대(옛 저장은 모두 194년 군웅할거)
   scenarioUse(g.scen);
+  southFac(g);                                                           // v0.45: 교주의 세력(거점보다 먼저)
   var grownB = baseGrow(g);                                              // v0.20: 거점이 늘었다(홍농)
   // 초상은 저장본이 아니라 지금 판의 명부를 따른다(예전 저장을 열어도 새로 그린 초상이 나오게)
   for (var i = 0; i < g.officers.length; i++) { var so = SCENARIO.officers[i]; if (so && so.n === g.officers[i].n) g.officers[i].por = so.por; }
@@ -4560,7 +4681,7 @@ function deserialize(s) {
   if (g.seed0 === undefined) g.seed0 = (g.seed ^ 0x2545F491) | 0;        // v0.9: 미리 정해 두는 결과의 고정 씨앗(옛 저장에는 없다 — 열 때 한 번 정해 저장본에 남는다)
   if (!g.corps) { g.corps = []; g.nextCorps = 1; }                         // v0.10: 군단(옛 저장에는 없다)
   for (var fb = 0; fb < g.bases.length; fb++) (g.bases[fb].plots || []).forEach(function (pq) { if (pq.fac && !facHasLv(pq.fac.t) && pq.fac.lv !== 1) pq.fac.lv = 1; });      // v0.18: 레벨이 없는 시설(공방 · 조폐 · 곡창)
-  var grown = rosterGrow(g);                                             // v0.17: 무장이 늘었다 — 옛 저장에 새 무장을 덧붙인다
+  var grown = rosterGrow(g); grown += southPeople(g);                                             // v0.17: 무장이 늘었다 — 옛 저장에 새 무장을 덧붙인다
   g.officers.forEach(function (o) { if ((o.n === '하후돈' && o.sk === '기장') || (o.n === '관색' && o.sk === '창장')) o.sk = '극장'; });      // v0.34(35): 특기를 적성에 맞췄다
   // v0.23: 집안 · 후계 · 수명(옛 저장에는 없다). 이미 수명이 지난 사람은 한꺼번에 떠나지 않도록 1 ~ LIFE.old 년에 걸쳐 흩는다
   for (var hf = 0; hf < g.factions.length; hf++) {
@@ -4585,13 +4706,13 @@ function deserialize(s) {
   if (grown) {
     var gj = 0, galive = 0; for (var gi = G.officers.length - grown; gi < G.officers.length; gi++) { var gn = G.officers[gi]; delete gn.grown; if (gn.st !== 'dead') galive++; if (gn.f >= 0) { gn.loy = loyNat(gn); if (gn.f === G.player) gj++; } }
     var gcap = facCities(G.player)[0] || facBases(G.player)[0];
-    logMsg('무장이 늘었습니다 — 천하에 ' + galive + '명이 더해졌습니다' + (gj ? ' · 우리 세력에 ' + gj + '명' : ''), gcap ? gcap.c : undefined, gcap ? gcap.r : undefined, G.player, 1);
+    if (galive) logMsg('무장이 늘었습니다 — 천하에 ' + galive + '명이 더해졌습니다' + (gj ? ' · 우리 세력에 ' + gj + '명' : ''), gcap ? gcap.c : undefined, gcap ? gcap.r : undefined, G.player, 1);
   }
   G.officers.forEach(function (ko) { if (ko.kid && /^g[mc]\d$/.test(ko.por || '')) ko.por = poolPick(ko); });      // v0.24: 0.23 에서 태어난 아이(옛 공용 초상 열 장)도 새 공용 초상으로
   if (lifeNew) { var lcap = facCities(G.player)[0] || facBases(G.player)[0]; logMsg('수명이 생겼습니다(v0.23) — 무장이 제 수명에 세상을 떠나고 아이가 태어납니다. 메뉴에서 끌 수 있습니다', lcap ? lcap.c : undefined, lcap ? lcap.r : undefined, G.player, 1); }
   if (grownB) for (var gbi = G.bases.length - grownB; gbi < G.bases.length; gbi++) {
     var gnb = G.bases[gbi]; delete gnb.grown;
-    logMsg('지도에 새 성이 더해졌습니다(v0.20) — ' + gnb.n + (gnb.owner >= 0 ? ' · ' + facName(gnb.owner) + '군의 성' : ' · 빈 성'), gnb.c, gnb.r, G.player, 1);
+    logMsg('지도에 새 성이 더해졌습니다' + (gnb.n === '홍농' ? '(v0.20)' : '(v0.45)') + ' — ' + gnb.n + (gnb.owner >= 0 ? ' · ' + facName(gnb.owner) + '군의 성' : ' · 빈 성'), gnb.c, gnb.r, G.player, 1);
   }
   var tfix = terrainFix();                                               // v0.15: 산이 넓어졌다 — 못 가는 칸에 서 있던 부대를 옮긴다
   for (var ti = 0; ti < tfix.length; ti++) if (tfix[ti].f === G.player) logMsg(uName(tfix[ti]) + ' — 지형이 바뀌어(v0.15) 옆의 갈 수 있는 칸으로 옮겼습니다', tfix[ti].c, tfix[ti].r, G.player, 1);

@@ -258,7 +258,7 @@ console.log('J 가족의 나이(명부)');
     out.fill = [['227', '소패'], ['234', '홍농']].map(function (q) { newGame(0, 5, q[0]); var b = G.bases[baseByName(q[1])]; return [facName(b.owner), baseOfficers(b).map(function (o) { return o.n; })]; });
     return out;`);
   ok(JSON.stringify(j.fill) === JSON.stringify([['조예', ['하후무']], ['조예', ['조범']]]), `노씨가 혼자 맡던 227년의 소패 · 234년의 홍농에는 하후무 · 조범이 있다 ${JSON.stringify(j.fill)}`);
-  ok(j.bad.length === 0 && j.n >= 100 && j.fa === 57, `부모는 자식보다 열다섯 살은 위다 — 아버지(fa) ${j.fa}쌍과 열전에서 읽은 것까지 ${j.n}쌍 ${j.bad.slice(0, 3)}`);
+  ok(j.bad.length === 0 && j.n >= 100 && j.fa === 58, `부모는 자식보다 열다섯 살은 위다 — 아버지(fa) ${j.fa}쌍과 열전에서 읽은 것까지 ${j.n}쌍 ${j.bad.slice(0, 3)}`);
   ok(j.sib.length === 0, `형은 동생보다 먼저 태어났다 ${j.sib.slice(0, 3)}`);
   ok(JSON.stringify(j.seven) === JSON.stringify([['서모', 150, 210, 210], ['노씨', 140, 216, 216], ['교현', 150, 214, 214], ['신의', 185, 251, 251], ['하후덕', 180, 240, 219], ['미부인', 168, 228, 208], ['오씨', 168, 245, 245]]), `고친 일곱 사람 ${JSON.stringify(j.seven)}`);
   ok(j.gap[0] === 25 && j.gap[1] === 20 && j.gap[2] === 30 && j.gap[3] === 1 && j.gap[4] === 2 && j.gap[5] === 3 && j.gap[6] === 3, `서모는 서서보다 25살 · 노씨는 장로보다 20살 · 교현은 대교보다 30살 위 ${j.gap}`);

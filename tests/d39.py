@@ -25,7 +25,7 @@ def steps(pg):
       rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal h2').textContent, w: document.querySelector('#modal .scn').getBoundingClientRect().width,
       cut: [].some.call(document.querySelectorAll('#modal .scb span'), function (e) { return e.scrollWidth > e.parentNode.clientWidth + 1; }) })''')
     print('    ', a)
-    ok(a['n'] == 9 and a['on'] == ['194'] and a['rows'] == 19 and '194년 군웅할거' in a['h'], '시대 단추 9개(v0.32: 221년 이릉대전을 더했다) · 처음은 194년 군웅할거(세력 19)')
+    ok(a['n'] == 9 and a['on'] == ['194'] and a['rows'] == 20 and '194년 군웅할거' in a['h'], '시대 단추 9개(v0.32: 221년 이릉대전을 더했다) · 처음은 194년 군웅할거(세력 20)')
     ok(not a['cut'], '시대 이름이 단추 밖으로 넘치지 않는다')
     B.shot(pg, 'h_scen194')
     lf = [pg.evaluate('() => document.querySelector("#modal .lifeb").textContent')]
@@ -33,7 +33,7 @@ def steps(pg):
     tapsel(pg, '#modal .lifeb', 0, 200); lf.append(pg.evaluate('() => document.querySelector("#modal .lifeb").textContent'))
     ok(lf[0].startswith('수명 켬') and lf[1].startswith('수명 끔') and '늙어 죽지 않습니다' in lf[1] and lf[2].startswith('수명 켬'), '수명 단추: 처음에는 켬 · 누르면 끔 · 다시 누르면 켬')
     seen = {}
-    for sid, nf, nm in [('184', 10, '황건의 난'), ('190', 20, '반동탁 연합'), ('200', 9, '관도대전'), ('219', 4, '한중 쟁탈'), ('221', 4, '이릉대전'), ('227', 4, '출사표'), ('234', 4, '오장원'), ('207', 9, '삼고초려')]:
+    for sid, nf, nm in [('184', 10, '황건의 난'), ('190', 21, '반동탁 연합'), ('200', 10, '관도대전'), ('219', 4, '한중 쟁탈'), ('221', 4, '이릉대전'), ('227', 4, '출사표'), ('234', 4, '오장원'), ('207', 10, '삼고초려')]:
         tapsel(pg, '#modal .scb[data-v="%s"]' % sid, 0, 250)
         seen[sid] = pg.evaluate('''() => ({ rows: document.querySelectorAll('#modal .row').length, h: document.querySelector('#modal h2').textContent, go: document.querySelector('#modal [data-a=go]').disabled,
           names: [].map.call(document.querySelectorAll('#modal .row .nm'), function (e) { return e.firstChild.textContent.trim(); }), por: [].every.call(document.querySelectorAll('#modal .row .por'), function (e) { return /url\\(/.test(e.getAttribute('style') || ''); }),
@@ -51,7 +51,7 @@ def steps(pg):
     ok(g['scen'] == '207' and g['date'] == '207년 1월 상순' and g['d1'] == '207년 1월 상순' and g['f'] == '유비' and g['city'] == '신야' and g['own'], '207년 유비로 시작: 207년 1월 상순 · 신야')
     ok('와룡' in g['intro'] and g['peace'].startswith('20'), '첫 창에 그 시대의 소개가 나온다 · 초반 보호의 날짜가 207년부터 센다(%s)' % g['peace'])
     ok(g['zg'] == ['hidden', 207, '신야', True], '제갈량은 신야에 숨어 있다 — 탐색으로 찾는다(삼고초려)')
-    ok(g['nf'] == 9 and g['cao'] >= 17 and g['dead'] > 100, '조조는 하북까지(거점 %d) · 이미 세상을 떠난 사람 %d명은 나오지 않는다' % (g['cao'], g['dead']))
+    ok(g['nf'] == 10 and g['cao'] >= 17 and g['dead'] > 100, '조조는 하북까지(거점 %d) · 이미 세상을 떠난 사람 %d명은 나오지 않는다' % (g['cao'], g['dead']))
     tapsel(pg, '#modal [data-a=close]'); pg.wait_for_timeout(600)
     pg.evaluate('() => { talkHide(); UI.talk = false; }')
 

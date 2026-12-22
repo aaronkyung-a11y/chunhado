@@ -15,6 +15,10 @@ embed = '--embed' in sys.argv or pwa
 def rd(n): return open(os.path.join(src, n), encoding='utf-8').read()
 THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js'
 terrain = "var TERRAIN_B64='" + base64.b64encode(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).decode('ascii') + "';\n"
+if split:                              # v0.45: 바탕 그림(2MB)도 떼어 낸다 — 남쪽이 늘어 페이지 하나의 한도(16MiB)를 넘는다. 이름에 내용의 지문이 있어 옛 스냅샷과 같이 쓴다
+    import hashlib as _hl
+    TERRAIN_F = 'data/terrain-%s.jpg' % _hl.sha256(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).hexdigest()[:8]
+    terrain = "var TERRAIN_B64='', TERRAIN_URL='" + TERRAIN_F + "';\n"
 CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
@@ -120,18 +124,18 @@ def ld_fill(html_):
 # v0.26: 가까이 당겼을 때의 바탕 그림(4배 조각 — tools/map4.py 가 art/map4/tiles 에 만든다). 아티팩트 판은 data/t4-<지문>/, 앱(PWA)은 tiles/t4-<지문>/ 에 두고
 #   가까이 당긴 자리의 조각만 받아 온다(src/ui3d.js 의 hiTick). 한 파일짜리 판(오프라인 · dist/index.html)에는 없다 — 본래 그림 그대로다.
 HITILE = None
-_tj = os.path.join(root, 'art', 'map4', 'tiles.json')
+_td = os.path.join(root, 'art', 'map45'); _tj = os.path.join(_td, 'tiles.json')      # v0.45: 남쪽이 늘어 여덟 칸 × 열한 줄(tools/map45_tiles.py)
 if (split or pwa) and os.path.exists(_tj):
     _tm = json.load(open(_tj)); HITILE = ('data' if split else 'tiles') + '/t4-' + _tm['hash'] + '/'
-    _hi = 'window.HITILE = ' + json.dumps({'base': HITILE, 'nx': _tm['nx'], 'ny': _tm['ny'], 'w': _tm['w'], 'h': _tm['h'], 'm': _tm['m'], 'W': _tm['W'], 'H': _tm['H']}) + ';\n'
+    _hi = 'window.HITILE = ' + json.dumps({'base': HITILE, 'nx': _tm['nx'], 'ny': _tm['ny'], 'w': _tm['w'], 'h': _tm['h'], 'm': _tm['m'], 'W': _tm['W'], 'H': _tm['H'], 'th': _tm['th']}) + ';\n'
     js = _hi + js; parts[0] = (parts[0][0], _hi + parts[0][1])
 def copy_tiles(parent):
     if not HITILE: return
     for _d in (os.listdir(parent) if os.path.isdir(parent) else []):
         if _d.startswith('t4-') and _d != 't4-' + _tm['hash']: shutil.rmtree(os.path.join(parent, _d))
     dst = os.path.join(parent, 't4-' + _tm['hash']); os.makedirs(dst, exist_ok=True)
-    for n in sorted(os.listdir(os.path.join(root, 'art', 'map4', 'tiles'))):
-        if n.endswith('.webp'): shutil.copy(os.path.join(root, 'art', 'map4', 'tiles', n), os.path.join(dst, n))
+    for n in sorted(os.listdir(os.path.join(_td, 'tiles'))):
+        if n.endswith('.webp'): shutil.copy(os.path.join(_td, 'tiles', n), os.path.join(dst, n))
 assert '</script' not in js.lower()
 if embed:
     three = open(os.path.join(root, 'vendor', 'package', 'build', 'three.min.js'), encoding='utf-8').read()
@@ -245,8 +249,9 @@ else:
         out = os.path.join(root, 'dist', 'artifact', 'index.html')
         open(os.path.join(root, 'dist', 'artifact', 'data', 'scenes.json'), 'w', encoding='utf-8').write(scenes_json)
         for _f in os.listdir(os.path.join(root, 'dist', 'artifact', 'data')):          # v0.24: 그림 묶음(옛 지문의 파일은 치운다)
-            if _f.startswith('por-') or _f.startswith('scn-'): os.remove(os.path.join(root, 'dist', 'artifact', 'data', _f))
+            if _f.startswith('por-') or _f.startswith('scn-') or _f.startswith('terrain-'): os.remove(os.path.join(root, 'dist', 'artifact', 'data', _f))
         for _n, _j in pack_files: open(os.path.join(root, 'dist', 'artifact', _n), 'w', encoding='utf-8').write(_j)
+        shutil.copy(os.path.join(root, 'build', 'terrain.jpg'), os.path.join(root, 'dist', 'artifact', TERRAIN_F))
         copy_video(os.path.join(root, 'dist', 'artifact')); copy_voice(os.path.join(root, 'dist', 'artifact')); copy_duel(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
         shutil.copy(os.path.join(root, 'pwa', 'icons', 'thumb.png'), os.path.join(root, 'dist', 'artifact', 'thumb.png'))      # v0.34(29)
         assert 0 <= html.find('artifact-thumbnail') < 8000

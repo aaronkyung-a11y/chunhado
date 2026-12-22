@@ -56,6 +56,7 @@ build/v041/_p.py build/v041/s0_ver.py build/v041/s1_save.py build/v041/s2_unit.p
 build/v042/_p.py build/v042/s0_ver.py build/v042/s1_duel.py build/v042/s2_warm.py build/v042/duel.js build/v042/duelfx.js build/v042/duelart.js build/v042/duel42.css build/v042/apply.sh build/v042/harness.py tools/duel42_start.py tools/duel42_make.py art/duel42/clips.py tests/d60.py
 build/v043/_p.py build/v043/s1_rival.py build/v043/s2_coal.py build/v043/s3_ui.py build/v043/apply.sh tests/v43.js tests/d61.py
 build/v044/_p.py build/v044/hist.js build/v044/histart.js build/v044/s1_hist.py build/v044/s2_ui.py build/v044/s3_chron.py build/v044/apply.sh tools/hist44_prompt.py tools/hist44_make.py art/hist44/prompts.json tests/v44.js tests/d62.py
+build/v045/_p.py build/v045/s1_map.py build/v045/s2_navy.py build/v045/s3_south.py build/v045/s4_ui.py build/v045/s5_3d.py build/v045/s6_sw.py build/v045/apply.sh build/v045/ships.json build/v045/dock.json build/v045/nav.json tools/map45.py tools/bake45.py tools/map45_tiles.py tools/navy45_make.py tools/por45_prompt.py tools/make_pack45.py art/navy45/prompts.json art/navy45/faces.tsv tests/v45.js tests/d63.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py

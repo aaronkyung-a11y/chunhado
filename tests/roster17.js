@@ -11,7 +11,7 @@ function mk(dir, extra) {
 const ctx = mk(root);
 let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
-const N_OLD = 301, H_OLD = 2229617849, N17 = 425, N_NOW = 508;      // v0.23: 명부가 508명으로 늘었다(다른 시대의 무장 83명 — tests/v23.js 가 본다). 여기서는 v0.17 에 늘어난 124명(301 ~ 424번)을 본다
+const N_OLD = 301, H_OLD = 2229617849, N17 = 425, N_NOW = 514;      // v0.23: 명부가 508명으로 늘었다(다른 시대의 무장 83명 — tests/v23.js 가 본다). 여기서는 v0.17 에 늘어난 124명(301 ~ 424번)을 본다
 // ① 명부
 const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
   var S = SCENARIO, R = {}, O = S.officers, h = 0, s = O.slice(0, ${N_OLD}).map(function (o) { return o.n; }).join(',');
@@ -99,13 +99,14 @@ const M = JSON.parse(vm.runInContext(`JSON.stringify((function () {
 })())`, ctx));
 ok(M.n0 === N_OLD && M.ok && M.n === N_NOW && M.ids && M.same, '옛 저장(' + M.n0 + '명)을 불러오면 ' + M.n + '명이 된다 — 있던 사람들은 번호 · 자리 · 충성이 그대로');
 ok(M.act === 22 && M.place && M.hid, '세력에 있던 ' + M.act + '명은 살아 있는 제 세력의 거점으로, 나머지는 새 판처럼 숨은 채로');
-ok(M.log.length === 1 && /천하에 175명이 더해졌습니다 · 우리 세력에 4명#1$/.test(M.log[0]) && M.mine.length === 4,      // v0.23: 124 + 다른 시대의 무장 가운데 살아 있는 51명 · 조조에게는 주령이 더
+ok(M.log.length === 1 && /천하에 181명이 더해졌습니다 · 우리 세력에 4명#1$/.test(M.log[0]) && M.mine.length === 4,      // v0.23: 124 + 다른 시대의 무장 가운데 살아 있는 51명 · 조조에게는 주령이 더
    '알림 한 줄: ' + M.log[0] + ' — ' + M.mine.join(' '));
 ok(M.n2 === N_NOW && M.log2 === 1, '다시 저장했다 불러도 더 늘지 않는다');
 ok(M.turn >= 24 && M.alive >= 10, '불러온 판을 20턴 더 두어도 무너지지 않는다(' + M.turn + '턴 · 남은 세력 ' + M.alive + ')');
 ok(M.dead[0] === -1 && M.dead[1] === 'hidden' && M.dead[2] === '소패' && M.dead[3], '망한 세력(유비)의 사람은 그 도시의 재야로 — 감부인: ' + M.dead.join(' '));
 ok(M.moved[0] && M.moved[2] && M.moved[1] === M.moved[4] && M.moved[3] === M.moved[4] && M.moved[4] !== '업', '본래의 도시(업)를 잃은 세력의 사람은 군주가 있는 거점으로 — ' + M.moved[4]);
-ok(M.other === N_OLD, '다른 명부로 만든 저장은 건드리지 않는다');
+ok(M.other === N_OLD + 6,      /* v0.45: 교주의 여섯 사람은 이름으로 찾아 없으면 더한다 */
+   '다른 명부로 만든 저장은 건드리지 않는다');
 // ④ 초상: 명부의 초상 키가 모두 자산에 있다
 if (fs.existsSync(path.join(root, 'assets.js'))) {
   const a = {}; vm.createContext(a); vm.runInContext(fs.readFileSync(path.join(root, 'assets.js'), 'utf8'), a);

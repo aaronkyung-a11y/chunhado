@@ -82,7 +82,7 @@ def steps(pg):
     ok(pg.evaluate('document.querySelector("#sheet .sh-head .por").getAttribute("data-oid")') == str(pg.evaluate('UMAP[T.a].off[0]')), 'STATUS 창의 얼굴에 무장 번호가 실려 있다')
     tapsel(pg, '#sheet .sh-head .por'); pg.wait_for_timeout(300)
     c = pg.evaluate(CARD); print('  카드:', c); B.shot(pg, 'c1_card_unit', 200)
-    ok(c and c['name'].startswith('하후돈') and c['bars'] == 5 and c['apt'] == 5 and c['scene'], '부대 창의 얼굴 → 하후돈의 카드(능력 다섯 · 병종 적성 다섯 · 큰 그림)')
+    ok(c and c['name'].startswith('하후돈') and c['bars'] == 5 and c['apt'] == 6 and c['scene'], '부대 창의 얼굴 → 하후돈의 카드(능력 다섯 · 적성 여섯 · 큰 그림)')
     ok(c and '특기 · ' in c['sk'] and len(c['sk']) > 12 and '출진 중' in c['stats'] and '주장' in c['unit'] and '극병' in c['unit'] and '6,000' in c['unit'], '특기의 풀이와 있는 곳 · 이끄는 부대가 적혀 있다 [%s | %s]' % (c['sk'][:40], c['unit']))
     ok(c and c['inView'] and pg.evaluate('!!SHEET && !MODAL && UI.sel && UI.sel.id === T.a'), '카드는 화면 안에 뜨고, 아래의 부대 창은 그대로다')
     tapsel(pg, '#ocard [data-oc=x]')
@@ -103,7 +103,7 @@ def steps(pg):
     rows = pg.evaluate('''() => Array.prototype.map.call(document.querySelectorAll('#modal .tr'), function (r) { var c2 = r.querySelector('.c-2'), sk = c2 ? c2.querySelector('.sk2') : null, id = +r.getAttribute('data-v'), o = off(id);
       return { n: o.n, sk: o.sk, ap: c2 ? c2.querySelectorAll('.ap5 > span').length : 0, apt: c2 ? Array.prototype.map.call(c2.querySelectorAll('.ap5 b'), function (b) { return b.textContent; }).join('') : '', real: o.apt, skTx: sk ? sk.textContent : '', gist: SKILL_TAG[o.sk] || '', h: r.offsetHeight, fit: r.scrollWidth <= r.clientWidth + 1, oid: r.querySelector('.por').getAttribute('data-oid') == id }; })''')
     print('  고르는 표:', len(rows), rows[0]); B.shot(pg, 'c2_pick', 200)
-    ok(len(rows) >= 5 and all(r['ap'] == 5 and r['apt'] == r['real'] and r['oid'] and r['fit'] for r in rows), '무장을 고르는 표: 줄마다 병종 적성 다섯 칸(창 · 극 · 노 · 기 · 병기)이 그 무장의 것대로')
+    ok(len(rows) >= 5 and all(r['ap'] == 6 and r['apt'][:5] == r['real'] and r['oid'] and r['fit'] for r in rows), '무장을 고르는 표: 줄마다 병종 적성 다섯 칸(창 · 극 · 노 · 기 · 병기)이 그 무장의 것대로')
     ok(all((r['sk'] in r['skTx'] and r['gist'] in r['skTx'] and r['gist']) if r['sk'] else r['skTx'] == '' for r in rows) and any(r['sk'] for r in rows), '특기가 있으면 이름과 짧은 풀이가 같은 줄에 [%s]' % next(r['skTx'] for r in rows if r['sk']))
     tapsel(pg, '#modal .tr .c-n', 1); pg.wait_for_timeout(200)
     sel0 = pg.evaluate('Array.prototype.map.call(document.querySelectorAll("#modal .tr.sel"), function (r) { return r.getAttribute("data-v"); })')
@@ -117,7 +117,7 @@ def steps(pg):
     # 목록의 특기 풀이(출진 창)
     tapsel(pg, '#sheet [data-a=tab][data-v=mil]'); tapsel(pg, '#sheet .cmd[data-a=deploy]'); pg.wait_for_timeout(500)
     g = pg.evaluate('''() => Array.prototype.map.call(document.querySelectorAll('#modal .row[data-a=pick]'), function (r) { var o = off(+r.getAttribute('data-v')), s = r.querySelector('.skg'); return [o.sk || '', s ? s.textContent : '', SKILL_TAG[o.sk] || '', r.querySelectorAll('.ap5 > span').length]; })''')
-    ok(len(g) >= 3 and all(x[1] == x[2] and x[3] == 5 for x in g) and any(x[1] for x in g), '출진 창: 특기 이름 옆에 무엇을 하는 특기인지 한 줄 [%s — %s]' % next((x[0], x[1]) for x in g if x[1])); B.shot(pg, 'c4_deploy', 200)
+    ok(len(g) >= 3 and all(x[1] == x[2] and x[3] == 6 for x in g) and any(x[1] for x in g), '출진 창: 특기 이름 옆에 무엇을 하는 특기인지 한 줄 [%s — %s]' % next((x[0], x[1]) for x in g if x[1])); B.shot(pg, 'c4_deploy', 200)
     pg.evaluate('closeDialog()'); pg.evaluate(RESET); pg.wait_for_timeout(300)
     # ---------- 5. 전법의 새 이름 · 확률(숫자) · 군사의 추천 ----------
     pg.evaluate(TARGET); pg.wait_for_timeout(400)

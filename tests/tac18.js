@@ -20,7 +20,8 @@ const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
   }
   // ① 이름: 열두 가지 모두 새 이름 · 한자 두 글자 · 효과 딱지. id 는 그대로
   var ids = [], names = [], hans = [], tags = [], k, OLD = Object.keys(TACTIC_OLD);
-  for (k in TACTICS) TACTICS[k].forEach(function (t) { ids.push(t.id); names.push(t.name); hans.push(t.han || ''); tags.push(t.tag || ''); });
+  for (k in TACTICS) if (k !== 'ship') TACTICS[k]      /* v0.45: 배의 전법 셋은 tests/v45.js */
+   .forEach(function (t) { ids.push(t.id); names.push(t.name); hans.push(t.han || ''); tags.push(t.tag || ''); });
   R.names = { n: ids.length, ids: ids.join(','), names: names.join(','), hans: hans.join(','), noTag: tags.filter(function (t) { return !t; }).length,
     han2: hans.filter(function (h) { return h.length === 2 && /^[\\u4e00-\\u9fff]+$/.test(h); }).length,
     uniq: names.filter(function (n, i) { return names.indexOf(n) === i; }).length,
@@ -95,7 +96,7 @@ const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
   return R;
 })())`, ctx));
 // ① 이름
-ok(R.names.n === 12 && R.names.byId === 12, '전법 12가지 ' + R.names.n);
+ok(R.names.n === 12 && R.names.byId === 15, '전법 12가지 ' + R.names.n);
 ok(R.names.ids === 'dolchul,naseon,idan,galkwi,hoengchi,seonpung,hwasi,gwansi,nansa,dolgyeok,dolpa,doljin', 'id 는 그대로 ' + R.names.ids);
 ok(R.names.names === '격퇴,난진,탈기,견인,횡소,일소,화전,관통,전우,축출,관진,유린', '새 이름 ' + R.names.names);
 ok(R.names.hans === '擊退,亂陣,奪氣,牽引,橫掃,一掃,火箭,貫通,箭雨,逐出,貫陣,蹂躪', '한자 ' + R.names.hans);

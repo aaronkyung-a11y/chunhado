@@ -15,6 +15,8 @@ for v in sys.argv[2:]:
         if b in slim or b in src: raise SystemExit('올릴 수 없음: %s 에 %r' % (v, b))
     for n in sorted(set(re.findall(r'data/((?:por|scn)-[a-z0-9]+-[0-9a-f]{8})\.json', s))):      # 이 스냅샷이 받아 쓰는 그림 묶음
         if not os.path.exists(os.path.join(dst, 'data', n + '.json')): todo.append('data/%s.json' % n)
+    for n in sorted(set(re.findall(r'data/(terrain-[0-9a-f]{8}\.jpg)', s))):                  # v0.45: 바탕 그림
+        if not os.path.exists(os.path.join(dst, 'data', n)): todo.append('data/' + n)
 for rel in todo:
     p = os.path.join(ROOT, rel)
     if not os.path.exists(p): p = os.path.join(ROOT, 'dist', 'artifact', rel)

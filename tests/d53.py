@@ -191,8 +191,8 @@ def steps(pg):
         stx: Array.prototype.map.call(st, x), apx: Array.prototype.map.call(ap, x), old: !!document.querySelector('#modal .srt:not(.rth)'), sticky: getComputedStyle(document.querySelector('#modal .srt.rth')).position }; }'''
     q1 = pg.evaluate(RC); print('    ', [h[:3] for h in q1['hs']])
     keys = [h[0] for h in q1['hs']]
-    ok(keys == ['ldr', 'war', 'int', 'pol', 'cha', 'p', 'a0', 'a1', 'a2', 'a3', 'a4', 'sum'] and [h[1] for h in q1['hs']][:5] == ['통', '무', '지', '정', '매'] and q1['hs'][5][2] and '가능성▾' == q1['hs'][5][1] and q1['sticky'] == 'sticky', '등용 창: 정렬 단추가 줄 위의 열 제목으로 — 통 무 지 정 매 · 가능성 / 창 극 노 기 병기 · 능력 합(스크롤해도 붙어 있다)')
-    al = [abs(q1['hs'][i][3] - q1['stx'][i]) for i in range(5)] + [abs(q1['hs'][6 + i][3] - q1['apx'][i]) for i in range(5)]
+    ok(keys == ['ldr', 'war', 'int', 'pol', 'cha', 'p', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'sum'] and [h[1] for h in q1['hs']][:5] == ['통', '무', '지', '정', '매'] and q1['hs'][5][2] and '가능성▾' == q1['hs'][5][1] and q1['sticky'] == 'sticky', '등용 창: 정렬 단추가 줄 위의 열 제목으로 — 통 무 지 정 매 · 가능성 / 창 극 노 기 병기 · 능력 합(스크롤해도 붙어 있다)')
+    al = [abs(q1['hs'][i][3] - q1['stx'][i]) for i in range(5)] + [abs(q1['hs'][6 + i][3] - q1['apx'][i]) for i in range(6)]
     ok(len(q1['stx']) == 5 and max(al) <= 3, '열 제목이 줄의 능력 · 적성 칸과 줄이 맞는다(어긋남 %s px)' % al)
     ok(any(r[0] == pg.evaluate('X.c2') and ('포로·' + c0['nb']) in r[1] for r in q1['rows']) and any(r[0] == pg.evaluate('X.c1') and '포로' in r[1] and '·' not in r[1].split('포로')[1][:1] for r in q1['rows']), '옆 성(%s)에 가둔 포로도 대상에 나온다("포로·%s")' % (c0['nb'], c0['nb']))
     B.shot(pg, '38_recruit_head', 150)

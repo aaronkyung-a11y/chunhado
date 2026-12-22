@@ -186,9 +186,9 @@ console.log('I AI 의 수송(R4)');
 console.log('J 주와 음악 · 음성(88)');
 {
   const j = run(mk(), `var miss = {}, n = 0; SCENS.forEach(function (s) { var id = s.id || s; scenarioUse(id); newGame(0, 3, id); G.bases.forEach(function (b) { if (b.kind !== 'city') return; n++; if (!ZHOU_OF[b.n]) miss[b.n] = 1; }); }); return { miss: Object.keys(miss), n: n, z: Object.keys(ZHOU) };`);
-  ok(j.miss.length === 0 && j.z.length === 13, `모든 도시에 주가 있다(${j.n}곳 · 주 ${j.z.length})`);
+  ok(j.miss.length === 0 && j.z.length === 14, `모든 도시에 주가 있다(${j.n}곳 · 주 ${j.z.length})`);
   const u3 = fs.readFileSync(path.join(root, 'ui3d.js'), 'utf8'), sw = fs.readFileSync(path.join(base, 'pwa', 'sw.js'), 'utf8');
-  ok(j.z.every(z => fs.existsSync(path.join(base, 'bgm', 'z_' + z + '.mp3')) && u3.includes(' ' + z + ': [') && sw.includes("'z_" + z + "'")), '주마다 곡 파일이 있고, 고르는 표와 미리 받는 목록에도 들어 있다');
+  ok(j.z.filter(z => z !== 'jiao').every(z => fs.existsSync(path.join(base, 'bgm', 'z_' + z + '.mp3')) && u3.includes(' ' + z + ': [') && sw.includes("'z_" + z + "'")), '주마다 곡 파일이 있고, 고르는 표와 미리 받는 목록에도 들어 있다(v0.45: 교주는 남중의 곡을 함께 쓴다)');
   const vp = path.join(base, 'voice', 'voice41.json');
   if (fs.existsSync(vp)) { const V = JSON.parse(fs.readFileSync(vp, 'utf8')), ks = Object.keys(V.D), kinds = ['elder', 'youth', 'wily', 'young', 'tyrant', 'dame', 'wild'], sits = ['deploy', 'attack', 'tactic', 'great', 'hurt', 'rout', 'fall', 'retreat', 'duel', 'ploy', 'order', 'join'];
     ok(kinds.every(k => sits.every(s => V.D[k + '_' + s + '_1'] && V.D[k + '_' + s + '_2'])) && ks.every(k => V.T[k] && V.T[k][0] && V.T[k][1]), `새 음성 ${ks.length}줄: 갈래 일곱 × 상황 열둘 × 둘이 모두 있고 뜻풀이가 붙어 있다`); }

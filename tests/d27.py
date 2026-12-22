@@ -19,14 +19,15 @@ def fresh(pg, fac, seed):
     if pg.evaluate('!!MODAL'): pg.evaluate('closeDialog()')
     pg.evaluate('talkHide()'); pg.wait_for_timeout(200)
 PAIR = '''(fn) => { fn = eval(fn); for (var r = 60; r < 150; r++) for (var c = 100; c < 200; c++) { if (MC[0][K(c, r)] >= 99 || UAT[K(c, r)] || BAT[K(c, r)] !== undefined || PAT[K(c, r)]) continue; var ns = nbrs(c, r); for (var j = 0; j < ns.length; j++) { var k = K(ns[j][0], ns[j][1]); if (MC[0][k] >= 99 || UAT[k] || BAT[k] !== undefined || PAT[k]) continue; if (fn(c, r, ns[j][0], ns[j][1])) return [[c, r], ns[j]]; } } return null; }'''
+T0 = re.search(r'"t0":\s*"([^"]+)"', open(os.path.join(B.ROOT, '..', 'build', 'mapdata.v044.js') if os.path.basename(B.ROOT) == 'tests' else os.path.join(B.ROOT, 'build', 'mapdata.v044.js'), encoding='utf-8').read()).group(1)      # v0.45: 산을 넓히기 전의 지형은 옛 지도 파일에만 있다
 def steps(pg):
-    fresh(pg, 0, 1)
+    fresh(pg, 0, 1); pg.evaluate('(t) => { MAPDATA.t0 = t + MAPDATA.t.slice(t.length); }', T0)
     # ================= 1. 못 가는 칸에는 칸 줄이 없다 =================
     print('1. 칸 줄')
     g = pg.evaluate('''(() => { var d = R3.stTex.image.data, off = 0, bad = 0, on = 0; for (var i = 0; i < NHEX; i++) { var imp = MC[0][i] >= 99; if (d[i * 4] === 0) off++; else on++; if ((d[i * 4] === 0) !== imp) bad++; }
       var conv = 0, convOff = 0; for (i = 0; i < NHEX; i++) if (MAPDATA.t.charAt(i) === 'm' && MAPDATA.t0.charAt(i) !== 'm') { conv++; if (d[i * 4] === 0) convOff++; }
       return { off: off, on: on, bad: bad, conv: conv, convOff: convOff }; })()''')
-    ok(g['bad'] == 0 and g['conv'] == 642 and g['convOff'] == 642, '칸 줄을 그리는 칸 = 갈 수 있는 칸 (%d칸), 못 가는 칸 %d에는 없다 · 새로 산이 된 %d칸도' % (g['on'], g['off'], g['conv']))
+    ok(g['bad'] == 0 and g['conv'] == 683 and g['convOff'] == 683, '칸 줄을 그리는 칸 = 갈 수 있는 칸 (%d칸), 못 가는 칸 %d에는 없다 · 새로 산이 된 %d칸도' % (g['on'], g['off'], g['conv']))
     M = pg.evaluate('''(() => { talkHide(); HOME.open = false; clearSel(); var best = null;
       for (var r = 60; r < 150; r += 2) for (var c = 100; c < 200; c += 2) { var m = 0, h = 0, p = 0, n = 0; for (var dr = -4; dr <= 4; dr++) for (var dc = -4; dc <= 4; dc++) { var t = terr(c + dc, r + dr); if (t === 'm') { m++; if (MAPDATA.t0.charAt(K(c + dc, r + dr)) !== 'm') n++; } else if (t === 'h') h++; else if (t === 'p') p++; } if (m >= 12 && n >= 4 && h >= 10 && p >= 10) { var sc = n * 3 - Math.abs(m - 24); if (!best || sc > best.sc) best = { c: c, r: r, sc: sc, m: m, n: n }; } }
       jumpTo(best.c, best.r, 1.5); requestDraw(); return best; })()''')

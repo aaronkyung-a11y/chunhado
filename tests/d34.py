@@ -118,7 +118,7 @@ def steps(pg):
     ROWS = '''() => ({ srt: [].map.call(document.querySelectorAll('#modal .srt button'), function (b) { return [b.getAttribute('data-v'), b.textContent, b.classList.contains('on')]; }),
       secs: [].map.call(document.querySelectorAll('#modal .rows'), function (rs) { return [].map.call(rs.querySelectorAll('.row'), function (r) { var o = off(+r.getAttribute('data-v')); return { n: o.n, war: o.war, sum: o.ldr + o.war + o.int + o.pol + o.cha, a0: APT_RANK[o.apt.charAt(0)], hi: (r.querySelector('.st5 b.hi') || {}).textContent || '', ap: [].findIndex.call(r.querySelectorAll('.ap5 span'), function (s) { return s.classList.contains('on'); }) }; }); }) })'''
     r0 = pg.evaluate(ROWS)
-    ok([s[0] for s in r0['srt']] == ['ldr', 'war', 'int', 'pol', 'cha', 'p', 'a0', 'a1', 'a2', 'a3', 'a4', 'sum'] and [s[2] for s in r0['srt']].count(True) == 1 and [s[0] for s in r0['srt'] if s[2]] == ['p'] and sum(len(s) for s in r0['secs']) >= 4,
+    ok([s[0] for s in r0['srt']] == ['ldr', 'war', 'int', 'pol', 'cha', 'p', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'sum'] and [s[2] for s in r0['srt']].count(True) == 1 and [s[0] for s in r0['srt'] if s[2]] == ['p'] and sum(len(s) for s in r0['secs']) >= 4,
        '정렬(v0.36: 줄 위의 열 제목): 통 · 무 · 지 · 정 · 매 · 가능성 / 창 · 극 · 노 · 기 · 병기 · 능력 합 (처음은 가능성) — 대상 %d명' % sum(len(s) for s in r0['secs']))
     desc = lambda xs: all(xs[i] >= xs[i + 1] for i in range(len(xs) - 1))
     tapsel(pg, '#modal [data-a=srt][data-v=war]'); r1 = pg.evaluate(ROWS)
@@ -174,7 +174,7 @@ def steps(pg):
     # ---------- ⑪ 홍농 · 물빛 ----------
     print('⑪ 홍농 · 물빛')
     hn = pg.evaluate('''() => { var b = G.bases[baseByName('홍농')]; clearSel(); jumpTo(b.c, b.r, 1.0); syncScene(); return { id: b.id, n: G.bases.length, obj: !!R3.bases[b.id], own: facName(b.owner), mini: MAP3D.mini.length }; }'''); pg.wait_for_timeout(900); B.shot(pg, 'k1_hongnong', 300)
-    ok(hn['id'] == 49 and hn['n'] == 50 and hn['obj'] and hn['own'] == '이각', '홍농이 지도에 선다(49번 · 이각군)')
+    ok(hn['id'] == 49 and hn['n'] == 53 and hn['obj'] and hn['own'] == '이각', '홍농이 지도에 선다(49번 · 이각군)')
     wt = pg.evaluate('''async () => { var im = new Image(); im.src = 'data:image/jpeg;base64,' + TERRAIN_B64; await im.decode(); var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
       function at(cc, r) { var p = hexCenter(cc, r), d = x.getImageData(Math.round(p[0] / MAP3D.WX * im.width), Math.round(p[1] / MAP3D.WZ * im.height), 3, 3).data, s = [0, 0, 0]; for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } return s.map(function (v) { return Math.round(v / 9); }); }
       var sea = [], land = [];

@@ -21,7 +21,7 @@ B.URL = 'http://127.0.0.1:%d/index.html' % srv.server_address[1]
 html = open(os.path.join(ART, 'index.html'), encoding='utf-8').read()
 tdir = sorted(glob.glob(os.path.join(ART, 'data', 't4-*')))
 print('0. 파일')
-ok(len(tdir) == 1 and len(glob.glob(os.path.join(tdir[0], '*.webp'))) == 64, '조각 64장이 data/%s/ 에 있다(%.2fMiB)' % (os.path.basename(tdir[0]) if tdir else '-', sum(os.path.getsize(f) for f in glob.glob(os.path.join(tdir[0], '*.webp'))) / 1048576 if tdir else 0))
+ok(len(tdir) == 1 and len(glob.glob(os.path.join(tdir[0], '*.webp'))) == 88, '조각 88장이 data/%s/ 에 있다(%.2fMiB)' % (os.path.basename(tdir[0]) if tdir else '-', sum(os.path.getsize(f) for f in glob.glob(os.path.join(tdir[0], '*.webp'))) / 1048576 if tdir else 0))
 ok(('window.HITILE = {"base": "data/%s/"' % os.path.basename(tdir[0])) in html, '페이지가 조각이 있는 곳을 안다')
 reqs = []
 STATE = '''() => ({ on: HT.on, z: +cam.z.toFixed(2), slots: HT.slot.map(function (s) { return s.key + ":" + s.k.toFixed(2); }), k: R3.tmat.uniforms.hiK.value.toArray(), n: Object.keys(HT.tex).length, loaded: HT.loaded, bad: Object.keys(HT.bad).length, def: !!(R3.tmat.defines && R3.tmat.defines.HITILE) })'''

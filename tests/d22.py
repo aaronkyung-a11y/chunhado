@@ -131,8 +131,8 @@ def steps(pg):
     pg.locator('#sheet .tabs button').nth(2).tap(); pg.wait_for_timeout(600)
     a3 = pg.evaluate('''(() => { var rs = Array.from(document.querySelectorAll("#sheet .row[data-a=off]")); return rs.map(function (r) { var o = off(+r.getAttribute("data-v")), ap = r.querySelector(".ap5");
       return { n: o.n, apt: o.apt, shown: ap ? Array.from(ap.querySelectorAll("b")).map(function (x) { return x.textContent; }).join("") : null, lab: ap ? Array.from(ap.querySelectorAll("i")).map(function (x) { return x.textContent; }).join(" ") : "", h: r.getBoundingClientRect().height }; }); })()''')
-    ok(len(a3) >= 3 and all(x['shown'] == x['apt'] for x in a3), '거점의 무장 줄마다 적성 다섯 글자가 그 무장의 것과 같다 %s' % [(x['n'], x['shown']) for x in a3[:3]])
-    ok(a3[0]['lab'] == '창 극 노 기 병기' and max(x['h'] for x in a3) <= 84, '적성의 이름표(창 극 노 기 병기), 줄 높이 %s' % max(x['h'] for x in a3))
+    ok(len(a3) >= 3 and all(x['shown'][:5] == x['apt'] and len(x['shown']) == 6 for x in a3), '거점의 무장 줄마다 적성 글자(병종 다섯 + 수군)가 그 무장의 것과 같다 %s' % [(x['n'], x['shown']) for x in a3[:3]])
+    ok(a3[0]['lab'] == '창 극 노 기 병기 수' and max(x['h'] for x in a3) <= 84, '적성의 이름표(창 극 노 기 병기), 줄 높이 %s' % max(x['h'] for x in a3))
     pg.locator('#sheet .row[data-a=off]').nth(0).tap(); pg.wait_for_timeout(600)
     d3 = pg.evaluate('document.querySelector("#modal .dlg-b").innerText')
     ok('병종 적성' in d3 and '×0.85' not in d3 and '열전' in d3 and pg.evaluate('(document.querySelector("#modal .bio") || {}).textContent || ""').endswith('.'), '무장 창: 적성 칸에 제목, 그 아래 특기와 열전(v0.19: 적성의 계산법 글은 도움말로)')
@@ -406,7 +406,7 @@ def steps(pg):
     # ================= 10. 확대한 지도 =================
     print('10. 확대한 지도')
     z = pg.evaluate('({ fix: R3.magfix, def: JSON.stringify(R3.tmat.defines), n: [R3.tmat.uniforms.mapN.value.x, R3.tmat.uniforms.mapN.value.y], pxr: R3.tmat.uniforms.pxr.value, dpr: DPR })')
-    ok(z['fix'] and 'MAGFIX' in z['def'] and z['n'] == [3072, 2610] and z['pxr'] == z['dpr'], '확대 손질이 켜져 있다 %s' % z)
+    ok(z['fix'] and 'MAGFIX' in z['def'] and z['n'] == [3072, 3406] and z['pxr'] == z['dpr'], '확대 손질이 켜져 있다 %s' % z)
     import numpy as np
     from PIL import Image
     def grab(zoom, on, name):

@@ -42,7 +42,7 @@ ok(a.pw.can.every(x => !x) && a.wp.can.every(x => !x), '강 위의 적에게도,
 ok(a.pp.terr === 5 && a.pp.k === 1.1 && a.dd.terr === 0 && a.dd.k === 1 && a.ph.terr === -5 && a.ph.k === 1, '평지에서 평지의 적에게: 성공률 +' + a.pp.terr + ' · 피해 ×' + a.pp.k + '(황무지끼리는 0 · ×1, 구릉의 적은 전과 같이 −5)');
 ok(a.pp.exp > a.dd.exp * 1.08, '창의 예상 피해에도 들어간다(평지끼리 ' + a.pp.exp + ' · 황무지끼리 ' + a.dd.exp + ')');
 ok(a.s_pp.terr === 0 && a.s_pp.k === 1 && a.s_pf.terr === -5 && a.s_pf.can.every(x => x) && a.s_pw.can.every(x => x) && a.s_pw.terr === 5 && a.s_wp.can.every(x => x), '다른 병과(창병)는 전과 같다 — 강의 적에게도 쓰고(+5), 숲의 적 −5');
-ok(a.flags.every(f => f[0] && !f[1]) && /기병 전법은 쓸 수 없다/.test(a.desc[2]) && /덜 통한다/.test(a.desc[1]), '지형 풀이에 적혀 있다');
+ok(a.flags.every(f => f[0] && !f[1]) && /배를 타고/.test(a.desc[2]) && /덜 통한다/.test(a.desc[1]), '지형 풀이에 적혀 있다');
 
 console.log('B 난이도(13)');
 const b = run(mk(), PRE + `

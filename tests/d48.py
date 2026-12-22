@@ -45,7 +45,7 @@ ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var ITEMS = [' in html and '
 ok('<h3>보물과 명마</h3>' in html and '<h3>결혼과 의형제</h3>' in html and '<h3>기술 연구</h3>' in html and '<b>싸움터의 설전</b>' in html and '<b>붙잡기</b>' in html and '<b>항복 권고</b>' in html, '도움말에 보물 · 인연 · 기술 연구 · 싸움터의 설전 · 붙잡기 · 항복 권고가 적혀 있다')
 sol = re.search(r'var SOLDIERS=(\{.*?\});\n', html)
 keys = sorted(json.loads(sol.group(1)).keys()) if sol else []
-ok(all(k in keys for k in ['bow1', 'bow2', 'cav1', 'spear1', 'halberd1', 'ram1', 'ram1_v']) and len(keys) == 16, '병사 그림에 새 병종 일곱 열쇠가 들어 있다(%d가지)' % len(keys))
+ok(all(k in keys for k in ['bow1', 'bow2', 'cav1', 'spear1', 'halberd1', 'ram1', 'ram1_v']) and len(keys) == 19, '병사 그림에 새 병종 일곱 열쇠가 들어 있다(%d가지)' % len(keys))
 
 def errs_here(pg, tag):
     e = pg.evaluate('() => { var x = window.__errs || []; window.__errs = []; return x; }')

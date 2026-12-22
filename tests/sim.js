@@ -25,7 +25,7 @@ function invariants() {
     if (u.troops <= 0) errs.push('unit with no troops ' + u.id);
     if (UAT[K(u.c, u.r)] !== u) errs.push('UAT mismatch unit ' + u.id);
     if (seen[K(u.c, u.r)]) errs.push('two units on one hex'); seen[K(u.c, u.r)] = 1;
-    var t = terr(u.c, u.r); if (t === 'm' || t === 's' || t === 'x') errs.push('unit on impassable ' + t);
+    var t = terr(u.c, u.r); if (t === 'm' || (t === 's' && !(typeof WTR !== 'undefined' && WTR[K(u.c, u.r)])) || t === 'x') errs.push('unit on impassable ' + t);
     // (v0.12: 시설 칸에 설 수 있다 — 'unit on facility' 검사는 없앴다)
     if (!G.factions[u.f].alive) errs.push('unit of dead faction');
     if (!u.off.length) errs.push('unit without officers');

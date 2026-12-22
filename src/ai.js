@@ -14,11 +14,9 @@ function aiNearBase(u) {
 }
 function estUU(a, d, mult, ranged) {
   var x = 620 * Math.pow(uAtk(a) / Math.max(10, uDef(d)), 0.9) * troopFactor(a.troops) * mult;
-  var c = (COMPAT[a.type] && COMPAT[a.type][d.type]) || 1;
-  if (VS_TYPE[d.type] && (!ranged || d.type === 'trans' || d.type === 'ram')) c *= VS_TYPE[d.type];
-  x *= c;
+  x *= typeMul(a, d, ranged) * navMul(a, d, ranged);                   // v0.45: 배와 배 · 배와 뭍
   var td = terr(d.c, d.r);
-  if (td === 'f' || td === 'h') x *= 0.85; else if (td === 'w') x *= 1.2;
+  if (td === 'f' || td === 'h') x *= 0.85;
   if (d.status === 'confuse') x *= 1.25;
   return x;
 }
@@ -39,6 +37,17 @@ function aiChooseType(b, leader, want) {
   }
   return best;
 }
+/* v0.45: 가는 길에 물이 NAVY_K.aiRoute 칸 넘게 있고 성에 배가 있으면 태운다(누선 먼저 — 수군 적성이 D 면 태우지 않는다) */
+function aiShip(b, type, leader, toward) {
+  if (!toward || !(shipN(b, 's2') || shipN(b, 's3')) || navApt(leader) === 'D') return undefined;
+  var sp = deploySpot(b, toward), gk = K(toward.c, toward.r); if (!sp) return undefined;
+  var tmp = { id: -1, f: b.owner, c: sp[0], r: sp[1], type: type, off: [leader.id], troops: 1000, done: false, mp: 0 }, path = longPath(tmp, function (k) { return k === gk; }, 3000, [toward.c, toward.r, 0]), n = 0;
+  if (path) path.forEach(function (k) { if (WTR[k]) n++; });
+  if (n < NAVY_K.aiRoute) return undefined;
+  return shipN(b, 's2') && (n >= NAVY_K.aiFar || !shipN(b, 's3')) ? 's2' : 's3';                   // 먼 뱃길은 빠른 몽충, 가까운 싸움은 누선
+}
+/* 배를 갖춰 둘 도시인가: 나루가 있고, 같은 물에 닿은 다른 세력의 나루 도시가 이웃에 있다 */
+function aiNaval(f, b) { return isPort(b) && ADJ[b.id].some(function (e) { var x = G.bases[e.to]; return x.owner >= 0 && x.owner !== f && sameWater(b, x) && !pactOn(f, x.owner); }); }
 function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   var type = forceType || aiChooseType(b, leader, troops);
   var wp = UNIT_TYPES[type].weapon;
@@ -49,7 +58,7 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   var food = Math.min(foodPer({ off: [leader.id].concat(subs.map(function (o) { return o.id; })) }, troops) * turns, Math.floor(b.food * 0.6));      // v0.41: 둔전이면 절반만 싣는다
   var wg = 0;                                                        // v0.38(54): 싸우러 나가는 AI 부대는 군자금을 싣는다(내 군단 · 수송대는 아니다) — 성의 금이 넉넉할 때만
   if (!AISCOPE && type !== 'trans' && ai && (ai.mode === 'attack' || ai.mode === 'defend')) for (var gi = 0; gi < AI_WAR.gold.length; gi++) if (b.gold - AI_WAR.gold[gi][1] >= AI_WAR.gold[gi][0]) { wg = AI_WAR.gold[gi][1]; break; }
-  var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, gold: wg, toward: toward });
+  var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, gold: wg, toward: toward, ship: type === 'trans' ? undefined : aiShip(b, type, leader, toward) });
   if (!res.ok) return null;
   res.unit.ai = ai;
   if (AISCOPE) { res.unit.corps = AISCOPE.id; if (type !== 'trans') res.unit.morale = Math.min(100, res.unit.morale + corpsLeadMor(corpsLead(AISCOPE))); }      // v0.30: 군단장의 통솔
@@ -131,7 +140,7 @@ function aiUnitAct(u) {
   var onFire = !!G.fires[K(u.c, u.r)] && !uHas(u, '화신');      // v0.29(42): 지금 불 속에 서 있다
 
   // 1) 공격 기회
-  var best = null, bv = 0, rg = uRange(u);
+  var best = null, bv = 0, rg = uRange(u), uc0 = u.c, ur0 = u.r, wet0 = afloat(u);
   if (corpsHolds(u) && mode !== 'supply' && mode !== 'garrison') mode = 'return';      // v0.18: 싸우러 나가지 않는 군단의 부대 — 돌아간다
   if (mode !== 'supply' && !corpsHolds(u)) {
     var en = enemyUnitsNear(f, u.c, u.r, 9);
@@ -141,14 +150,15 @@ function aiUnitAct(u) {
       for (var s = 0; s < stops.length; s++) {
         if (onlyHere && s > 0) break;
         k = stops[s]; c = k % W; r = (k - c) / W;
-        var d = hdist(c, r, e.c, e.r);
-        if (d < 1 || d > rg) continue;
-        var ranged = d > 1;
-        var dmg = estUU(u, e, 1.2, ranged);
-        var v = dmg + (dmg >= e.troops ? 600 : 0) + (e.type === 'trans' ? 300 : 0);
-        if (!ranged && e.status !== 'confuse') v -= estUU(e, u, 0.55, false) * 0.6;
+        var d = hdist(c, r, e.c, e.r), wk = wet(c, r), rgk = rg;
+        if (d < 1 || d > 2) continue;
+        if (wk !== wet0) { u.c = c; u.r = r; rgk = uRange(u); }                             // v0.45: 배에 오르거나 내려서 칠 때는 그 자리의 힘으로 잰다
+        var ranged = d > 1, dmg = 0, v = -1e9;
+        if (d <= rgk) { dmg = estUU(u, e, 1.2, ranged); v = dmg + (dmg >= e.troops ? 600 : 0) + (e.type === 'trans' ? 300 : 0); if (!ranged && e.status !== 'confuse') v -= estUU(e, u, 0.55, false) * 0.6; }
+        u.c = uc0; u.r = ur0;
+        if (d > rgk) continue;
         if (rg > 1 && ranged) v += 80;
-        if (terr(c, r) === 'w') v -= 200;
+        if (wk && !afloat(e)) v -= 120;                                                     // v0.45: 뭍의 적을 치러 물에 들지는 않는다
         if (onFire && s === 0) v -= AI_FIRE_STAY;                                           // v0.29(42): 불 속에 머물러 치는 것은 웬만하면 하지 않는다
         if (T && mode === 'attack') v -= hdist(c, r, T.c, T.r) * 4;
         if (v > bv) { bv = v; best = { kind: 'unit', u: e, k: k }; }
@@ -158,9 +168,9 @@ function aiUnitAct(u) {
       for (s = 0; s < stops.length; s++) {
         k = stops[s]; c = k % W; r = (k - c) / W;
         var db = hdist(c, r, T.c, T.r);
-        if (db < 1 || db > rg) continue;
+        if (db < 1 || db > (wet(c, r) === wet0 ? rg : (wet(c, r) ? Math.max(u.type === 'bow' ? 2 : 1, shipOf(u).range) : (u.type === 'bow' ? 2 : 1)))) continue;      // v0.45
         if (justOut(u)) continue;                                                          // 출진한 턴에는 거점을 칠 수 없다
-        var vb = 260 + durDmgUB(u) * 0.5 + (terr(c, r) === 'w' ? -150 : 0) + (db > 1 ? 60 : 0) - (onFire && s === 0 ? AI_FIRE_STAY : 0);
+        var vb = 260 + durDmgUB(u) * 0.5 + (wet(c, r) ? (u.ship === 's3' ? 0 : -150) : 0) + (db > 1 ? 60 : 0) - (onFire && s === 0 ? AI_FIRE_STAY : 0);
         if (T.troops < 800) vb += 500;
         if (u.corps) vb += clamp((4500 - T.troops) / 2, 0, 1500);                           // 군단: 수비가 얇아진 성은 들판의 적보다 먼저 친다
         if (vb > bv) { bv = vb; best = { kind: 'base', b: T, k: k }; }
@@ -454,6 +464,7 @@ function aiInternal(f) {
           for (i = 0; i < 3; i++) { var sc = APT_RANK[lead.apt.charAt(i)] * 3 - b.w[kinds[i]] / 4000 + (i === 0 ? 0.5 : 0) + (DIR === 'atk' && i === 2 ? 6 : 0);      /* 공격 방침: 성을 칠 노부터 갖춘다 */ if (sc > bsc) { bsc = sc; bk = kinds[i]; } }
           cmdProduce(b, bk, [os[0].id]);
         } else if (hasFac(b, 'stable') && b.w.horse < b.troops * (DIR === 'dev' ? 0.15 : 0.35)) cmdProduce(b, 'horse', [os[0].id]);
+        else if (DIR !== 'dev' && hasFac(b, 'workshop') && shipN(b, 's2') + shipN(b, 's3') < 2 && b.gold >= COST.s2 + 300 && aiNaval(f, b)) cmdProduce(b, !shipN(b, 's3') && b.gold >= COST.s3 + 700 ? 's3' : 's2', [os[0].id]);      // v0.45
         else if (DIR !== 'dev' && hasFac(b, 'workshop') && b.w.ram < 1 && b.gold >= COST.ram + 200) cmdProduce(b, 'ram', [os[0].id]);
       }
     }

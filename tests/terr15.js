@@ -4,16 +4,18 @@ const root = process.env.SRC || path.join(__dirname, '..', 'src');
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat, Int32Array, Uint8Array, Float32Array, Uint32Array, Int16Array };
 vm.createContext(ctx);
 for (const f of ['mapdata.js', 'roster.js', 'data.js', 'core.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+// v0.45: 옛 지도(t0)는 이제 싣지 않는다 — 산을 넓힌 몫(0.15)은 0.44 의 지도에서 본다
+ctx.M44 = JSON.parse(JSON.stringify((function () { const c = {}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'build/mapdata.v044.js'), 'utf8') + ';this.M = MAPDATA;', c); return { t: c.M.t, t0: c.M.t0 }; })()));
 let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
-  var R = {}, T = MAPDATA.t, T0 = MAPDATA.t0, RD = MAPDATA.road, i, c, r;
+  var R = {}, T = M44.t, T0 = M44.t0, RD = MAPDATA.road, i, c, r;
   newGame(0, 1); G.aiOnly = false;
   // ① 지도: 바뀐 칸
   var conv = 0, from = {}, badRoad = 0, other = 0;
   for (i = 0; i < T.length; i++) if (T.charAt(i) !== T0.charAt(i)) { if (T.charAt(i) === 'm' && 'hpfd'.indexOf(T0.charAt(i)) >= 0) { conv++; from[T0.charAt(i)] = (from[T0.charAt(i)] || 0) + 1; if (RD.charAt(i) === '1') badRoad++; } else other++; }
   var nearM = 0; for (i = 0; i < T.length; i++) if (T.charAt(i) === 'm' && T0.charAt(i) !== 'm') { var cc = i % W, rr = (i - cc) / W, ns = nbrs(cc, rr), near = false; for (var j = 0; j < ns.length; j++) { var q = nbrs(ns[j][0], ns[j][1]); if (T0.charAt(K(ns[j][0], ns[j][1])) === 'm') near = true; for (var k2 = 0; k2 < q.length; k2++) if (T0.charAt(K(q[k2][0], q[k2][1])) === 'm') near = true; } if (near) nearM++; }
-  R.map = { len: [T.length, T0.length, MAPDATA.e.length, NHEX], conv: conv, from: from, badRoad: badRoad, other: other, nearM: nearM, m0: T0.split('m').length - 1, m1: T.split('m').length - 1 };
+  R.map = { len: [MAPDATA.t.length, MAPDATA.road.length, MAPDATA.e.length, NHEX], conv: conv, from: from, badRoad: badRoad, other: other, nearM: nearM, m0: T0.split('m').length - 1, m1: T.split('m').length - 1 };
   // 거점 · 부지 · 길은 갈 수 있는 칸
   var badBase = 0, badPlot = 0, badRd = 0;
   G.bases.forEach(function (b) { if ('msx'.indexOf(terr(b.c, b.r)) >= 0) badBase++; b.plots.forEach(function (p) { if (MC[0][K(p.c, p.r)] >= 99) badPlot++; }); nbrs(b.c, b.r).forEach(function () {}); });
@@ -78,7 +80,7 @@ const R = JSON.parse(vm.runInContext(`JSON.stringify((function () {
 })())`, ctx));
 const E = vm.runInContext('ELEV_K', ctx), TK = vm.runInContext('TERR_K', ctx);
 // ①
-ok(R.map.len.every(n => n === R.map.len[3]), '지형 · 전의 지형 · 높이 단계가 모두 칸 수만큼');
+ok(R.map.len.every(n => n === R.map.len[3]), '지형 · 길 · 높이 단계가 모두 칸 수만큼');
 ok(R.map.conv === 642 && R.map.other === 0 && R.map.badRoad === 0 && R.map.nearM === R.map.conv && R.map.m1 === R.map.m0 + R.map.conv, '산으로 바뀐 칸 ' + R.map.conv + ' ' + JSON.stringify(R.map.from) + ' — 모두 산에서 두 칸 안, 길은 없다 (산 ' + R.map.m0 + ' → ' + R.map.m1 + ')');
 ok(R.keep.join() === '0,0,0', '거점 · 부지 · 길은 모두 갈 수 있는 칸: ' + R.keep);
 ok(R.paths[1] === 0, '이웃한 거점 ' + R.paths[0] + '쌍 사이에 길이 있다');
@@ -91,7 +93,7 @@ ok(R.mods.flatCav === '기병 · 평지:' + TK.cavPlain.toFixed(2), '기병이 �
 ok(R.mods.toF === '숲의 적:0.85' && R.mods.toH === '구릉의 적:0.85', '숲 · 구릉의 적: ' + R.mods.toF + ' / ' + R.mods.toH);
 ok(R.mods.toFshot === '숲의 적:0.85|숲 속으로 쏨:0.85' && R.mods.toHshot === '구릉의 적:0.85', '숲 속의 적을 쏘면 더 깎인다(구릉은 아니다): ' + R.mods.toFshot);
 ok(R.mods.toFcav === '숲의 적:0.85|기병 · 험한 땅:0.85' && R.mods.fromFcav === '기병 · 험한 땅:0.85' && R.mods.fromF === '', '기병은 숲으로 치든 숲에서 치든 −15%: ' + R.mods.toFcav + ' / ' + R.mods.fromFcav);
-ok(R.mods.toW === '강 위의 적:1.20' && R.mods.fromW === '강 위에서:0.70', '강: ' + R.mods.toW + ' / ' + R.mods.fromW);
+ok(R.mods.toW === '뭍에서 물 위의 적을:0.80' && R.mods.fromW === '배에서 뭍으로:0.75', '강(v0.45: 배): ' + R.mods.toW + ' / ' + R.mods.fromW);
 ok(R.mods.up1 === '높은 곳에서:' + (1 + E.step).toFixed(2) && R.mods.down1 === '낮은 곳에서:' + (1 - E.step).toFixed(2), '한 단 높으면 +' + E.step * 100 + '%, 낮으면 −: ' + R.mods.up1 + ' / ' + R.mods.down1);
 ok(R.mods.up2.indexOf('높은 곳에서:' + (1 + 2 * E.step).toFixed(2)) >= 0, '두 단: ' + R.mods.up2);
 ok(R.mods.up4.indexOf('높은 곳에서:' + (1 + E.max * E.step).toFixed(2)) >= 0 && R.mods.down4.indexOf('낮은 곳에서:' + (1 - E.max * E.step).toFixed(2)) >= 0 && R.diff[2] === E.max, '세 단까지만: ' + R.mods.up4 + ' / ' + R.mods.down4);

@@ -77,16 +77,16 @@ def steps(pg):
     ok(s2['okOff'], '갈 곳을 고르기 전에는 [출발]이 흐리다')
     tapsel(pg, '#modal [data-a="ok"]'); pg.wait_for_timeout(300)
     ok(pg.evaluate('() => !!MODAL && G.units.length === 0'), '고르지 않고 [출발]을 눌러도 나가지 않는다')
-    hx = pg.evaluate('''() => { var d = G.bases[baseByName('동관')]; return [d.c, d.r]; }''')
+    hx = pg.evaluate('''() => { var d = G.bases[baseByName('무관')]; return [d.c, d.r]; }''')
     taphex(pg, hx[0], hx[1]); pg.wait_for_timeout(500)
     s3 = pg.evaluate('''() => ({ pv: document.querySelector('#modal .dlg-f .pv').textContent, sel: document.querySelector('#modal .row.sel') ? document.querySelector('#modal .row.sel').textContent : '', on: [].filter.call(document.querySelectorAll('#fx .mk.on'), function () { return true; }).map(function (e) { return e.textContent; }) })''')
     print('     ', s3); B.shot(pg, 'b2_trans_pick', 150)
-    ok(s3['pv'].startswith('동관') and '일' in s3['pv'] and s3['sel'].startswith('동관') and len(s3['on']) == 1 and s3['on'][0].startswith('동관'), '지도에서 동관을 누르면: 목록 · 딱지 · 아래 줄이 모두 동관을 가리킨다')
+    ok(s3['pv'].startswith('무관') and '일' in s3['pv'] and s3['sel'].startswith('무관') and len(s3['on']) == 1 and s3['on'][0].startswith('무관'), '지도에서 무관을 누르면: 목록 · 딱지 · 아래 줄이 모두 무관을 가리킨다')
     tapsel(pg, '#modal [data-a="ok"]'); pg.wait_for_timeout(2600)
-    u1 = pg.evaluate('''() => { var u = G.units.filter(function (x) { return x.f === 15 && x.type === 'trans'; })[0], A = G.bases[T.a], d = G.bases[baseByName('동관')]; if (!u) return null; window.T.u = u.id;
+    u1 = pg.evaluate('''() => { var u = G.units.filter(function (x) { return x.f === 15 && x.type === 'trans'; })[0], A = G.bases[T.a], d = G.bases[baseByName('무관')]; if (!u) return null; window.T.u = u.id;
       return { dest: destName(u.dest), back: u.back === undefined, moved: hdist(u.c, u.r, A.c, A.r) > 1, closer: hdist(u.c, u.r, d.c, d.r) < hdist(A.c, A.r, d.c, d.r), modal: !!MODAL, sheet: $('sheet').textContent.indexOf('짐 내린 뒤') < 0, home: $('sheet').textContent.indexOf('귀환') >= 0 }; }''')
     print('     ', u1); B.shot(pg, 'b3_trans_go', 150)
-    ok(u1 and u1['dest'] == '동관' and u1['moved'] and u1['closer'] and not u1['modal'], '[출발]: 수송대가 나와 곧바로 동관으로 행군한다(이번 턴에 갈 수 있는 만큼 갔다)')
+    ok(u1 and u1['dest'] == '무관' and u1['moved'] and u1['closer'] and not u1['modal'], '[출발]: 수송대가 나와 곧바로 무관으로 행군한다(이번 턴에 갈 수 있는 만큼 갔다)')
     ok(u1 and u1['back'] and u1['sheet'], "수송대에 '돌아온다'가 미리 붙지 않는다 · 부대 창에 '짐 내린 뒤' 단추가 없다")
     asked = None
     for i in range(6):
@@ -94,8 +94,8 @@ def steps(pg):
         asked = pg.evaluate('''() => (MODAL && MODAL.ask) ? { ask: MODAL.ask, lock: !!MODAL.lock, txt: document.querySelector('#modal .dlg').textContent, x: !!document.querySelector('#modal .x'), btn: [].map.call(document.querySelectorAll('#modal .dlg-f .btn'), function (b) { return b.textContent; }), q: (G.tdone || []).length, rep: !!document.querySelector('#modal .rep') } : null''')
         if asked or not pg.evaluate('() => !!UMAP[T.u]'): break
     print('     ', asked); B.shot(pg, 'b4_trans_ask', 200)
-    ok(asked and asked['ask'] == 'trans' and asked['lock'] and not asked['x'] and '수송 완료 — 동관' in asked['txt'], '동관에 닿은 뒤 내 차례가 돌아오자마자 묻는다: "수송 완료 — 동관"(닫는 단추가 없는 창)')
-    ok(asked and len(asked['btn']) == 2 and asked['btn'][0].startswith('동관에 머문다') and asked['btn'][1].startswith('장안으로 돌아간다') and '일' in asked['btn'][1], '고를 것 둘: 동관에 머문다 / 장안으로 돌아간다(날수)')
+    ok(asked and asked['ask'] == 'trans' and asked['lock'] and not asked['x'] and '수송 완료 — 무관' in asked['txt'], '무관에 닿은 뒤 내 차례가 돌아오자마자 묻는다: "수송 완료 — 무관"(닫는 단추가 없는 창)')
+    ok(asked and len(asked['btn']) == 2 and asked['btn'][0].startswith('무관에 머문다') and asked['btn'][1].startswith('장안으로 돌아간다') and '일' in asked['btn'][1], '고를 것 둘: 무관에 머문다 / 장안으로 돌아간다(날수)')
     pg.evaluate('''() => { document.querySelector('#modal').dispatchEvent(new MouseEvent('click', { bubbles: true })); }'''); pg.wait_for_timeout(300)
     ok(pg.evaluate('() => !!(MODAL && MODAL.ask)'), '창 밖을 눌러도 닫히지 않는다')
     tapsel(pg, '#modal [data-a="tgo"]'); pg.wait_for_timeout(1000)
@@ -105,17 +105,17 @@ def steps(pg):
     ok(a2['modal'] and not a2['ask'], '답한 뒤에 지난 턴의 보고가 뜬다 [%s]' % a2['txt'])
     pg.evaluate('''() => { closeDialog(); }''')
     # 손으로 옮겨 넣었을 때: 그 자리에서 묻는다 → 머문다
-    pg.evaluate('''() => { var A = G.bases[T.a], d = G.bases[baseByName('동관')]; G.factions[15].ap = 250; var o = idleOfficers(A).filter(function (x) { return !isLord(x); })[0];
+    pg.evaluate('''() => { var A = G.bases[T.a], d = G.bases[baseByName('무관')]; G.factions[15].ap = 250; var o = idleOfficers(A).filter(function (x) { return !isLord(x); })[0];
       var r = cmdDeploy(A, { type: 'trans', ids: [o.id], troops: 500, food: 1500 }), u = r.unit; var ns = nbrs(d.c, d.r).filter(function (n) { var t = terr(n[0], n[1]); return t !== 'm' && t !== 's' && t !== 'x' && !UAT[K(n[0], n[1])]; }).sort(function (x, y) { return hdist(x[0], x[1], A.c, A.r) - hdist(y[0], y[1], A.c, A.r); })[0];
       placeUnit(u, ns[0], ns[1]); u.mp = uMaxMp(u); u.done = false; syncScene(); selectUnit(u); window.T.o2 = o.id; }'''); pg.wait_for_timeout(600)
     taphex(pg, hx[0], hx[1]); pg.wait_for_timeout(2600)
     a3 = pg.evaluate('''() => (MODAL && MODAL.ask) ? [MODAL.ask, document.querySelector('#modal h2').textContent] : [null, MODAL ? document.querySelector('#modal .dlg').textContent.slice(0, 40) : '', $('toast') ? $('toast').textContent : '']''')
     print('     ', a3)
-    ok(a3[0] == 'trans' and '동관' in a3[1], '손으로 움직여 동관에 넣으면 그 자리에서 묻는다')
+    ok(a3[0] == 'trans' and '무관' in a3[1], '손으로 움직여 무관에 넣으면 그 자리에서 묻는다')
     if a3[0] == 'trans':
         tapsel(pg, '#modal [data-a="tstay"]'); pg.wait_for_timeout(700)
         a4 = pg.evaluate('''() => { var o = off(T.o2); return [o.st, G.bases[o.loc].n, (G.tdone || []).length, !!MODAL]; }''')
-        ok(a4 == ['active', '동관', 0, False], '[머문다]: 그 무장은 동관에 남는다 %s' % a4)
+        ok(a4 == ['active', '무관', 0, False], '[머문다]: 그 무장은 무관에 남는다 %s' % a4)
     # 부대에 보급한 뒤에도 묻는다
     pg.evaluate('''() => { if (MODAL) closeDialog(); var A = G.bases[T.a]; G.factions[15].ap = 250; A.troops = Math.max(A.troops, 9000); var os = idleOfficers(A).filter(function (x) { return !isLord(x); });
       var r1 = cmdDeploy(A, { type: 'sword', ids: [os[0].id], troops: 2000, food: 500 }), u = r1.unit, r2 = cmdDeploy(A, { type: 'trans', ids: [os[1].id], troops: 600, food: 4000 }), t = r2.unit;

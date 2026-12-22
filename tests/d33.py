@@ -59,11 +59,11 @@ def steps(pg):
       return r; }''')
     print('  무장 창:', bio['name'], '|', bio['bio'], '|', bio['order']); B.shot(pg, 'c1_officer', 300)
     ok(bio['head'] == '열전' and '맹덕' in bio['bio'] and len(bio['bio']) >= 40 and bio['fits'], '무장 창에 열전 — %s' % bio['bio'][:40])
-    ok(not bio['aptn'] and '×0.85' not in bio['text'] and '곱해집니다' not in bio['text'] and bio['apt'] == 5 and '병종 적성' in bio['text'], '적성의 계산법 글은 없다(적성 다섯 칸과 제목은 그대로)')
+    ok(not bio['aptn'] and '×0.85' not in bio['text'] and '곱해집니다' not in bio['text'] and bio['apt'] == 6 and '병종 적성' in bio['text'], '적성의 계산법 글은 없다(적성 여섯 칸(v0.45 수군)과 제목은 그대로)')
     o = bio['order']; ok(o.index('sec bioh') > o.index('apt') and o.index('bio') == o.index('sec bioh') + 1 and o.index('bio') < o.index('stats'), '차례: 적성 → 특기 → 열전 → 소재 · 충성 …')
     pg.evaluate('closeDialog()')
     alln = pg.evaluate('''() => { var no = G.officers.filter(function (o) { return !bioOf(o); }).map(function (o) { return o.n; }); return [G.officers.length, no]; }''')
-    ok(alln[0] == 508 and alln[1] == [],      # v0.23: 다른 시대의 무장 83명
+    ok(alln[0] == 514 and alln[1] == [],      # v0.23: 다른 시대의 무장 83명
        '판 안의 무장 %d명 모두에게 열전이 있다' % alln[0])
     card = pg.evaluate('''() => { var o = G.officers.filter(function (x) { return x.n === '초선'; })[0]; ocardOpen(o); var e = $('ocard'), p = e.querySelector('.bio'), r = e.querySelector('.oc').getBoundingClientRect(); var t = { bio: p ? p.textContent : '', aptn: !!e.querySelector('.aptn'), inView: r.top >= 0 && r.bottom <= innerHeight + 1 }; return t; }''')
     B.shot(pg, 'c2_card', 300); pg.evaluate('ocardClose()')

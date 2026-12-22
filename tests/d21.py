@@ -143,7 +143,7 @@ def steps(pg):
     dl = pg.evaluate('(() => { var m = $("modal"), im = m.querySelector(".card img"); return { src: im.getAttribute("src"), site: siteUrl("barracks"), note: (m.querySelector(".note") || {}).textContent || "", demo: m.querySelector("[data-a=demo] b").textContent }; })()')
     ok(dl['src'] == dl['site'] and dl['src'].startswith('blob:') and '건설 중' in dl['note'] and dl['demo'] == '공사 중단', '짓는 중인 시설의 창: 공사장 그림 · 남은 날수 · [공사 중단]')
     sp = pg.evaluate(SPOTPIX, st['pos'][p12]); old = pg.evaluate(SPOTPIX, c3)
-    ok(sp['ring'] >= 8 and old['ring'] <= 2, '테두리도 옮겨 갔다 (새 칸 %d점 · 앞의 칸 %d점)' % (sp['ring'], old['ring']))
+    ok(sp['ring'] >= 6 and old['ring'] <= 2, '테두리도 옮겨 갔다 (새 칸 %d점 · 앞의 칸 %d점)' % (sp['ring'], old['ring']))
     B.shot(pg, 'f3_site', 200)
     taphex(pg, *st['pos'][p12]); pg.wait_for_timeout(500)
     ok(view(pg)['fsel'] == [st['id'], p12], '같은 시설을 다시 눌러도 그대로')

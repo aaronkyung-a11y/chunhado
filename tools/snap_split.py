@@ -25,6 +25,7 @@ _l = "var LOGO_SRC = 'video/"                         # v0.40.2: 파일 이름�
 if _l in src: assert src.count(_l) == 1; src = src.replace(_l, "var LOGO_SRC = '../video/")
 # v0.24: 그림 묶음(data/por-… · data/scn-… — 이름에 내용의 지문이 있다)도 한 칸 위의 data/ 에 있는 것을 같이 쓴다
 src = src.replace('"data/por-', '"../data/por-').replace('"data/scn-', '"../data/scn-')
+src = src.replace("TERRAIN_URL='data/terrain-", "TERRAIN_URL='../data/terrain-")      # v0.45: 바탕 그림도
 # v0.26: 가까이 당겼을 때의 바탕 그림 조각(data/t4-<지문>/)도 한 칸 위의 것을 같이 쓴다
 assert src.count('"base": "data/t4-') <= 1; src = src.replace('"base": "data/t4-', '"base": "../data/t4-')
 # v0.26: 음악도 한 칸 위의 bgm/ 에 있다 — 0.19~0.25 의 스냅샷은 versions/bgm/ 을 찾다 못 찾아 코드로 만든 음악을 냈다(영상만 고쳐 두고 음악을 빠뜨렸다)

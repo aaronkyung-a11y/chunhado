@@ -28,7 +28,8 @@ const own = R.filter(x => KEY[x[0]] !== undefined), wrong = own.filter(x => x[1]
 ok(own.length === 253 && wrong.length === 0, '표의 253명이 모두 명부에 있고 제 열쇠를 쓴다 ' + wrong.slice(0, 4).map(x => x.join(':')).join(' '));
 const generic = R.filter(x => /^g[mc][0-9]$/.test(x[1]) || /^g[mf][1-5][0-9][0-9]$/.test(x[1]));
 ok(generic.length === 0, '명부에서 공용 초상(옛 10장 · 새 120장)을 쓰는 사람은 없다 ' + generic.slice(0, 4).map(x => x.join(':')).join(' '));
-const miss = R.filter(x => !base.has(x[1]) && !P.por[x[1]]);
+const N37 = pack('n37').por;      // v0.45: 교주의 여섯 사람은 n37 묶음에
+const miss = R.filter(x => !base.has(x[1]) && !P.por[x[1]] && !N37[x[1]]);
 ok(miss.length === 0, '명부의 초상 열쇠가 모두 그림에 있다 ' + miss.slice(0, 4).map(x => x.join(':')).join(' '));
 const use = {}; R.forEach(x => { use[x[1]] = (use[x[1]] || 0) + 1; });
 const dup = own.filter(x => use[x[1]] > 1);
