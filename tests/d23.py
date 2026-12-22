@@ -266,12 +266,12 @@ def steps(pg):
 
     # ================= 7. 아래에 더 있다는 표시 =================
     print('7. 아래에 더 있습니다')
-    MORE = """(() => { var b = document.querySelector('#modal .dlg-b'), h = b && b.querySelector(':scope > .morehint'); if (!b) return null; var r = b.getBoundingClientRect(), c = h && h.firstChild.getBoundingClientRect();
+    MORE = """(() => { var b = document.querySelector('#modal .dlg-b'), h = b && b.parentNode.querySelector(':scope > .morehint'); if (!b) return null; var r = b.getBoundingClientRect(), c = h && h.firstChild.getBoundingClientRect();
       return { more: b.scrollHeight - b.scrollTop - b.clientHeight, has: !!h, on: !!h && h.classList.contains('on'), op: h ? +getComputedStyle(h).opacity : -1, top: b.scrollTop, chip: c ? [Math.round(c.bottom - r.bottom), Math.round(c.left + c.width / 2 - r.left - r.width / 2), h.firstChild.textContent] : null }; })()"""
     pg.evaluate('showHelp()'); pg.wait_for_timeout(1000)      # v0.20: 느린 시험 기계에서 표시가 다 떠오를 때까지(0.16초 번짐)
     m0 = pg.evaluate(MORE); print('     ', m0)
     ok(m0['more'] > 100 and m0['has'] and m0['on'] and m0['op'] > 0.9 and '아래에 더 있습니다' in m0['chip'][2], '긴 창(도움말): 아래 끝에 딱지가 뜬다')
-    ok(-40 <= m0['chip'][0] <= 0 and abs(m0['chip'][1]) <= 2, '딱지는 몸통의 아래 끝 가운데 %s' % m0['chip'][:2])
+    ok(0 <= m0['chip'][0] <= 26 and abs(m0['chip'][1]) <= 2, '딱지는 몸통의 바로 아래 가운데 — 내용을 덮지 않는다(v0.41) %s' % m0['chip'][:2])
     B.shot(pg, 'v7_help', 200)
     cb = pg.evaluate('(() => { var r = document.querySelector("#modal .morehint i").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()')      # 딱지는 살짝 흔들리므로 자리를 재서 누른다
     pg.touchscreen.tap(cb[0], cb[1]); pg.wait_for_timeout(900)
@@ -279,7 +279,7 @@ def steps(pg):
     ok(m1['top'] > m0['top'] + 200, '딱지를 누르면 한 화면쯤 내려간다: %d → %d' % (m0['top'], m1['top']))
     pg.evaluate('(() => { var b = document.querySelector("#modal .dlg-b"); b.scrollTop = b.scrollHeight; })()'); pg.wait_for_timeout(500)
     m2 = pg.evaluate(MORE)
-    ok(m2['more'] <= 1 and m2['has'] and not m2['on'] and m2['op'] < 0.1, '끝까지 내리면 사라진다 %s' % m2)
+    ok(m2['more'] <= 1 and m2['has'] and not m2['on'] and pg.evaluate('getComputedStyle(document.querySelector("#modal .morehint")).display') == 'none', '끝까지 내리면 사라진다 %s' % m2)
     pg.evaluate('(() => { var b = document.querySelector("#modal .dlg-b"); b.scrollTop = 0; refreshDialog(); })()'); pg.wait_for_timeout(100)
     m3 = pg.evaluate(MORE); ok(m3['has'] and m3['on'], '창을 다시 그려도 그대로 붙어 있다')
     pg.evaluate('closeDialog(); showMenu()'); pg.wait_for_timeout(500)
@@ -287,7 +287,7 @@ def steps(pg):
     pg.evaluate('closeDialog()')
     # 아래 판(목록이 긴 거점 창): 무장이 많은 도시의 인재 갈래
     pg.evaluate('selectBase(facCities(G.player)[0])'); pg.wait_for_timeout(600)
-    sh = pg.evaluate("""(() => { var body = document.querySelector('#sheet .sh-body'), h = body && body.querySelector(':scope > .morehint'); return { has: !!h, more: body ? body.scrollHeight - body.clientHeight : -1, on: !!h && h.classList.contains('on') }; })()""")
+    sh = pg.evaluate("""(() => { var body = document.querySelector('#sheet .sh-body'), h = body && body.parentNode.querySelector(':scope > .morehint'); return { has: !!h, more: body ? body.scrollHeight - body.clientHeight : -1, on: !!h && h.classList.contains('on') }; })()""")
     ok(sh['has'] and (sh['on'] == (sh['more'] > 10)), '아래 판에도 붙는다(더 있을 때만 켜진다) %s' % sh)
 
     # ================= 8. Claude 앱 안(아티팩트)에서 파일 내보내기 (v0.12.1) =================

@@ -125,7 +125,7 @@ console.log('E 군자금(43)');
     var out = { K: WAR_K }, c0 = F0[0], r0 = F0[1];
     var b0 = facBases(ME)[0], o0 = idleOfficers(b0).filter(function (x) { return !isLord(x); })[0]; b0.gold = 5000; b0.troops = 30000; b0.w.spear = 30000; b0.food = 90000; G.factions[ME].ap = 200;
     var dp = cmdDeploy(b0, { type: 'spear', ids: [o0.id], troops: 3000, food: 3000, gold: 700 }); out.deploy = [dp.ok, dp.unit ? dp.unit.gold : -1, b0.gold]; _used[o0.id] = 1;
-    var u = dp.unit; placeUnit(u, c0, r0); u.done = false; u.born = -9; u.morale = 60;
+    var u = dp.unit; placeUnit(u, c0, r0); u.done = false; u.born = -9; u.morale = 60; o0.sk = '축성';                    // v0.41: 축성이면 바로 선다(날이 걸리는 것은 tests/v41.js)
     out.err0 = [warErr(u, 'camp'), warErr(u, 'tower'), warErr(u, 'cheer'), warErr(u, 'forage')];
     var f0 = u.food, ch = cmdWar(u, 'cheer'), fg = cmdWar(u, 'forage'); out.cheer = [ch.ok, u.morale, u.gold, u.done, cmdWar(u, 'cheer').ok]; out.forage = [fg.ok, u.food - f0, u.gold, cmdWar(u, 'forage').ok];
     u.gold = 800; var cp = cmdWar(u, 'camp'); out.camp = [cp.ok, u.done, u.gold, !!campOf(u), G.works.length, warErr(Object.assign({}, u, { done: false }), 'camp')];
@@ -142,7 +142,7 @@ console.log('E 군자금(43)');
     e2.done = false; e2.mp = uMaxMp(e2); removeUnit(u); off(u.off[0]).unit = null; T.hp = 50; var n0 = G.works.length; aiUnitAct(e2); out.ai = [n0 - G.works.length, !!WAT[tk]];
     // 저장 · 열기 / 남의 진에 들어서면 사라진다 / 옛 저장
     workAdd('tower', ME, c0 + 3, r0 + 3); var s = serialize(); deserialize(s); out.load = [G.works.length, !!WAT[K(c0 + 3, r0 + 3)], !!WAT[K(c0, r0)]];
-    var e3 = G.units.filter(function (x) { return x.f === FOE; })[0]; e3.done = false; e3.mp = 99; placeUnit(e3, c0 + 1, r0 + 1 - 1 + 1); var rr = unitMove(e3, c0, r0, unitReach(e3)); out.raze = [rr.ok, rr.razed, !!WAT[K(c0, r0)]];
+    var e3 = G.units.filter(function (x) { return x.f === FOE; })[0]; e3.done = false; e3.mp = 99; placeUnit(e3, c0 + 1, r0 + 1 - 1 + 1); var rr = unitMove(e3, c0, r0, unitReach(e3)); out.raze = [rr.ok, moveCost(e3, c0, r0), !!WAT[K(c0, r0)]];
     var j = JSON.parse(serialize()); delete j.works; deserialize(JSON.stringify(j)); out.old = [Array.isArray(G.works), G.works.length, Object.keys(WAT).length];
     return out;`);
   const K = e.K;
@@ -154,11 +154,11 @@ console.log('E 군자금(43)');
   ok(e.def[0] === Math.round(1000 * K.campDef) && e.def[1] === 1000 && e.rest === 50 + K.campMorale, `진 안에서 받는 피해 ×${K.campDef} · 차례마다 기력 +${K.campMorale}`);
   ok(e.tower[0] && e.tower[4] === 1 && e.tower[5] === 900 - K.tower && e.tower[6] === true && e.tower[7] === 1 && JSON.stringify(e.tower[3]) === JSON.stringify([e.tower[1], e.tower[2]]), `망루: 금 ${K.tower} · 가장 가까운 적 쪽의 옆 칸 ${JSON.stringify(e.tower[3])}`);
   ok(e.block[0] === 99 && e.block[1] === false && e.block[2] === false, '망루가 선 칸은 지나지도 밀려 들어가지도 못한다');
-  ok(e.shot[0] >= K.towerDmg[0] && e.shot[0] <= K.towerDmg[1] && e.shot[1] === 1 && e.notMine === 0, `망루는 제 세력의 차례마다 ${K.towerRange}칸 안의 적 하나를 쏜다(−${e.shot[0]})`);
+  ok(e.shot[0] >= K.towerDmg[0] && e.shot[0] <= K.towerDmg[1] && e.shot[1] === 1 && e.notMine === 0, `망루는 제 세력의 차례마다 ${K.towerRange}칸 안의 적을 쏜다(여럿을 한꺼번에 쏘는 것은 v41) (−${e.shot[0]})`);
   ok(e.tgt === 1 && e.hit[0] && e.hit[1] > 0 && e.hit[2] === e.hit[1] && e.hit[3] === 0 && e.hit[4] === 'work' && e.hit[5] === '망루', `적이 망루를 친다: 내구 −${e.hit[1]} · 반격 없음`);
   ok(e.ai[0] === 1 && e.ai[1] === false, 'AI 부대는 칠 부대 · 성이 없으면 닿는 망루를 부순다');
   ok(e.load[0] === 2 && e.load[1] && e.load[2], '저장하고 열어도 진 · 망루가 그대로다');
-  ok(e.raze[0] && e.raze[1] === 0 + e.raze[1] && e.raze[2] === false, '남의 진에 들어서면 그 진은 사라진다');
+  ok(!e.raze[0] && e.raze[1] === 99 && e.raze[2] === true, '남의 진에는 들어설 수 없고, 진은 그대로 남는다(v0.41 — 쳐서 부순다)');
   ok(e.old[0] && e.old[1] === 0 && e.old[2] === 0, '옛 저장(진 · 망루가 없던 판)을 열면 빈 목록으로 채운다');
 }
 

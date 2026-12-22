@@ -127,10 +127,11 @@ def steps(pg):
     B.shot(pg, '3_step2b')
     held_mark = [m for m in M3['marks'] if '먼저 짠 부대' in m[1]]
     ok(M3['ok'] == '2부대 출진' and len(held_mark) == 1 and ' no' in held_mark[0][0], '둘째 부대의 ②: 단추는 [2부대 출진], 첫 부대가 설 칸은 "먼저 짠 부대"로 막혀 있다 %s' % held_mark)
+    pg.evaluate('''(id) => { window._w4 = { walk: 0, busy: false }; var n = 0; (function f() { var o = R3.units[id]; if (o && o.g.visible && o.sol) _w4.walk = Math.max(_w4.walk, o.sol.mat.uniforms.uWalk.value); if (UI.busy) _w4.busy = true; if (n++ < 240) requestAnimationFrame(f); })(); }''', M2['id'])      # v0.41: 걸음은 짧다 — 화면 안에서 칸마다 적어 둔다(시험 기계가 느려도 놓치지 않게)
     dtap(pg, '#modal [data-a=ok]')
     pg.wait_for_timeout(120)
     M4 = pg.evaluate('''(id) => { var o = R3.units[id]; return { modal: !!MODAL, busy: UI.busy, vis: o.g.visible, anims: UI.anims.length, walk: o.sol.mat.uniforms.uWalk.value, held: DQ.units.length }; }''', M2['id'])
-    settle(pg, 500)
+    settle(pg, 500); W4 = pg.evaluate('window._w4'); M4['busy'] = M4['busy'] or W4['busy']; M4['walk'] = max(M4['walk'], W4['walk'])
     M5 = pg.evaluate('''(id) => { var us = G.units.slice(-2), o1 = R3.units[us[0].id], o2 = R3.units[us[1].id]; return { n: G.units.length, vis: [o1.g.visible, o2.g.visible], wait: [!!o1.wait, !!o2.wait], anim: [o1.anim, o2.anim], walk: [o1.sol.mat.uniforms.uWalk.value, o2.sol.mat.uniforms.uWalk.value],
       sel: UI.sel ? UI.sel.id : -1, first: us[0].id, talk: $('talk').textContent, on: $('talk').classList.contains('on'), ap: G.factions[G.player].ap, names: [uName(us[0]), uName(us[1])] }; }''', M2['id'])
     print('    ', M4, M5)
@@ -222,14 +223,14 @@ def anim(pg):
     # 걷는 그림 두 장이 번갈아 나온다: 서 있을 때는 그림이 그대로, 걸을 때는 한 박자 뒤가 다르고 두 박자 뒤가 같다
     u = pg.evaluate('(id) => { var u = UMAP[id]; return [u.c, u.r, R3.units[id].sol.mat.uniforms.uStep.value.x]; }', sp)
     look(u[0], u[1]); x, y = B.hexpos(pg, u[0], u[1]); clip = {'x': x - 80, 'y': y - 110, 'width': 160, 'height': 110}; beat = 1000.0 / u[2]
-    a0 = grab(pg, clip); step(beat); a1 = grab(pg, clip)
+    a0 = grab(pg, clip); step(beat); a1 = grab(pg, clip)                 # v0.41: 네 박자(뻗음 · 모음 · 뻗음 · 모음)로 걷는다
     pg.evaluate('(id) => solWalk(R3.units[id], true)', sp); step(1)
-    b0 = grab(pg, clip); step(beat); b1 = grab(pg, clip); step(beat); b2 = grab(pg, clip)
+    b0 = grab(pg, clip); step(beat); b1 = grab(pg, clip); step(beat * 3); b2 = grab(pg, clip)
     pg.evaluate('(id) => solWalk(R3.units[id], false)', sp); step(1)
     b0.save(os.path.join(B.SHOTS, '5_walk_a.png')); b1.save(os.path.join(B.SHOTS, '5_walk_b.png'))
     d = [differ(a0, a1), differ(b0, b1), differ(b0, b2), differ(a0, b0)]
     print('    다른 화소:', d)
-    ok(d[0] == 0 and d[1] > 400 and d[2] < d[1] * 0.05 and d[3] > 400, '서 있을 때는 그림이 그대로(%d) · 걸을 때는 한 박자 뒤가 다르고(%d 화소) 두 박자 뒤는 같다(%d) — 걷는 그림 두 장이 번갈아 나온다' % (d[0], d[1], d[2]))
+    ok(d[0] == 0 and d[1] > 400 and d[2] < d[1] * 0.05 and d[3] > 400, '서 있을 때는 그림이 그대로(%d) · 걸을 때는 한 박자 뒤가 다르고(%d 화소) 네 박자 뒤는 같다(%d) — 두 발을 모았다 벌리며 걷는다' % (d[0], d[1], d[2]))
     # 왼쪽으로 가면 왼쪽을 본다
     pg.evaluate(MOVE, [sp, -1, 2]); step(150); l1 = pg.evaluate(STATE, sp)
     k = 0

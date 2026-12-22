@@ -167,8 +167,8 @@ def steps(pg):
       var u = { id: G.nextUnit++, f: foe, type: 0, troops: 3000, max: 3000, off: [o.id], c: spot[0], r: spot[1], morale: 80, food: 5000, dest: -1, mp: 0, done: false, status: null, stT: 0 }; o.unit = u.id; addUnit(u);
       out.near = bgmForState(); out.dist = hdist(b.c, b.r, spot[0], spot[1]); removeUnit(u); out.after = bgmForState(); return out; }''')
     print('    공성:', sg)
-    ok(sg['calm'] in ('field', 'tense') and sg['field'] == ['battle', 'battle'] and sg['siege'] == ['siege', 'siege', True] and sg['keep1'] == 'battle' and sg['keep2'] == 'siege', '들판의 싸움은 전투곡 · 성을 치거나 막는 싸움은 공성곡(한 턴 동안 이어진다) · 싸움이 이어지는 동안에는 처음 튼 곡 그대로(v0.34)')
-    ok(sg['near'] == 'siege' and sg['dist'] <= 2 and sg['after'] in ('field', 'tense'), '적이 내 성 두 칸 안에 오면 공성곡(거리 %d) — 물러가면 %s' % (sg['dist'], sg['after']))
+    ok((sg['calm'] == 'tense' or sg['calm'].startswith('field')) and sg['field'] == ['battle', 'battle'] and sg['siege'] == ['siege', 'siege', True] and sg['keep1'] == 'battle' and sg['keep2'] == 'siege', '들판의 싸움은 전투곡 · 성을 치거나 막는 싸움은 공성곡(한 턴 동안 이어진다) · 싸움이 이어지는 동안에는 처음 튼 곡 그대로(v0.34)')
+    ok(sg['near'] == 'siege' and sg['dist'] <= 2 and (sg['after'] == 'tense' or sg['after'].startswith('field')), '적이 내 성 두 칸 안에 오면 공성곡(거리 %d) — 물러가면 %s' % (sg['dist'], sg['after']))
     dk = pg.evaluate('''async () => { stopBgm(); playBgm('field'); await new Promise(function (r) { setTimeout(r, 2600); }); var a = BGM.el, v0 = a ? a.volume : -1;
       bgmDuck(0, 200); await new Promise(function (r) { setTimeout(r, 500); }); var v1 = a ? a.volume : -1, d1 = BGM.duck;
       stopBgm(); playBgm('tense'); await new Promise(function (r) { setTimeout(r, 2200); }); var v2 = BGM.el.volume, n2 = BGM.name;      // 줄인 채로 곡이 바뀌어도 줄인 대로

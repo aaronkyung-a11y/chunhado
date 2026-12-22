@@ -52,9 +52,9 @@ try:
         n = 0
         for i in range(120):
             n = pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); return (await c.keys()).length; }''')
-            if n >= 16: break
+            if n >= 30: break
             pg.wait_for_timeout(1000)
-        check('음악 16곡을 모두 미리 받아 둠(v0.34 — 0.33 까지는 여덟 곡)', n == 16, n)
+        check('음악 29곡과 새 음성을 모두 미리 받아 둠(v0.41 — 0.40 까지는 16곡)', n == 30, n)
         # v0.36: 이름은 그대로인데 내용이 바뀐 곡(0.35 의 일기토 곡) — 받아 둔 옛것을 한 번만 지우고 새것을 받는다(dropStale)
         DUEL = os.path.getsize(os.path.join(PWA, 'bgm', 'duel.mp3'))
         ST = '''async (drop) => { var sh = await caches.open('chunhado-shell-2'), c = await caches.open('chunhado-bgm-1'), mark = new URL('__fresh/bgm35', location.href).href, u = new URL('bgm/duel.mp3', location.href).href;
@@ -71,14 +71,14 @@ try:
                 pg.wait_for_timeout(500)
             return r
         s0 = pg.evaluate(ST, 0)
-        check('v0.36: 처음 깔린 폰 — 표시(__fresh/bgm35)가 남고 일기토 곡은 지금의 것(%d바이트)' % DUEL, s0['mark'] and s0['n'] == DUEL and s0['keys'] == 16, s0)
+        check('v0.36: 처음 깔린 폰 — 표시(__fresh/bgm35)가 남고 일기토 곡은 지금의 것(%d바이트)' % DUEL, s0['mark'] and s0['n'] == DUEL and s0['keys'] == 30, s0)
         pg.evaluate(ST, 2); s1 = duel_wait(DUEL, 60)
-        check('v0.36: 옛 곡을 받아 둔 폰(표시 없음) — 다음에 열면 옛것을 지우고 새 곡을 받는다(8 → %d바이트), 표시를 남긴다' % DUEL, s1['mark'] and s1['n'] == DUEL and s1['keys'] == 16, s1)
+        check('v0.36: 옛 곡을 받아 둔 폰(표시 없음) — 다음에 열면 옛것을 지우고 새 곡을 받는다(8 → %d바이트), 표시를 남긴다' % DUEL, s1['mark'] and s1['n'] == DUEL and s1['keys'] == 30, s1)
         pg.evaluate(ST, 1); pg.wait_for_timeout(4000); s2 = pg.evaluate(ST, 0)
-        check('v0.36: 표시가 있으면 다시 지우지 않는다(받아 둔 것을 그대로 쓴다 — 열 때마다 받지 않는다)', s2['mark'] and s2['n'] == 8 and s2['keys'] == 16, s2)
+        check('v0.36: 표시가 있으면 다시 지우지 않는다(받아 둔 것을 그대로 쓴다 — 열 때마다 받지 않는다)', s2['mark'] and s2['n'] == 8 and s2['keys'] == 30, s2)
         pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); await c.delete(new URL('bgm/duel.mp3', location.href).href); (await navigator.serviceWorker.ready).active.postMessage('warm'); }''')
         s3 = duel_wait(DUEL, 60)
-        check('(되돌림) 일기토 곡을 다시 받아 둠', s3['n'] == DUEL and s3['keys'] == 16, s3)
+        check('(되돌림) 일기토 곡을 다시 받아 둠', s3['n'] == DUEL and s3['keys'] == 30, s3)
         # v0.37: 장면을 고친 시대 영상 네 편(이름은 그대로) — 받아 둔 옛것을 한 번만 지운다. 미리 받지 않는 영상이라, 지운 뒤에는 처음 틀 때 새것을 받는다
         VS = '''async (drop) => { var sh = await caches.open('chunhado-shell-2'), c = await caches.open('chunhado-video-1'), mark = new URL('__fresh/vid37', location.href).href;
           var us = ['190', '207', '221', '234'].map(function (y) { return new URL('video/era_' + y + '.mp4', location.href).href; }), keep = new URL('video/era_194.mp4', location.href).href;
@@ -161,7 +161,7 @@ try:
         pg.wait_for_function("() => MODAL && document.querySelector('#modal [data-a=close]') && Date.now() - MPAINT > 300", timeout=75000)      # v0.28: 위와 같은 까닭. v0.36: 인터넷이 없으면 시대 영상(받아 두지 않는다) 대신 그림으로 넘기는 장면이 30초쯤 간다 — 30초 기다림은 빠듯했다
         pg.locator('#modal [data-a=close]').nth(0).tap(); pg.wait_for_timeout(2500)
         m = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, paused: BGM.el ? BGM.el.paused : null, t: BGM.el ? BGM.el.currentTime : -1, date: dateStr() })')
-        check('인터넷 없이 새 게임 시작 + 평시 음악', m['mode'] == 'file' and m['name'] == 'field' and m['paused'] is False and m['t'] > 0.3, m)
+        check('인터넷 없이 새 게임 시작 + 평시 음악', m['mode'] == 'file' and m['name'].startswith('field') and m['paused'] is False and m['t'] > 0.3, m)
         pg.screenshot(path=os.path.join(ROOT, 'shots4', 'd13_02_offline_game.png'))
         cxt.set_offline(False)
         # ---------- 5. 새 판을 올리면 다음에 열 때 바로 바뀌는가 ----------

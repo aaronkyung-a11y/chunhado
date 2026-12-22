@@ -95,7 +95,7 @@ console.log('E 서비스 워커(20)');
   const names = m ? m[1].split(',').map(s => s.trim().replace(/'/g, '')) : [];
   const ui = fs.readFileSync(path.join(root, 'ui3d.js'), 'utf8');
   const files = fs.readdirSync(path.join(base, 'bgm')).filter(n => /\.mp3$/.test(n)).map(n => n.replace('.mp3', ''));
-  ok(names.length === 16 && files.every(n => names.indexOf(n) >= 0) && names.every(n => files.indexOf(n) >= 0), `앱이 미리 받는 곡 ${names.length} = bgm/ 의 곡 ${files.length}`);
+  ok(names.length === 29 && files.every(n => names.indexOf(n) >= 0) && names.every(n => files.indexOf(n) >= 0), `앱이 미리 받는 곡 ${names.length} = bgm/ 의 곡 ${files.length}`);
   ok(names.slice(0, 8).join() === 'title,field1,field2,tense,battle1,battle2,victory,defeat', '전에 받던 여덟 곡이 앞(이미 받은 곡은 건너뛴다)');
   ok(/BGM_RETRY = 40000/.test(ui) && /BGM_FALL = \{ siege: 'battle', duel: 'battle', tense: 'field' \}/.test(ui), '못 받은 곡은 40초 뒤에 다시 · 공성 · 일기토는 전투곡이 먼저 대신한다');
 }

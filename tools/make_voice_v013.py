@@ -58,4 +58,4 @@ def main():
     d = [r[2] for r in rep]; s = [r[3] for r in rep]
     print('clips %d  길이 %.2f~%.2f초(합 %.1f초, 평균 %.2f)  mp3 합 %d B  voicedata.js %d B' % (len(rep), min(d), max(d), sum(d), sum(d) / len(d), sum(s), len(js.encode())))
     print('rms %.1f~%.1f dB  peak %.1f~%.1f dB' % (min(r[4] for r in rep), max(r[4] for r in rep), min(r[5] for r in rep), max(r[5] for r in rep)))
-main()
+if __name__ == '__main__': main()      # v0.41: 다른 도구(voice41_make.py)가 불러 쓴다

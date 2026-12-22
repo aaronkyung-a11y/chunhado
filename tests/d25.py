@@ -51,7 +51,7 @@ def steps(pg):
     ok(len(d) == 120 and not bad and min(dur) >= 0.3 and max(dur) <= 4.2 and min(mx) > 0.25 and max(mx) <= 1.0, '120개가 모두 풀린다 — 길이 %.2f~%.2f초(합 %.0f초) · 가장 큰 값 %.2f~%.2f · mp3 합 %d KB · 못 푼 것 %s' % (min(dur), max(dur), sum(dur), min(mx), max(mx), size // 1024, bad))
     # ================= 2. 목소리 갈래 =================
     print('2. 목소리 갈래')
-    k = pg.evaluate('''(() => { var o = {}; ['여포', '장비', '조조', '유비', '손책', '순욱', '관우', '초선', '하후돈', '진궁', '여령기', '조운'].forEach(function (n) { var x = G.officers.filter(function (q) { return q.n === n; })[0]; o[n] = x ? voiceKind(x) + (isLord(x) ? '*' : '') : '-'; }); return o; })()''')
+    k = pg.evaluate('''(() => { var o = {}; ['여포', '장비', '조조', '유비', '손책', '순욱', '관우', '초선', '하후돈', '진궁', '여령기', '조운'].forEach(function (n) { var x = G.officers.filter(function (q) { return q.n === n; })[0]; o[n] = x ? voiceKind0(x) + (isLord(x) ? '*' : '') : '-'; }); return o; })()''')
     print('     ', k)
     ok(k['여포'].startswith('brave') and k['장비'] == 'brave' and k['조조'] == 'lord*' and k['유비'] == 'lord*' and k['순욱'] == 'sage' and k['초선'] == 'lady' and k['관우'] == 'gen' and k['여령기'] == 'lady' and k['진궁'] == 'sage', '맹장 · 군주 · 지장 · 무장 · 여장이 뜻대로 갈린다(여포는 군주여도 맹장)')
     cnt = pg.evaluate('(() => { var c = {}; G.officers.forEach(function (o) { var k = voiceKind(o); c[k] = (c[k] || 0) + 1; }); return c; })()')

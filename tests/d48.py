@@ -57,7 +57,7 @@ def steps(pg):
     # ---------- 1. 보물과 명마 ----------
     print('1. 보물과 명마(16)')
     C = pg.evaluate('''() => { var L = off(G.factions[G.player].lord), lb = offByName('여포');
-      function card(x) { showOfficer(x); var m = document.querySelector('#modal .dlg'), n = m.querySelector('.note.itn'), sup = [].slice.call(m.querySelectorAll('.bar.ib b sup')).map(function (e) { return e.textContent; }), bars = [].slice.call(m.querySelectorAll('.bar')).map(function (b) { return [b.querySelector('span').textContent, b.querySelector('b').textContent, parseFloat(b.querySelector('u').style.width)]; });
+      function card(x) { showOfficer(x); var m = document.querySelector('#modal .dlg'), n = m.querySelector('.note.itn'), sup = [].slice.call(m.querySelectorAll('.bar.ib b sup')).map(function (e) { return e.textContent; }), bars = [].slice.call(m.querySelectorAll('.bar')).map(function (b) { return [b.querySelector('span').textContent, b.querySelector('b').textContent, [].reduce.call(b.querySelectorAll('u'), function (t, e) { return t + parseFloat(e.style.width); }, 0)]; });
         var r = { note: n ? n.textContent : '', sup: sup, bars: bars, acts: [].slice.call(m.querySelectorAll('.oacts .cmd')).map(function (b) { return [b.getAttribute('data-a'), b.classList.contains('off'), b.textContent]; }) }; closeDialog(); return r; }
       var o = facOfficers(G.player).filter(function (x) { return !isLord(x) && x.unit === null && !itemsOf(x).length && !bondOf(x); })[0];
       return { lord: L.n, L: card(L), lb: card(lb), o: card(o), oname: o.n, oid: o.id, lbWar: lb.war, items: itemsOf(L).map(function (x) { return x.n; }) }; }''')
@@ -212,13 +212,12 @@ def steps(pg):
     ok(K2['kind'] == 'talk' and K2['a'] == Hd['g'] and K2['d'] == Hd['o'] and H1['n'] == 0 and ((K2['win'] == 'a' and H1['mine'] and H1['loy'] == Hd['loy'] + 10 and '붙잡았습니다' in t8) or (K2['win'] != 'a' and not H1['mine'])), '설전으로 붙잡는다: %s 대 %s — %s' % (K2['a'], K2['d'], '이겨서 남았다(충성 +10)' if H1['mine'] else '져서 떠났다'))
     ok(K2['win'] == 'a', '지력 100 대 30 이면 이긴다(이 판에서는 %s)' % K2['win'])
     pg.evaluate('() => { TALK_K.hold = 0; }'); clean(pg); errs_here(pg, '3d')
-    # 포로 창의 [등용]
+    # v0.41: 포로는 등용 창에서 — 고르면 보낼 사람을 고르는 표(설전 단추) 위에 [해방] · [참수]
     Cp = pg.evaluate('() => { ' + PREP + ''' var hb = home(), E = foe(), c = baseOfficers(E).filter(function (x) { return !isLord(x) && !bondOf(x); })[0]; captureOfficer(c, G.player, hb); G.factions[G.player].ap = 200; idleOfficers(hb).forEach(function (o) { o.acted = false; });
-      flowCaptive(hb); var row = document.querySelector('#modal .row.cpv'); return { c: c.n, btns: [].slice.call(row.querySelectorAll('button')).map(function (b) { return b.textContent; }), note: document.querySelector('#modal .note').textContent }; }''')
-    ok(Cp['btns'][:1] == ['등용'] and '해방' in Cp['btns'] and '참수' in Cp['btns'] and '설전' in Cp['note'], '포로 창에 [등용] 단추(%s) — 안내 줄에 설전' % Cp['btns'])
-    dtap(pg, '#modal [data-a=rec]', 0); pg.wait_for_timeout(300)
-    Cq = pg.evaluate('''() => ({ title: MODAL ? document.querySelector('#modal h2').textContent : '', alt: (document.querySelector('#modal [data-a=alt]') || {}).textContent || '' })''')
-    ok(Cp['c'] in Cq['title'] and '등용' in Cq['title'] and Cq['alt'] == '설전', '[등용] → 보낼 사람을 고르는 표(설전 단추가 있다): %s' % Cq['title'])
+      flowRecruit(hb); return { c: c.n, id: c.id, row: !!document.querySelector('#modal [data-a=t][data-v="' + c.id + '"]') }; }''')
+    dtap(pg, '#modal [data-a=t][data-v="%d"]' % Cp['id'], 0); pg.wait_for_timeout(300)
+    Cq = pg.evaluate('''() => ({ title: MODAL ? document.querySelector('#modal h2').textContent : '', alt: (document.querySelector('#modal [data-a=alt]') || {}).textContent || '', btns: [].slice.call(document.querySelectorAll('#modal .cpx button')).map(function (b) { return b.textContent; }) })''')
+    ok(Cp['row'] and Cp['c'] in Cq['title'] and '등용' in Cq['title'] and Cq['alt'] == '설전' and Cq['btns'] == ['해방', '참수'], '등용 창에서 포로를 고르면 보낼 사람을 고르는 표(설전 단추)와 %s: %s' % (Cq['btns'], Cq['title']))
     clean(pg); errs_here(pg, '3c')
     # 항복 권고
     Y = pg.evaluate('() => { ' + PREP + ''' drop(); var me = G.player, my = null, eb = null;

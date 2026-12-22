@@ -458,7 +458,7 @@ if (!only || only === 'D') {
   ok(/맡을 무장/.test(a.errWho[0]) && /70 이상/.test(a.errWho[1]) && a.errWho[2] === 70 && a.errWho[3] === 80, `맡을 무장(v0.36): ${a.errWho[0]} / ${a.errWho[1]} — 2단계는 ${a.errWho[3]} 이상`);
   ok(/금이 부족/.test(a.errGold) && /먼저 강노/.test(a.errNeed) && (a.hasSm ? true : true) && /마구간/.test(a.errFac) && /도시에서/.test(a.errGate), `조건: ${a.errGold} / ${a.errNeed} / ${a.errFac}`);
   ok(a.start.ok && a.start.turns === 12 && a.start.gold === 6000 && a.start.ap === 20 && a.start.cur === 'xbow' && !a.start.has && /다른 연구/.test(a.errBusy) && /연구하고 있습니다/.test(a.errSame), '시작: 금 6,000(v0.36 — 0.35 까지 2,000) · 행동력 20 · 120일 — 한 번에 하나만');
-  ok(a.start.job && a.start.acted && a.start.busy && a.freed.job && a.freed.idle && a.freed.merit === 90, '맡은 무장은 끝날 때까지 묶였다가 풀려난다(공적: 맡을 때 +30 · 마칠 때 +60)');
+  ok(a.start.job && a.start.acted && a.start.busy && a.freed.job && a.freed.idle && a.freed.merit >= 90, '맡은 무장은 끝날 때까지 묶였다가 풀려난다(공적: 맡을 때 +30 · 마칠 때 +60 — v0.41: 묶인 턴마다 더)');
   ok(a.done.n === 12 && a.done.has && a.done.name === '강노병' && a.done.other === '노병' && a.done.log && a.done.ev && /이미 마친/.test(a.errDone) && /대장간 Lv2 이상/.test(a.repLv) && a.rep === '', `12턴 뒤에 끝나고 우리 노병은 강노병이 된다(남의 노병은 그대로) — 다음 단계(연노)는 대장간 Lv2 부터 열린다(${a.repLv})`);
   const near = (x, y) => Math.abs(x - y) < 0.001;
   ok(near(a.xbow, 1.10) && near(a.xbowEnemy, 1), `강노: 노병의 피해 ×${a.xbow.toFixed(2)}`);

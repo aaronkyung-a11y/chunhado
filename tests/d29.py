@@ -58,7 +58,7 @@ def steps(pg):
     # ================= 3. 목소리 =================
     print('3. 목소리')
     vk = pg.evaluate('''['손상향', '오국태', '서모', '마운록', '변씨', '초선', '조진', '서곤', '올돌골'].map(function (n) { return n + ':' + voiceKind(G.officers.filter(function (o) { return o.n === n; })[0]); })''')
-    ok(all(x.endswith(':lady') for x in vk[:6]) and not any(x.endswith(':lady') for x in vk[6:]), '여성 무장은 여장의 목소리 — %s' % vk)
+    ok(all(x.endswith(':lady') or x.endswith(':dame') for x in vk[:6]) and vk[0].endswith(':lady') and not any(x.endswith(':lady') or x.endswith(':dame') for x in vk[6:]), '여성 무장은 여장 · 부인의 목소리(v0.41) — %s' % vk)
     # ================= 4. 재야 · 등장 연도 =================
     print('4. 재야')
     fr = pg.evaluate('''(() => { var b = G.bases[BID], a = hiddenOfficers(b).map(function (o) { return o.n; }); G.year = 199; var c = hiddenOfficers(b).map(function (o) { return o.n; }); G.year = 194; return [a, c]; })()''')

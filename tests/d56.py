@@ -53,7 +53,7 @@ PREP = '''() => {
 }'''
 CMDS = '''() => { var cs = Array.prototype.map.call(document.querySelectorAll('#sheet .cmds .cmd'), function (e) { var r = e.getBoundingClientRect(); return [e.getAttribute('data-a'), e.querySelector('b').textContent, e.querySelector('small').textContent, e.classList.contains('off'), Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; });
   var g = document.querySelector('#sheet .note.govn'), sec = document.querySelector('#sheet .sec'), rows = document.querySelector('#sheet .rows');
-  var sh = document.getElementById('sheet').getBoundingClientRect(), mh = document.querySelector('#sheet .morehint'), fade = mh && mh.classList.contains('on') ? 54 : 0, grid = document.querySelector('#sheet .cmds');
+  var sh = document.getElementById('sheet').getBoundingClientRect(), mh = document.querySelector('#sheet .morehint'), fade = mh && mh.classList.contains('on') ? 26 : 0, grid = document.querySelector('#sheet .cmds');
   return { clear: Math.round(sh.bottom - fade), fade: fade, cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0, cs: cs, govn: g ? g.textContent : '', govnBtn: g ? g.querySelectorAll('button').length : -1, small: document.querySelectorAll('#sheet .btn.auto').length, secBtn: document.querySelectorAll('#sheet .sec button').length, W: innerWidth, H: innerHeight,
     govTop: g ? Math.round(g.getBoundingClientRect().top) : -1, rowsTop: rows ? Math.round(rows.getBoundingClientRect().top) : -1 }; }'''
 RK = '''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, tab: document.querySelector('#modal .tabs.rkt button.on').textContent, cap: (document.querySelector('#modal .note.rkc') || {}).textContent || '',
@@ -148,7 +148,7 @@ def steps(pg):
     # 포로가 있으면 셋째 줄의 셋째 칸
     pg.evaluate('''() => { var o = G.officers.filter(function (x) { return x.f >= 0 && x.f !== G.player && x.st === 'active' && x.unit === null && !isLord(x); })[0]; X.cap = o.id; X.cap0 = [o.st, o.loc, o.capF]; o.st = 'captive'; o.capF = G.player; o.loc = X.A.id; X.A.captives.push(o.id); reindex(); }''')
     M5 = men(pg); n5 = [c[1] for c in M5['cs']]
-    ok(n5 == ['탐색', '등용', '포상', '보물', '이동', '소환', '태수', '관직', '포로'], '포로가 있으면 그 뒤에(셋째 줄 — 0.36 부터 그 자리): %s' % ' · '.join(n5[6:]))
+    ok(n5 == ['탐색', '등용', '포상', '보물', '이동', '소환', '태수', '관직'], '포로가 있어도 단추는 그대로(v0.41 — [포로]는 등용 창으로 합쳤다): %s' % ' · '.join(n5[6:]))
     B.shot(pg, '60_men_captive', 150)
     pg.evaluate('''() => { var o = off(X.cap); X.A.captives = X.A.captives.filter(function (k) { return k !== o.id; }); o.st = X.cap0[0]; o.loc = X.cap0[1]; o.capF = X.cap0[2]; reindex(); }''')
 

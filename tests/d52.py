@@ -103,7 +103,7 @@ def steps(pg):
     ok(c2['f'] == s2['food'] + K['forage'] * K['forageK'] and c2['g'] == 700 - K['cheer'] - K['forage'] and c2['dim'] and '병량 +' in c2['toast'], '징발: 병량 +%d · 금 −%d [%s]' % (K['forage'] * K['forageK'], K['forage'], c2['toast']))
     dtap(pg, '#modal [data-a=w][data-v=cheer]'); pg.wait_for_timeout(200)
     ok('이미 독려' in pg.evaluate('$("toast").textContent') and pg.evaluate('UMAP[X.u1].gold') == c2['g'], '흐린 줄을 누르면 까닭만 알리고 금은 그대로다')
-    dtap(pg, '#modal [data-a=w][data-v=camp]'); pg.wait_for_timeout(700)
+    pg.evaluate('off(UMAP[X.u1].off[0]).sk = "축성"'); dtap(pg, '#modal [data-a=w][data-v=camp]'); pg.wait_for_timeout(700)      # v0.41: 축성이면 바로 선다(날이 걸리는 것은 d59)
     c3 = pg.evaluate('''() => { var u = UMAP[X.u1], w = workAt(u.c, u.r), o = w ? R3.works[w.id] : null; return { open: !!MODAL, n: G.works.length, t: w ? w.t : '', f: w ? w.f : -1, sp: !!(o && o.sp && o.sp.visible && o.sp.parent), done: u.done, g: u.gold, toast: $('toast').textContent, sel: !!UI.sel }; }''')
     ok(not c3['open'] and c3['n'] == 1 and c3['t'] == 'camp' and c3['sp'] and c3['done'] and c3['g'] == c2['g'] - K['camp'] and '진을 쳤습니다' in c3['toast'], '진: 부대가 선 칸에 진이 서고(지도에 그려진다) 그 턴의 행동을 마친다 [%s]' % c3['toast'])
     B.shot(pg, '43_camp', 500)
@@ -113,7 +113,7 @@ def steps(pg):
     bad = pg.evaluate(SCAN, '#sheet'); ok(not bad, '부대 창(진 안): 낱말이 끊기지 않는다 %s' % bad)
 
     print('43-3. 망루를 세운다')
-    pg.evaluate('() => { X.e1 = X.mk(X.E, "spear", 6000, X.F[0] + 4, X.F[1] + 3); X.u2 = X.mk(X.A, "spear", 5000, X.F[0], X.F[1] + 3, 500); X.sel(X.u2); }'); pg.wait_for_timeout(500)
+    pg.evaluate('() => { X.e1 = X.mk(X.E, "spear", 6000, X.F[0] + 4, X.F[1] + 3); X.u2 = X.mk(X.A, "spear", 5000, X.F[0], X.F[1] + 3, 500); off(UMAP[X.u2].off[0]).sk = "축성"; X.sel(X.u2); }'); pg.wait_for_timeout(500)
     tapsel(pg, '#sheet [data-a=war]'); pg.wait_for_function('() => !!MODAL', timeout=8000)
     dtap(pg, '#modal [data-a=w][data-v=tower]'); pg.wait_for_timeout(700)
     t1 = pg.evaluate('''() => { var u = UMAP[X.u2], e = UMAP[X.e1], w = worksOf(G.player, 'tower')[0], o = w ? R3.works[w.id] : null; X.tw = w ? w.id : -1;
@@ -121,7 +121,7 @@ def steps(pg):
     ok(t1['n'] == 2 and t1['d'] == 1 and t1['toE'] < t1['uE'] and t1['hp'] == K['towerHp'] and t1['sp'] and t1['g'] == 500 - K['tower'] and t1['done'] and t1['cost'] == 99 and '망루를 세웠습니다' in t1['toast'], '망루: 적 쪽 옆 칸에 서고(지도에 그려진다 · 내구 %d) 그 칸은 지나지 못한다 [%s]' % (K['towerHp'], t1['toast']))
     B.shot(pg, '43_tower', 500)
     pg.evaluate('() => { clearSel(); $("toast").textContent = ""; }'); B.taphex(pg, t1['at'][0], t1['at'][1]); pg.wait_for_timeout(500)
-    ok('망루 — 내구' in pg.evaluate('$("toast").textContent'), '지도의 망루를 누르면 한 줄로 알린다 [%s]' % pg.evaluate('$("toast").textContent'))
+    wt = pg.evaluate('MODAL ? document.querySelector("#modal .dlg").innerText.replace(/\\n+/g, " | ") : ""'); ok('망루' in wt and '내구' in wt and '허물기' in wt, '지도의 망루를 누르면 시설처럼 창이 뜬다(v0.41) [%s]' % wt[:60]); pg.evaluate('closeDialog()'); pg.wait_for_timeout(200)
 
     print('43-4. 망루가 쏜다(재생)')
     e5 = pg.evaluate('''async () => { EVQ.length = 0; var e = UMAP[X.e1], w = worksOf(G.player, 'tower')[0]; placeUnit(e, w.c + (w.c < e.c ? 1 : -1) * 1, w.r); if (hdist(e.c, e.r, w.c, w.r) > 2) placeUnit(e, w.c, w.r + 1); syncScene(); var t0 = e.troops; towersFire(G.player);

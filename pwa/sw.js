@@ -14,7 +14,8 @@
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
-var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });
+var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5',
+  'z_si', 'z_yu', 'z_yan', 'z_ji', 'z_you', 'z_bing', 'z_qing', 'z_xu', 'z_liang', 'z_yi', 'z_nan', 'z_jing', 'z_yang'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; }).concat([new URL('voice/voice41.json', self.registration.scope).href]);      // v0.41(88): 주마다의 곡 13 · 새 음성 묶음
 var VIDEO_FILES = ['aaronk', 'title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 /* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
    묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
@@ -148,6 +149,7 @@ self.addEventListener('fetch', function (e) {
       return;
     }
     if (/\/tiles\/t4-[0-9a-f]+\/[0-9]+_[0-9]+\.webp$/.test(url.pathname)) { e.respondWith(tile(req)); return; }
+    if (/\/voice\/[^/]+\.json$/.test(url.pathname)) { e.respondWith(caches.open(BGM).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }      // v0.41(88)
     if (/\/bgm\/[^/]+\.mp3$/.test(url.pathname)) { e.respondWith(media(req, BGM, 'audio/mpeg', e)); return; }
     if (/\/video\/[^/]+\.(mp4|webm)$/.test(url.pathname)) { e.respondWith(media(req, VID, /\.webm$/.test(url.pathname) ? 'video/webm' : 'video/mp4', e)); return; }
     e.respondWith(shellFile(req));

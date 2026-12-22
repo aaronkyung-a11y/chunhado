@@ -212,6 +212,12 @@ def copy_video(d):                                               # v0.19: 영상
     os.makedirs(os.path.join(d, 'video'), exist_ok=True)
     for n in sorted(os.listdir(v)):
         if n.endswith('.mp4') or n.endswith('.webm'): shutil.copy(os.path.join(v, n), os.path.join(d, 'video', n))
+def copy_voice(d):                                               # v0.41(88): 새 음성 묶음(판이 열린 뒤에 받는다)도 판 옆에
+    v = os.path.join(root, 'voice')
+    if not os.path.isdir(v): return
+    os.makedirs(os.path.join(d, 'voice'), exist_ok=True)
+    for n in sorted(os.listdir(v)):
+        if n.endswith('.json'): shutil.copy(os.path.join(v, n), os.path.join(d, 'voice', n))
 if pwa:
     d = os.path.join(root, 'dist', 'pwa')
     if os.path.isdir(d): shutil.rmtree(d)
@@ -221,7 +227,7 @@ if pwa:
     for n in sorted(os.listdir(os.path.join(root, 'pwa', 'icons'))): shutil.copy(os.path.join(root, 'pwa', 'icons', n), os.path.join(d, 'icons', n))
     for n in sorted(os.listdir(os.path.join(root, 'bgm'))):
         if n.endswith('.mp3'): shutil.copy(os.path.join(root, 'bgm', n), os.path.join(d, 'bgm', n))
-    copy_video(d); copy_tiles(os.path.join(d, 'tiles'))
+    copy_video(d); copy_voice(d); copy_tiles(os.path.join(d, 'tiles'))
     open(os.path.join(d, '.nojekyll'), 'w').close()                      # GitHub Pages: 파일을 그대로 내보내게
 else:
     out = os.path.join(root, 'dist', 'offline.html' if embed else 'index.html')
@@ -233,7 +239,7 @@ else:
         for _f in os.listdir(os.path.join(root, 'dist', 'artifact', 'data')):          # v0.24: 그림 묶음(옛 지문의 파일은 치운다)
             if _f.startswith('por-') or _f.startswith('scn-'): os.remove(os.path.join(root, 'dist', 'artifact', 'data', _f))
         for _n, _j in pack_files: open(os.path.join(root, 'dist', 'artifact', _n), 'w', encoding='utf-8').write(_j)
-        copy_video(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
+        copy_video(os.path.join(root, 'dist', 'artifact')); copy_voice(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
         shutil.copy(os.path.join(root, 'pwa', 'icons', 'thumb.png'), os.path.join(root, 'dist', 'artifact', 'thumb.png'))      # v0.34(29)
         assert 0 <= html.find('artifact-thumbnail') < 8000
         assert len(html.encode('utf-8')) < 16 * 1024 * 1024, '아티팩트의 페이지는 16MiB 까지'

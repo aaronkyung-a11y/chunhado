@@ -10,6 +10,14 @@ var UI = { sel: null, rc: null, atk: null, target: null, march: null, busy: fals
 var POR_URL = {}, POR_IMG = {}, SCENE_URL = {}, HMAP = null, R3 = null, TEX = {}, TEXF = {};
 
 function $(id) { return document.getElementById(id); }
+/* v0.41(93) 백만부터는 줄여 적는다: 1,647,695 → 164.7만 · 12,612,601 → 1,261만 · 312,000,000 → 3.12억(아래 자리는 버린다) */
+function fmtB(n) {
+  n = Math.round(n); var a = Math.abs(n), sg = n < 0 ? '−' : '';
+  if (a < 1000000) return fmt(n);
+  if (a < 10000000) return sg + (Math.floor(a / 1000) / 10).toFixed(1).replace(/\.0$/, '') + '만';
+  if (a < 100000000) return sg + Math.floor(a / 10000).toLocaleString('en-US') + '만';
+  return sg + (Math.floor(a / 1000000) / 100).toFixed(2).replace(/\.?0+$/, '') + '억';
+}
 function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 function requestDraw() { UI.dirty = true; }
 function b64blob(b64, type) {
@@ -414,7 +422,7 @@ function init3d() {
   cv.addEventListener('webglcontextrestored', function () { try { glStale(); sceneRefresh(); } catch (e) { /* */ } }, false);      // v0.22: 문맥이 새로 만들어졌다 — 다시 올리고 다시 그린다(three 의 복구 처리는 이보다 먼저 걸려 있어 먼저 돈다)
   var scene = new THREE.Scene(); scene.fog = new THREE.Fog(FOGC, 60, 200);
   var camera = new THREE.PerspectiveCamera(FOV, 1, 1, 800);
-  R3 = { renderer: renderer, scene: scene, cam: camera, bases: [], units: {}, facs: {}, fires: {}, works: {}, bhold: {}, fhold: {}, labelK: 0, pitch: -1, billboard: true, ready: false, loading: 0, labelCache: {} };
+  R3 = { renderer: renderer, scene: scene, cam: camera, bases: [], units: {}, facs: {}, fires: {}, works: {}, bhold: {}, fhold: {}, whold: {}, labelK: 0, pitch: -1, billboard: true, ready: false, loading: 0, labelCache: {} };
   // 헥스 자료 텍스처
   var st = new Uint8Array(NHEX * 4), i;
   for (i = 0; i < NHEX; i++) { var t = TCH[i]; st[i * 4] = (t === 120 || t === 115 || t === 109) ? 0 : 255; st[i * 4 + 3] = 255; }
@@ -722,6 +730,14 @@ function imgKeep(u, dec) {
   if (!im) { im = IMG_KEEP[u] = new Image(); im.decoding = 'async'; im.src = u; }
   if (dec && !im.dec && im.decode) { im.dec = 1; try { im.decode().catch(function () { /* */ }); } catch (e) { /* */ } }
 }
+/* v0.41(72): 그림 u 를 풀어 둔 뒤에 cb(이미 풀었으면 곧바로 · 늦어도 ms 뒤에는) */
+function porReady(u, ms, cb) {
+  if (!u) { cb(); return; }
+  imgKeep(u); var im = IMG_KEEP[u];
+  if (im.ok41 || !im.decode) { cb(); return; }
+  var fired = false, go = function () { if (fired) return; fired = true; clearTimeout(t); cb(); }, t = setTimeout(go, ms || 160);
+  im.decode().then(function () { im.ok41 = 1; go(); }, go);
+}
 /* v0.34(48): 이름표의 글자(거점 · 무장 · 세력 이름)에 쓰는 글꼴 조각을 미리 받고, 받고 나면 이름표를 다시 그린다.
    구글 글꼴은 한글을 백여 묶음으로 나눠 준다 — 이름표를 그릴 때 아직 받지 못한 묶음의 글자(강릉의 '릉')는 기기의 글꼴로 그려지고, 뒤에 받아도 다시 그리지 않았다 */
 var FONT_W = { t: 0 };
@@ -911,12 +927,13 @@ function siteCanvas(key, st) {
   var im = SITE_IMG[key], S = SPRITES[key]; if (!im || !S) return null;
   var w = S.w, h = S.h, c = document.createElement('canvas'), i; c.width = w; c.height = h;
   var x = cv2d(c); x.drawImage(im, 0, 0, w, h);
-  var d, x0 = w, x1 = 0, y0 = h, y1 = 0, k = SITE_INK[st], al = SITE_A[st];
+  var d, x0 = w, x1 = 0, y0 = h, y1 = 0, keep = st === 3, k = keep ? 1 : SITE_INK[st], al = keep ? 1 : SITE_A[st];      // v0.41(85): st 3 = 증축 — 건물 그림은 그대로 두고 비계와 깃발만 얹는다
   try { d = x.getImageData(0, 0, w, h); } catch (e) { return null; }
   var p = d.data;
   for (i = 0; i < p.length; i += 4) {
     var a = p[i + 3];
     if (a > 60) { var px = (i >> 2) % w, py = ((i >> 2) / w) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+    if (keep) continue;
     var g = 255 - (255 - (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11)) * k;
     p[i] = g; p[i + 1] = g * 0.985; p[i + 2] = g * 0.95; p[i + 3] = a * al;
   }
@@ -985,20 +1002,22 @@ var SOL_WASH = 0.5, UNIT_DIM = 0.52;                              // 행동을 �
 var SOL_H = 0.60, SOL_PX = 140, SOL_FRONT = 0.10, SOL_TEX = {}, SOL_T = { value: 0 }, SOL_GEO = null, _solM = null, _solO = [];
 var SOL_N = { cav: [2.6, 2, 24], ram: [2.2, 2, 16], trans: [2.0, 2, 14], _: [3.8, 2, 36] };      // 병사 수 = 곱 × √(병력 ÷ 1000) — [곱, 적어도, 많아도]. 1천 4명 · 1만 12명 · 7만 32명(기병은 3 · 8 · 22기)
 var SOL_GAP = { cav: [0.40, 0.30], _: [0.25, 0.21] };                                          // 앞뒤 · 좌우 사이(지도 단위 — 칸의 반지름이 1)
-var SOL_WALK = { cav: [7.5, 0.07], ram: [5, 0.02], trans: [5, 0.03], _: [6.5, 0.035] };        // 걷는 그림을 바꾸는 빠르기(초당) · 위아래로 흔들리는 크기
+var SOL_WALK = { cav: [7.5, 0.07], ram: [5, 0.03], trans: [6, 0.045, 1, 0.05], _: [6.6, 0.055, 1, 0.075] };        // 걷는 그림을 바꾸는 빠르기(초당) · 위아래로 흔들리는 크기 · v0.41(87): 1 = 선 그림을 사이에 넣는 네 박자 · 좌우로 기우는 각(라디안)
 function solCount(type, troops) { var K0 = SOL_N[type] || SOL_N._; return clamp(Math.round(K0[0] * Math.sqrt(Math.max(0, troops) / 1000)), K0[1], K0[2]); }
 function solVehicles(type, troops) { return (type === 'ram' || type === 'trans') ? (troops <= 3000 ? 1 : (troops <= 10000 ? 2 : 3)) : 0; }
 var SOL_VS = [
   'attribute vec4 sInfo;',                                  // x = 걸음의 엇박(0 ~ 1) · y = 크기 · z = 밝기
-  'uniform vec2 uSize; uniform float uAx; uniform float uFlip; uniform float uT; uniform float uWalk; uniform float uFrame; uniform float uN; uniform vec2 uStep; uniform float uScale; uniform float uRot;',
+  'uniform vec2 uSize; uniform float uAx; uniform float uFlip; uniform float uT; uniform float uWalk; uniform float uFrame; uniform float uN; uniform vec2 uStep; uniform float uScale; uniform float uRot; uniform vec2 uGait;',
   'varying vec2 vUv; varying float vSh; varying float vD;',
   'void main(){',
   '  vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);',
   '  float ph = uT * uStep.x + sInfo.x;',
   '  float fr = uWalk > 0.5 ? 1.0 + mod(floor(ph), 2.0) : uFrame;',                                   // 걷는 동안에는 칸 1 · 2 를 번갈아
   '  float bob = uWalk > 0.5 ? abs(sin(ph * 3.14159265)) * uStep.y : 0.0;',
+  '  float lean = 0.0;',
+  '  if (uWalk > 0.5 && uGait.x > 0.5) { float m = mod(floor(ph), 4.0); fr = m < 0.5 ? 1.0 : (m > 1.5 && m < 2.5 ? 2.0 : 0.0); bob = (0.5 - 0.5 * cos((ph - 0.5) * 3.14159265)) * uStep.y; lean = sin((ph - 0.5) * 1.5707963) * uGait.y - 0.03 * uFlip; }',
   '  vec2 q = vec2((position.x + 0.5 - uAx) * uFlip * uSize.x, position.y * uSize.y) * sInfo.y * uScale;',   // 발 자리가 원점. uFlip -1 = 왼쪽을 본다
-  '  float cs = cos(uRot), sn = sin(uRot);',
+  '  float cs = cos(uRot + lean), sn = sin(uRot + lean);',
   '  c.xy += vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) + vec2(0.0, bob);',
   '  vUv = vec2((min(fr, uN - 1.0) + uv.x) / uN, uv.y); vSh = sInfo.z; vD = -c.z;',
   '  gl_Position = projectionMatrix * c;',
@@ -1014,7 +1033,7 @@ var SOL_FS = [
 function solMat(name, type) {
   var S = SOLDIERS[name], Wk = SOL_WALK[type] || SOL_WALK._, k = SOL_H / SOL_PX;
   return new THREE.ShaderMaterial({ uniforms: { map: { value: SOL_TEX[name] }, uSize: { value: new THREE.Vector2(S.cw * k, S.ch * k) }, uAx: { value: S.ax }, uFlip: { value: 1 }, uT: SOL_T, uWalk: { value: 0 }, uFrame: { value: 0 }, uN: { value: S.n },
-      uStep: { value: new THREE.Vector2(Wk[0], Wk[1]) }, uScale: { value: 1 }, uRot: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 }, uWash: { value: 0 },
+      uStep: { value: new THREE.Vector2(Wk[0], Wk[1]) }, uGait: { value: new THREE.Vector2(Wk[2] || 0, Wk[3] || 0) }, uScale: { value: 1 }, uRot: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 }, uWash: { value: 0 },
       fogCol: { value: new THREE.Color(FOGC) }, fogNear: R3.tmat.uniforms.fogNear, fogFar: R3.tmat.uniforms.fogFar },
     vertexShader: SOL_VS, fragmentShader: SOL_FS, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
 }
@@ -1166,6 +1185,9 @@ function setSprite(sp, key, wu, flip) {
    푸는 곳: animAct 의 끝 · fxFall · clearAnimFlags · (아무 연출도 없는데 남았으면) syncScene */
 function keepUnit(id) { var o = (R3 && R3.units) ? R3.units[id] : null; if (o) { o.anim = true; o.keep = true; } return o; }
 function keepBase(id, owner) { if (R3 && R3.bhold && id >= 0 && R3.bhold[id] === undefined) R3.bhold[id] = owner; }
+/* v0.41(77) 진 · 망루를 붙잡는다: 1 = 아직 보이지 않는다(짓는 장면 앞) · 2 = 아직 공사장이다(완성 장면 앞). 장면이 나오면 workFree */
+function workHold(e) { if (R3 && R3.whold && e.id) R3.whold[e.id] = e.fin ? 2 : 1; }
+function workFree(id) { if (R3 && R3.whold && R3.whold[id]) { delete R3.whold[id]; requestDraw(); } }
 function freeBase(id) { if (!R3 || !R3.bhold || R3.bhold[id] === undefined) return; delete R3.bhold[id]; if (R3.bases[id]) R3.bases[id].sig = ''; requestDraw(); }
 function ownerShown(b) { var h = (R3 && R3.bhold) ? R3.bhold[b.id] : undefined; return h === undefined ? b.owner : h; }      // 지도에 보이는 주인(붙잡아 둔 동안은 옛 주인)
 function keepAct(res, all) {                                 // 행동 하나(공격 · 전법 · 계략)에 얽힌 그림을 붙잡는다. all = 이 행동으로 사라진 부대는 모두(내가 직접 내린 명령 — 함락으로 멸망한 세력의 부대까지)
@@ -1186,10 +1208,11 @@ function holdsFree() {                                       // 남은 것을 �
   var k, n = 0;
   for (k in R3.bhold) { delete R3.bhold[k]; if (R3.bases[k]) R3.bases[k].sig = ''; n++; }
   for (k in R3.fhold) { delete R3.fhold[k]; n++; }
+  for (k in R3.whold) { delete R3.whold[k]; n++; }
   for (k in R3.units) { var o = R3.units[k]; if (o.keep) { o.keep = false; if (o.anim) { o.anim = false; o.c = -1; o.sig = ''; } n++; } }
   if (n) requestDraw();
 }
-function holdsAny() { var k; if (!R3) return false; for (k in R3.bhold) return true; for (k in R3.fhold) return true; for (k in R3.units) if (R3.units[k].keep) return true; return false; }
+function holdsAny() { var k; if (!R3) return false; for (k in R3.bhold) return true; for (k in R3.fhold) return true; for (k in R3.whold) return true; for (k in R3.units) if (R3.units[k].keep) return true; return false; }
 /* v0.27 성의 이름표가 놓이는 자리(성의 위쪽 두 줄)에 부대가 서 있는가 — 있으면 이름표를 이름만 · 작게 */
 function baseCrowd(b) {
   var o = b.r & 1, c = b.c, r = b.r, hs = [[c + o - 1, r - 1], [c + o, r - 1], [c - 1, r - 2], [c, r - 2], [c + 1, r - 2]];
@@ -1233,7 +1256,7 @@ function syncScene() {
     for (j = 0; j < b.plots.length; j++) {
       var pl = b.plots[j], fk = i + ':' + j, fo = R3.facs[fk], fc = pl.fac;
       if (!fc) { if (fo) { R3.objs.remove(fo.sp); fo.sp.material.dispose(); delete R3.facs[fk]; } continue;      }
-      var sk = fc.done ? '' : siteTexKey(fc.t, siteStage(fc)), onU = UAT[K(pl.c, pl.r)] ? 1 : 0, fs = fc.t + fc.lv + (fc.done ? 'd' : 'c' + sk) + (onU ? 'u' : '');      // 짓는 중: 공사장 그림(단계가 오르면 바뀐다)
+      var sk = fc.done ? (fc.up ? siteTexKey(fc.t, 3) : '') : siteTexKey(fc.t, siteStage(fc)), onU = UAT[K(pl.c, pl.r)] ? 1 : 0, fs = fc.t + fc.lv + (fc.done ? 'd' + sk : 'c' + sk) + (onU ? 'u' : '');      // 짓는 중: 공사장 그림(단계가 오르면 바뀐다)
       if (!fo) { p = hexPos(pl.c, pl.r); fo = R3.facs[fk] = { sp: spriteObj(fc.t, FAC_W, 2), sig: '' }; fo.sp.position.set(p[0], p[1], p[2]); R3.objs.add(fo.sp); }
       if (fo.sig !== fs) { fo.sig = fs; setSprite(fo.sp, sk || fc.t, FAC_W * (0.94 + 0.10 * ((facHasLv(fc.t) ? fc.lv : 1) - 1))); fo.sp.material.opacity = ((fc.done || sk) ? 1 : 0.5) * (onU ? 0.38 : 1); }      // v0.12: 부대가 올라선 시설은 흐리게
     }
@@ -1306,12 +1329,13 @@ function syncScene() {
   // v0.35(43): 진 · 망루
   var wsL = G.works || [], wseen = {};
   for (j = 0; j < wsL.length; j++) {
-    var wk = wsL[j], wo = R3.works[wk.id], wsig = wk.f + '|' + wk.t + '|' + wk.c + '|' + wk.r;
+    var wk = wsL[j], wo = R3.works[wk.id], wh = R3.whold[wk.id], wsk = (wk.left > 0 || wh === 2) ? siteTexKey(wk.t, wk.left > 1 ? 0 : 1) : '', wsig = wk.f + '|' + wk.t + '|' + wk.c + '|' + wk.r + '|' + wsk;
+    if (wh === 1) continue;                                            // v0.41(77): 짓는 장면이 아직 나오지 않았다
     wseen[wk.id] = 1;
     if (wo && wo.sig === wsig) continue;
     if (wo) R3.objs.remove(wo.sp);
     p = hexPos(wk.c, wk.r);
-    var wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: workTex(wk.t, G.factions[wk.f] ? G.factions[wk.f].color : '#8d877b'), transparent: true, depthTest: false, depthWrite: false }));
+    var wsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: wsk ? TEX[wsk] : workTex(wk.t, G.factions[wk.f] ? G.factions[wk.f].color : '#8d877b'), transparent: true, depthTest: false, depthWrite: false }));
     var wS = SPRITES[wk.t], wW = WORK_W[wk.t];                         // v0.40(62): 그림의 크기 · 기준점은 성 · 시설처럼 SPRITES 에서
     wsp.center.set(0.5, wS.ay); wsp.scale.set(wW, wW * wS.h / wS.w, 1); wsp.position.set(p[0], p[1], p[2]); wsp.renderOrder = wk.t === 'tower' ? 2.9 : 2.4;
     R3.objs.add(wsp); R3.works[wk.id] = { sp: wsp, sig: wsig };
@@ -1921,11 +1945,16 @@ function sfxMove(type, ms) {
    2) 파일이 없거나 틀 수 없으면 코드로 만든 음악을 튼다: 뜯는 현(Karplus–Strong), 피리, 북, 낮게 깔리는 현. 오음 음계. */
 var BGM_TRACKS = { title: ['title'], field: ['field1', 'field2', 'field3', 'field4', 'field5'], tense: ['tense', 'tense2'], battle: ['battle1', 'battle2', 'battle3', 'battle4'],
   duel: ['duel'], siege: ['siege'], victory: ['victory'], defeat: ['defeat'] };      // v0.33(10): 평시 +3 · 긴장 +1 · 전투 +2 · 일기토 · 공성
+/* v0.41(88) 평시 음악은 주마다: 그 주의 곡 → 두루 쓰는 곡 → 그 주의 곡 → 두루 쓰는 곡. 이름 = 'field@' + 주 */
+var BGM_Z = { si: ['field4', 'field3'], yu: ['field1', 'field5'], yan: ['field2', 'field5'], ji: ['field3', 'field1'], you: ['field4', 'field2'], bing: ['field2', 'field4'], qing: ['field5', 'field1'], xu: ['field2', 'field3'],
+  liang: ['field5', 'field4'], yi: ['field4', 'field1'], nan: ['field5', 'field2'], jing: ['field3', 'field2'], yang: ['field1', 'field5'] };
+for (var _bz in BGM_Z) BGM_TRACKS['field@' + _bz] = ['z_' + _bz, BGM_Z[_bz][0], 'z_' + _bz, BGM_Z[_bz][1]];
 var BGM = { el: null, name: '', want: '', vol: 0.5, dead: {}, fails: {}, tok: 0, mode: '', idx: {}, file: '', duck: 1, dk: 0, fell: '', probe: null, rt: 0 };
 /* v0.34(20): 받지 못한 곡 — dead[곡] = 못 받은 때(ms) · fails[곡] = 잇달아 못 받은 횟수. BGM_RETRY 가 지나면 다시 받아 본다(전에는 그 판 내내 버렸다).
    거듭 못 받으면 틈을 두 배씩 늘린다(40초 → 80초 … 가장 길게 약 11분) — 곡 파일이 아예 없는 판(파일 하나로 여는 판)에서 쉬지 않고 묻지 않게.
    BGM_FALL: 그 장면의 곡을 하나도 못 틀 때 먼저 대신 트는 장면의 곡(그것도 없으면 코드로 내는 대신 음악) */
 var BGM_RETRY = 40000, BGM_FALL = { siege: 'battle', duel: 'battle', tense: 'field' };
+for (_bz in BGM_Z) BGM_FALL['field@' + _bz] = 'field';
 function bgmGap(f) { return BGM_RETRY * Math.min(16, Math.pow(2, Math.max(0, (BGM.fails[f] || 1) - 1))); }
 function bgmDead(f) { var t = BGM.dead[f]; return !!t && Date.now() - t < bgmGap(f); }
 function bgmFail(f) { BGM.dead[f] = Date.now(); BGM.fails[f] = (BGM.fails[f] || 0) + 1; }

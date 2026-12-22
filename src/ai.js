@@ -46,7 +46,7 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   if (wp && wp !== 'ram') troops = Math.min(troops, b.w[wp]);
   troops = Math.floor(troops / 100) * 100;
   if (troops < 500) return null;
-  var food = Math.min(Math.ceil(troops / 20) * turns, Math.floor(b.food * 0.6));
+  var food = Math.min(foodPer({ off: [leader.id].concat(subs.map(function (o) { return o.id; })) }, troops) * turns, Math.floor(b.food * 0.6));      // v0.41: 둔전이면 절반만 싣는다
   var wg = 0;                                                        // v0.38(54): 싸우러 나가는 AI 부대는 군자금을 싣는다(내 군단 · 수송대는 아니다) — 성의 금이 넉넉할 때만
   if (!AISCOPE && type !== 'trans' && ai && (ai.mode === 'attack' || ai.mode === 'defend')) for (var gi = 0; gi < AI_WAR.gold.length; gi++) if (b.gold - AI_WAR.gold[gi][1] >= AI_WAR.gold[gi][0]) { wg = AI_WAR.gold[gi][1]; break; }
   var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, gold: wg, toward: toward });
@@ -66,26 +66,21 @@ function aiWorkNote(u, res, kind) {                                  // 내 부�
   for (i = 0; i < G.units.length && !near; i++) if (G.units[i].f === G.player && hdist(G.units[i].c, G.units[i].r, c, r) <= 6) near = true;
   for (i = 0; i < G.bases.length && !near; i++) if (G.bases[i].owner === G.player && hdist(G.bases[i].c, G.bases[i].r, c, r) <= 6) near = true;
   if (!near) return;
-  logMsg(facName(u.f) + ' ' + uLeader(u).n + '대 — ' + (kind === 'tower' ? '망루를 세움' : '진을 침'), c, r, G.player, 1);
-  ev({ t: 'work', f: u.f, kind: kind, c: c, r: r, n: uLeader(u).n + '대' });
+  logMsg(facName(u.f) + ' ' + uLeader(u).n + '대 — ' + (kind === 'tower' ? (res.left ? '망루를 세우기 시작' : '망루를 세움') : (res.left ? '진을 치기 시작' : '진을 침')), c, r, G.player, 1);
+  ev({ t: 'work', id: res.id, f: u.f, kind: kind, c: c, r: r, n: uLeader(u).n + '대', left: res.left || 0 });
 }
-/* 성을 치기 전에 진을 친다(나간 뒤 한 번): 오래 칠 성일 때만 — 내구가 campDur 넘게 남았고 수비가 800 이상. 진을 친 턴에는 치지 못한다 */
-function aiCampSiege(u, T) {
-  var ai = u.ai; if (AISCOPE || u.corps || !ai || ai.camp || (u.gold || 0) < WAR_K.camp || campOf(u)) return false;
-  if (!T || T.dur < (T.maxDur || MAX_DUR[T.sz] || 0) * AI_WAR.campDur || T.troops < 800) return false;
-  if (warErr(u, 'camp')) return false;
-  ai.camp = 1;                                                       // 한 번만 정한다(안 치기로 한 것도)
-  if (!chance(AI_WAR.campP)) return false;
-  var res = cmdWar(u, 'camp'); if (res.ok) aiWorkNote(u, res, 'camp');
-  return !!res.ok;
-}
+/* v0.41: 성 가까이에는 진을 칠 수 없다(전에는 성을 치기 전에 그 앞에 진을 쳤다) — 성을 치는 부대는 싣고 온 군자금으로, 기력이 떨어지면 독려한다(행동을 쓰지 않는다) */
+function aiCheerSiege(u) { if (AISCOPE || u.corps || u.morale >= AI_WAR.cheer || warErr(u, 'cheer')) return false; return !!cmdWar(u, 'cheer').ok; }
+/* 내가 벌인 공사가 곁(한 칸)에 있으면 끝날 때까지 지킨다 — 떠나면 공사가 멈춘다. 적이 닿으면 싸우는 것이 먼저다(그 뒤에 부른다) */
+function aiSiteStay(u) { if (AISCOPE || u.corps) return false; return worksOf(u.f).some(function (w) { return w.left > 0 && hdist(u.c, u.r, w.c, w.r) <= 1; }); }
 /* 이번 턴에 칠 것이 없을 때: 적 부대가 가까이 있으면 망루를 세우고, 지키러 나간 부대는 적이 곁(두 칸)에 왔으면 진을 친다 */
 function aiFieldWork(u, mode) {
   if (AISCOPE || u.corps || u.done || u.type === 'trans' || u.status || (mode !== 'attack' && mode !== 'defend')) return false;
   var gold = u.gold || 0, f = u.f, res;
   if (gold < WAR_K.camp) return false;
   var en = enemyUnitsNear(f, u.c, u.r, AI_WAR.towerNear); if (!en.length) return false;
-  if (gold >= WAR_K.tower && !warErr(u, 'tower') && !worksOf(f, 'tower').some(function (w) { return hdist(w.c, w.r, u.c, u.r) <= AI_WAR.towerGap; })) {
+  if (workNeed(u) > AI_WAR.siteMax + (mode === 'defend' ? 1 : 0)) return false;      // v0.41: 오래 걸리는 공사는 벌이지 않는다(지키는 부대는 한 턴 더 참는다)
+  if (gold >= WAR_K.tower && !warErr(u, 'tower')) {
     var sp = towerSpot(u);
     if (sp && !towerChoke(sp[0], sp[1]) && chance(AI_WAR.towerP)) { res = cmdWar(u, 'tower'); if (res.ok) { aiWorkNote(u, res, 'tower'); return true; } }
   }
@@ -127,7 +122,7 @@ function aiUnitAct(u) {
     if (!home || home.owner !== f || enemyUnitsNear(f, home.c, home.r, 5).length === 0) mode = 'return';
   }
   var nbH = aiNearBase(u), tHome = nbH ? Math.ceil(hdist(u.c, u.r, nbH.c, nbH.r) / 4.5) + 1 : 2;
-  var lowFood = u.food < Math.ceil(u.troops / 20) * tHome, weak = u.troops < Math.max(600, u.max * (u.corps ? 0.35 : 0.2));
+  var lowFood = u.food < foodPer(u) * tHome, weak = u.troops < Math.max(600, u.max * (u.corps ? 0.35 : 0.2));
   if ((lowFood || weak) && mode !== 'supply' && mode !== 'garrison') mode = 'return';
 
   var rc = unitReach(u), k, c, r, i;
@@ -184,7 +179,7 @@ function aiUnitAct(u) {
   if (best && bv > 0) {
     if (best.k !== K(u.c, u.r)) { c = best.k % W; r = (best.k - c) / W; var mv = unitMove(u, c, r, rc); if (!mv.ok || !alive(u)) return; }
     if (best.kind === 'base') {
-      if (aiCampSiege(u, best.b)) return;                             // v0.38(54): 오래 칠 성 앞에서는 먼저 진을 친다(한 번)
+      aiCheerSiege(u);                                                // v0.41
       var rb = unitAttack(u, { kind: 'base', b: best.b, c: best.b.c, r: best.b.r }); if (rb && rb.ok) jot('siege', best.b, rb.dmg || 0); return;
     }
     if (best.kind === 'fac') { unitAttack(u, best.t); return; }
@@ -231,6 +226,7 @@ function aiUnitAct(u) {
     return;
   }
 
+  if (!onFire && aiSiteStay(u)) { unitWait(u); return; }                // v0.41(67): 벌여 둔 공사를 지킨다
   // 2) 목표로 이동
   var goalFn = null, gb = null, hint = null;
   if (mode === 'attack') {
@@ -586,10 +582,49 @@ function aiOffense(f) {
     }
   }
 }
+/* v0.41(83) 세력 f 의 도시 b 가 다음에 어디를 칠 생각인가 — aiOffense 와 같은 셈(주사위는 굴리지 않고, 아무것도 바꾸지 않는다). 군사의 '앞일'이 읽는다 → { T, need, avail } 또는 null */
+function aiPlanOf(f, b) {
+  if (b.troops < 3000 || b.morale < 55 || (b.ai && (b.ai.cool || 0) > G.turn) || enemyUnitsNear(f, b.c, b.r, 5).length) return null;
+  var os = baseOfficers(b), hasLord = os.some(isLord), avail = b.troops - Math.max(hasLord ? 4000 : 2500, Math.round(b.troops * 0.25)), best = null, bs = -1e9;
+  if (!os.some(function (o) { return !isLord(o) && !jobOf(o); })) return null;
+  aiTargets(f, b).forEach(function (x) {
+    var T = x.T; if (T.owner < 0 || !aiMayStrike(f, T.owner)) return;
+    var def = T.troops; enemyUnitsNear(f, T.c, T.r, 3).forEach(function (e) { if (e.f === T.owner) def += e.troops; });
+    var need = aiNeed(f, T, def, aiNeedMul(f, T.owner)), sc = 50 - def / 400 - x.len * 0.5 + (T.kind === 'city' ? 15 : 0) + (T.sz === 'L' ? 8 : 0);
+    if (dipAimOf(f) === T.owner) { sc += DIP_K.aimScore; need *= DIP_K.aimNeed; }
+    if (avail < need * 0.75) return;                                   // 아직 멀었다
+    if (sc > bs) { bs = sc; best = { T: T, need: Math.round(need), avail: avail }; }
+  });
+  return best;
+}
+/* 우리를 노리는 도시들 → [{ f, from, T, need, avail }](칠 준비가 된 것부터) */
+function aiForesee(me) {
+  var out = [];
+  G.bases.forEach(function (b) { if (b.kind !== 'city' || b.owner < 0 || b.owner === me || pactOn(b.owner, me)) return; var p = aiPlanOf(b.owner, b); if (p && p.T.owner === me) out.push({ f: b.owner, from: b.id, T: p.T.id, need: p.need, avail: p.avail }); });
+  return out.sort(function (x, y) { return y.avail / y.need - x.avail / x.need || x.from - y.from; });
+}
 function aiFacTroops(f) { var t = 0; G.bases.forEach(function (b) { if (b.owner === f) t += b.troops; }); return t; }
 function aiIsFront(f, b) {
   if (enemyUnitsNear(f, b.c, b.r, 6).length) return true;
   return aiTargets(f, b).length > 0;
+}
+/* v0.41(R4) 후방의 남는 금 · 병량도 수송대가 싣고 간다. v0.40 까지는 길 · 거리 · 부대와 관계없이 그 자리에서 전선으로 옮겨졌다(간이 수송 — 194년 판 360턴에 239번 · 금 55만 · 병량 170만, 측정).
+   이제는 가는 길에 칠 수 있다. 내정에 무장을 다 쓰기 전에 부른다(세 턴에 한 번 · 한 성에서 한 번에 하나 · 성을 지킬 사람은 남긴다) */
+function aiHaul(f) {
+  if (AISCOPE || (G.turn + f) % 3 !== 0) return;
+  var F = G.factions[f], cities = aiCities(f), front; if (cities.length < 2) return;
+  front = cities.filter(function (c3) { return aiIsFront(f, c3); }); if (!front.length) return;
+  cities.forEach(function (b) {
+    if (front.indexOf(b) >= 0 || F.ap < AP.deploy + 10 || !(b.gold > 2500 || b.food > 30000) || b.troops < AI_WAR.haulKeep + AI_WAR.haul) return;
+    if (facUnits(f).some(function (x) { return x.type === 'trans' && x.home === b.id; })) return;
+    var idle = idleOfficers(b).filter(function (o) { return !isLord(o); }), dest = null, bd = 1e9; if (!idle.length || baseOfficers(b).length < 2) return;
+    front.forEach(function (fb) { var d = hdist(b.c, b.r, fb.c, fb.r) + fb.troops / 3000; if (d < bd) { bd = d; dest = fb; } });
+    idle.sort(function (x, y) { return aiMilScore(x) + x.pol * 0.5 - aiMilScore(y) - y.pol * 0.5; });      // 싸움에도 내정에도 덜 아쉬운 사람
+    var big = b.troops >= 6000, n2 = big ? Math.min(b.troops - 3000, 12000) : AI_WAR.haul, k6 = big ? 0.6 : 0, g2 =      // 병력도 넉넉하면 함께 보낸다(뒤의 aiLogistics 까지 가면 쉬는 무장이 남아 있지 않다)
+      Math.max(0, Math.floor((b.gold - 1200) * 0.7)), f2 = Math.max(0, Math.floor((b.food - 15000) * 0.6)), need2 = foodPer({ off: [idle[0].id] }, n2) * 12;
+    var r2 = cmdDeploy(b, { type: 'trans', ids: [idle[0].id], troops: n2, food: Math.min(b.food, Math.max(f2, need2)), gold: g2, cargo: { spear: Math.floor(b.w.spear * k6), halberd: Math.floor(b.w.halberd * k6), bow: Math.floor(b.w.bow * k6), horse: Math.floor(b.w.horse * k6), ram: 0 }, toward: dest });
+    if (r2.ok) r2.unit.ai = { mode: 'supply', target: dest.id, home: b.id };
+  });
 }
 function aiLogistics(f) {
   var F = G.factions[f];
@@ -629,10 +664,6 @@ function aiLogistics(f) {
       var cargo = { spear: Math.floor(b.w.spear * 0.6), halberd: Math.floor(b.w.halberd * 0.6), bow: Math.floor(b.w.bow * 0.6), horse: Math.floor(b.w.horse * 0.6), ram: b.w.ram };
       var res = cmdDeploy(b, { type: 'trans', ids: [idle[0].id], troops: troops, food: food, gold: gold, cargo: cargo, toward: dest });
       if (res.ok) { res.unit.ai = { mode: 'supply', target: dest.id, home: b.id }; if (AISCOPE) res.unit.corps = AISCOPE.id; idle.shift(); here--; }
-    } else if (!AISCOPE && F.ap >= 10 && (b.gold > 2500 || b.food > 30000)) {
-      // 3) 후방의 남는 금·병량은 전선으로 보낸다 (AI 전용 간이 수송)
-      var g2 = Math.max(0, Math.floor((b.gold - 1200) * 0.7)), f2 = Math.max(0, Math.floor((b.food - 15000) * 0.6));
-      b.gold -= g2; b.food -= f2; dest.gold += g2; dest.food += f2; F.ap -= 10;
     }
     if (idle.length > 1 && here > 3 && F.ap >= AP.move) {
       idle.sort(function (a, c) { return aiMilScore(c) - aiMilScore(a); });
@@ -651,7 +682,7 @@ function aiPhaseStepper(f) {
     if (stage === 1) { if (oneUnit()) return true; stage = 2; }
     if (stage === 2) {
       aiItems(f); aiTies(f); aiTech(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구
-      aiDefense(f); aiCaptives(f); aiPoach(f); aiInternal(f); aiOffense(f); aiLogistics(f);
+      aiDefense(f); aiHaul(f); aiCaptives(f); aiPoach(f); aiInternal(f); aiOffense(f); aiLogistics(f);      // aiHaul: v0.41(R4)
       list = facUnits(f).filter(function (u) { return !u.done; }); i = 0; stage = 3;
       return true;
     }
@@ -748,7 +779,7 @@ function corpsSupply(cp) {
     if (troops < 100) continue;
     var plan = transPlan(b, idle[0].id, K(dest.c, dest.r), true);                          // v0.29(57): 안전한 길이 없으면 미루고 보고한다
     if (plan && plan.near >= 0) { jot('shy', b, plan.near); continue; }
-    var res = cmdDeploy(b, { type: 'trans', ids: [idle[0].id], troops: troops, food: Math.max(food, Math.min(b.food, Math.ceil(troops / 20) * 8)), gold: gold, cargo: cargo, toward: dest });
+    var res = cmdDeploy(b, { type: 'trans', ids: [idle[0].id], troops: troops, food: Math.max(food, Math.min(b.food, foodPer({ off: [idle[0].id] }, troops) * 8)), gold: gold, cargo: cargo, toward: dest });
     if (res.ok) { res.unit.ai = { mode: 'supply', target: dest.id, home: b.id }; res.unit.corps = cp.id; }
   }
 }

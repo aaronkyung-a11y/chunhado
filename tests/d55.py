@@ -116,7 +116,7 @@ def steps(pg):
     print('54-1. 가까이에서 AI 가 망루를 세운다')
     close_all(pg)
     w1 = pg.evaluate('''async () => { G.units.slice().forEach(function (u) { u.off.forEach(function (k) { off(k).unit = null; off(k).acted = false; }); removeUnit(u); }); (G.works || []).slice().forEach(function (w) { workRemove(w); }); EVQ.length = 0;
-      var F = X.field(5); X.F = F; X.me = X.mkU(X.A, 'spear', 5000, F[0] + 3, F[1]); X.foe = X.mkU(X.E, 'spear', 5000, F[0], F[1], 700); var u = UMAP[X.foe]; u.ai = { mode: 'attack', target: X.A.id };
+      var F = X.field(5); X.F = F; X.me = X.mkU(X.A, 'spear', 5000, F[0] + 3, F[1]); X.foe = X.mkU(X.E, 'spear', 5000, F[0], F[1], 700); var u = UMAP[X.foe]; u.ai = { mode: 'attack', target: X.A.id }; off(u.off[0]).sk = '축성';
       AI_WAR.towerP = 100; var n0 = G.log.length, r = aiFieldWork(u, 'attack'), ev = EVQ.filter(function (q) { return q.t === 'work'; })[0], w = worksOf(X.E.owner, 'tower')[0];
       var out = { r: r, ev: ev ? [ev.kind, ev.n, evClass(ev)] : null, log: G.log.slice(n0).map(function (l) { return l.t; }), gold: u.gold, done: u.done, at: w ? [w.c, w.r] : null, d: w ? hdist(w.c, w.r, UMAP[X.me].c, UMAP[X.me].r) : -1 };
       jumpTo(F[0], F[1], 1.5); window._pe = []; _cap.length = 0; _sx.length = 0; clearSel(); hideSheet(); UI.play = { skip: false, rest: [], ans: [], cp: 0 }; $('app').classList.add('playing');
@@ -134,16 +134,16 @@ def steps(pg):
     a1 = pg.evaluate('''() => { var u = UMAP[X.me], w = worksOf(X.E.owner, 'tower')[0]; placeUnit(u, w.c + 1, w.r); if (hdist(u.c, u.r, w.c, w.r) !== 1) { var nb = nbrs(w.c, w.r).filter(function (q) { return X.free(q[0], q[1]) && !WAT[K(q[0], q[1])]; })[0]; placeUnit(u, nb[0], nb[1]); }
       u.done = false; syncScene(); var ts = attackTargets(u).filter(function (t) { return t.kind === 'work'; }), hp0 = w.hp, r = ts.length ? unitAttack(u, ts[0]) : null; return { n: ts.length, ok: r && r.ok, hp: [hp0, w.hp], left: worksOf(X.E.owner, 'tower').length }; }''')
     ok(a1['n'] == 1 and a1['ok'] and (a1['hp'][1] < a1['hp'][0] or a1['left'] == 0), '옆 칸에서 남의 망루를 칠 수 있다(내구 %s → %s)' % (a1['hp'][0], a1['hp'][1]))
-    c1 = pg.evaluate('''() => { var e = UMAP[X.foe], u = UMAP[X.me]; e.done = false; e.gold = 700; e.food = 900000; e.status = null; AI_WAR.campP = 100; EVQ.length = 0; var s = nbrs(X.A.c, X.A.r).filter(function (q) { var k = K(q[0], q[1]), t = terr(q[0], q[1]); return !UAT[k] && BAT[k] === undefined && !PAT[k] && !WAT[k] && t !== 'm' && t !== 's' && t !== 'x' && t !== 'w'; })[0];
-      placeUnit(e, s[0], s[1]); X.A.troops = 6000; X.A.dur = X.A.maxDur; e.ai = { mode: 'attack', target: X.A.id }; var d0 = X.A.dur; aiUnitAct(e); var cp = worksOf(X.E.owner, 'camp')[0];
-      var out = { camp: !!cp, on: cp ? (cp.c === e.c && cp.r === e.r) : false, gold: e.gold, hit: X.A.dur < d0, ev: EVQ.filter(function (q) { return q.t === 'work' && q.kind === 'camp'; }).length, def: campOf(e) ? 1 : 0 };
-      syncScene(); out.sp = !!(cp && R3.works[cp.id] && R3.works[cp.id].sp.visible); jumpTo(X.A.c, X.A.r, 1.4); return out; }''')
+    c1 = pg.evaluate('''() => { var e = UMAP[X.foe], u = UMAP[X.me]; worksOf(X.E.owner).forEach(workRemove); e.done = false; e.gold = 300; e.food = 900000; e.status = null; AI_WAR.campP = 100; EVQ.length = 0; placeUnit(e, X.F[0], X.F[1]); placeUnit(u, X.F[0] + 2, X.F[1]);
+      var r = aiFieldWork(e, 'defend'), cp = worksOf(X.E.owner, 'camp')[0];
+      var out = { r: r, camp: !!cp, on: cp ? (cp.c === e.c && cp.r === e.r) : false, gold: e.gold, ev: EVQ.filter(function (q) { return q.t === 'work' && q.kind === 'camp'; }).length, def: campOf(e) ? 1 : 0 };
+      syncScene(); out.sp = !!(cp && R3.works[cp.id] && R3.works[cp.id].sp.visible); jumpTo(X.F[0], X.F[1], 1.4); return out; }''')
     print('    ', c1)
-    ok(c1['camp'] and c1['on'] and c1['gold'] == 400 and not c1['hit'] and c1['ev'] == 1 and c1['def'] == 1 and c1['sp'], '내 성 앞에 이른 적 부대가 치기 전에 진을 친다(금 −300 · 그 턴은 치지 않는다 · 지도에 그려지고 알린다)')
+    ok(c1['r'] and c1['camp'] and c1['on'] and c1['gold'] == 0 and c1['ev'] == 1 and c1['def'] == 1 and c1['sp'], '지키러 나온 적 부대가 내 부대 앞에서 진을 친다(금 −300 · 지도에 그려지고 알린다)')
     B.shot(pg, '54_camp', 400)
-    c2 = pg.evaluate('''() => { var e = UMAP[X.foe], u = UMAP[X.me], cp = worksOf(X.E.owner, 'camp')[0], c0 = cp.c, r0 = cp.r; placeUnit(e, X.F[0], X.F[1]); var nb = nbrs(c0, r0).filter(function (q) { var k = K(q[0], q[1]), t = terr(q[0], q[1]); return !UAT[k] && BAT[k] === undefined && !PAT[k] && !WAT[k] && t !== 'm' && t !== 's' && t !== 'x' && t !== 'w'; })[0]; placeUnit(u, nb[0], nb[1]); u.done = false; u.moved = false; u.mp = uMaxMp(u);
-      var rc = unitReach(u), can = !!rc.stop[K(c0, r0)], res = can ? unitMove(u, c0, r0, rc) : null; return { can: can, ok: res && res.ok, razed: res ? res.razed : null, left: worksOf(X.E.owner, 'camp').length }; }''')
-    ok(c2['can'] and c2['ok'] and c2['left'] == 0, '비어 있는 남의 진에 내 부대가 들어서면 진이 사라진다 %s' % c2)
+    c2 = pg.evaluate('''() => { var e = UMAP[X.foe], u = UMAP[X.me], cp = worksOf(X.E.owner, 'camp')[0], c0 = cp.c, r0 = cp.r; placeUnit(e, X.F[0] - 2, X.F[1]); placeUnit(u, X.F[0] + 1, X.F[1]); u.done = false; u.moved = false; u.mp = 99;
+      var rc = unitReach(u), can = !!rc.stop[K(c0, r0)], n = 0, hp0 = cp.hp; u.troops = 6000; while (G.works.indexOf(cp) >= 0 && n < 12) { u.done = false; var t = attackTargets(u).filter(function (x) { return x.kind === 'work'; })[0]; if (!t) break; unitAttack(u, t); n++; } syncScene(); return { can: can, hp0: hp0, n: n, left: worksOf(X.E.owner, 'camp').length, sp: !!R3.works[cp.id] }; }''')
+    ok(not c2['can'] and c2['hp0'] == 400 and c2['n'] >= 1 and c2['left'] == 0 and not c2['sp'], '빈 남의 진에는 들어설 수 없고, 옆에서 쳐서 부순다(v0.41) %s' % c2)
 
     print('54-3. 차례를 넘긴다(적의 진 · 망루가 있는 채로)')
     pg.evaluate('''() => { var e = UMAP[X.foe]; e.done = false; e.gold = 700; placeUnit(e, X.F[0], X.F[1]); placeUnit(UMAP[X.me], X.F[0] + 3, X.F[1]); e.ai = { mode: 'attack', target: X.A.id }; workAdd('camp', X.E.owner, X.F[0] - 2, X.F[1]); syncScene(); clearSel(); showHome(); UI.play = null; }''')

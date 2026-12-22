@@ -73,9 +73,9 @@ def steps(pg):
     lord = pg.evaluate('''(() => { var L = off(G.factions[G.player].lord); talk(L, "시험 삼아 한마디 하겠다.", "결과 한 줄", 700); return L.n; })()''')
     pg.wait_for_timeout(200); t2 = tk(pg); pg.wait_for_timeout(900); t3 = tk(pg)
     ok(t2['on'] and t2['who'] == lord and t2['role'] == '군주' and t2['sub'] == '결과 한 줄' and not t3['on'], '잠깐 뒤 저절로 사라진다 — 군주는 [군주] 딱지')
-    ms = pg.evaluate('''(() => { var o = baseOfficers(facCities(G.player)[0]).filter(function (x) { return !isLord(x) && facAdv(G.player) !== x; })[0], out = [], st = window.setTimeout;
-      window.setTimeout = function (fn, t) { out.push(t); return st(fn, t); };
-      talk(o, "가", ""); talk(o, "가나다라마바사아자차카타파하가나다라마바사", "결과 한 줄 — 열두 자쯤"); talk(o, "하".repeat(90), "결".repeat(40));
+    ms = pg.evaluate('''(async () => { var o = baseOfficers(facCities(G.player)[0]).filter(function (x) { return !isLord(x) && facAdv(G.player) !== x; })[0], out = [], st = window.setTimeout;
+      window.setTimeout = function (fn, t) { if (t >= 1000) out.push(t); return st(fn, t); }; function w() { return new Promise(function (r) { st(r, 260); }); }      // v0.41: 초상을 푼 뒤에 뜬다
+      talk(o, "가", ""); await w(); talk(o, "가나다라마바사아자차카타파하가나다라마바사", "결과 한 줄 — 열두 자쯤"); await w(); talk(o, "하".repeat(90), "결".repeat(40)); await w();
       window.setTimeout = st; talkHide(); return { out: out, role: roleOf(o), n: o.n }; })()''')
     ok(ms['out'][0] == 2600 and 2600 < ms['out'][1] < 5200 and ms['out'][2] == 5200 and ms['role'] == '', '뜨는 시간은 말의 길이에 따라 2.6~5.2초 %s — 여느 무장은 딱지 없음' % ms['out'])
     # 1-4. 이어서 하기: 불러온 판에서도 군사가 한마디
@@ -190,8 +190,8 @@ def steps(pg):
     cp = pg.evaluate('''((id) => { var b = G.bases[id], o = G.officers.filter(function (x) { return x.f >= 0 && x.f !== G.player && x.st === "active" && x.unit === null && !isLord(x) && facBases(x.f).length >= 1; })[0];
       captureOfficer(o, G.player, b); refreshSheet(); return { id: o.id, n: o.n, f: G.factions[o.f].name }; })''', bid)
     pg.wait_for_timeout(200)
-    cmd(pg, 'captive'); pg.wait_for_timeout(200)
-    tapsel(pg, '#modal [data-a=rel][data-v="%d"]' % cp['id']); pg.wait_for_timeout(400)
+    cmd(pg, 'recruit'); pg.wait_for_timeout(300)                          # v0.41: 포로는 등용 창에서 고른다 → [해방] → 한 번 더 묻는다
+    tapsel(pg, '#modal [data-a=t][data-v="%d"]' % cp['id']); pg.wait_for_timeout(400); tapsel(pg, '#modal [data-a=cprel]'); pg.wait_for_timeout(400); tapsel(pg, '#modal [data-a=yes]'); pg.wait_for_timeout(500)
     t = tk(pg); ls = lines(pg, cp['n'], 'released'); st = pg.evaluate('(id) => [off(id).st, G.bases[off(id).loc].owner === off(id).f]', cp['id'])
     ok(t['on'] and t['who'] == cp['n'] and t['say'] in ls and t['sub'].endswith('풀어 주었습니다') and cp['n'] in t['sub'] and st == ['active', True], '포로 해방: 풀려나는 무장(%s군 %s)이 답한다 ["%s" / %s]' % (cp['f'], cp['n'], t['say'], t['sub']))
     pg.evaluate('if (MODAL) closeDialog()'); pg.wait_for_timeout(200)

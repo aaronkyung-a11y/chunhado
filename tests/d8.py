@@ -4,6 +4,17 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OLD = 'file://' + os.path.join(ROOT, '..', sys.argv[1] if len(sys.argv) > 1 else 'chunhado-v0.3-offline.html')
 NEW = 'file://' + os.path.join(ROOT, '..', 'dist', 'offline.html')
+# v0.41: 옛 판의 한 파일짜리(chunhado-vX-offline.html)가 없으면, 간직해 둔 스냅샷 versions/chunhado-vX.html 을 http 로 연다(저장소를 함께 쓰도록 새 판도 같은 주소에서). three.min.js 는 가진 것으로 대신 준다
+HTTP = None
+if not os.path.exists(OLD[7:]):
+    import re, threading, http.server, functools
+    _v = re.search(r'chunhado-v([0-9.]+)-offline', OLD).group(1); _snap = os.path.join(ROOT, '..', 'versions', 'chunhado-v%s.html' % _v)
+    if not os.path.exists(_snap): print('NO SNAPSHOT', _v); sys.exit(77)
+    class _H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    HTTP = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_H, directory=os.path.join(ROOT, '..')))
+    threading.Thread(target=HTTP.serve_forever, daemon=True).start()
+    OLD = 'http://127.0.0.1:%d/versions/chunhado-v%s.html' % (HTTP.server_port, _v); NEW = 'http://127.0.0.1:%d/dist/offline.html' % HTTP.server_port
 errors = []
 STATE = '''() => ({ date: dateStr(), units: G.units.length, off: G.officers.length, ver: G.ver, key: SAVE_KEY, len: (localStorage.getItem(SAVE_KEY) || '').length,
   mine: facUnits(G.player).map(function (u) { return [u.c, u.r, u.dest, u.troops]; }), gold: facBases(G.player)[0].gold,
@@ -13,6 +24,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     cxt = br.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1, is_mobile=True, has_touch=True, locale='ko-KR')
     pg = cxt.new_page()
+    if HTTP: pg.route('**/three.min.js', lambda r: r.fulfill(path=os.path.join(ROOT, '..', 'vendor', 'package', 'build', 'three.min.js'), content_type='application/javascript'))
     pg.on('console', lambda m: errors.append(m.type + ': ' + m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
     pg.goto(OLD); pg.wait_for_function('window.R3 && R3.ready', timeout=60000); pg.wait_for_timeout(500)
@@ -47,6 +59,6 @@ with sync_playwright() as p:
     print('  log tail', pg.evaluate('G.log.slice(-7).map(function (e) { return e.d + " " + e.t; })'))
     print('save again + reload', pg.evaluate('''() => { var ok = saveGame(), a = serialize(); loadGame(); return [ok, a === serialize()]; }'''))
     br.close()
-errs = [e for e in errors if 'ERR_FILE_NOT_FOUND' not in e and 'ERR_FAILED' not in e]
+errs = [e for e in errors if 'ERR_FILE_NOT_FOUND' not in e and 'ERR_FAILED' not in e and not (HTTP and '404' in e)]      # 스냅샷이 찾는 옛 그림 · 소리 묶음은 여기 없다(404)
 print('ERRORS', errs[:6])
 sys.exit(1 if errs else 0)      # v0.9.1: 오류가 있으면 종료 코드로도 알린다(그 전에는 늘 0 이었다)

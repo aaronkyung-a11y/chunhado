@@ -87,7 +87,7 @@ def steps(pg):
     pg.wait_for_timeout(800)
     m = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, loop: BGM.el && BGM.el.loop, t: BGM.el ? BGM.el.currentTime : -1 })')
     if HAS_BGM:
-        check('게임 시작: 평시 음악(field1 또는 field2)', m['mode'] == 'file' and m['name'] == 'field' and m['file'] in ('field1', 'field2') and m['loop'] is False, m)
+        check('게임 시작: 평시 음악(field1 또는 field2)', m['mode'] == 'file' and m['name'].startswith('field') and (m['file'] in ('field1', 'field2') or m['file'].startswith('z_')) and m['loop'] is False, m)
         first = m['file']
         pg.evaluate('() => { BGM.el.currentTime = BGM.el.duration - 0.6; }'); pg.wait_for_timeout(2200)
         m2 = pg.evaluate('() => ({ mode: BGM.mode, file: BGM.file, name: BGM.name, t: BGM.el.currentTime, paused: BGM.el.paused })')
@@ -191,7 +191,7 @@ def steps(pg):
     t1 = pg.evaluate('''() => { UI.battleTurn = undefined; var a = bgmForState();        // 남의 부대가 내 부대 바로 옆 → 긴장
       S.foe.forEach(function (id) { var u = UMAP[id]; if (u) removeUnit(u); }); syncScene(); var b = bgmForState();
       return [a, b]; }''')
-    check('싸움이 없고 적 부대가 가까우면 긴장, 없으면 평시', t1 == ['tense', 'field'], t1)
+    check('싸움이 없고 적 부대가 가까우면 긴장, 없으면 평시', t1[0] == 'tense' and t1[1].startswith('field'), t1)
     pg.evaluate("() => { playBgm('tense'); }"); pg.wait_for_timeout(1800)
     if HAS_BGM:
         try: pg.wait_for_function("BGM.mode === 'file'", timeout=6000)      # 곡을 처음 읽는 데 걸리는 시간은 기기 사정에 달렸다(v0.12: 정해진 1.8초 대신 읽힐 때까지)
@@ -223,7 +223,7 @@ def steps(pg):
     except Exception: pass
     pg.wait_for_timeout(300)
     on = pg.evaluate('() => ({ mode: BGM.mode, name: BGM.name, paused: BGM.el ? BGM.el.paused : null })')
-    check('다시 켜면 지금 장면의 음악', on['name'] == 'field' and on['mode'] in ('file', 'syn'), on)
+    check('다시 켜면 지금 장면의 음악', on['name'].startswith('field') and on['mode'] in ('file', 'syn'), on)
     tap(pg, '#btnMenu', 0, 400)
     mt = pg.evaluate('''() => (document.querySelector('#modal [data-a=mus]') || {}).innerText || ""''')
     check('메뉴의 음악 단추가 지금 나오는 것이 연주곡인지 만든 음악인지 알려 줌', ('연주곡' in mt) if HAS_BGM else ('만든 음악' in mt), mt)

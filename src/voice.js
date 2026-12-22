@@ -1,4 +1,5 @@
 /* 삼국지 천하도 — 중국어 음성(v0.13)
+   v0.41(88): 갈래 일곱과 이름난 무장의 대사가 voice/voice41.json 으로 더해진다(voiceMore)
    소리: src/voicedata.js 의 VOICE_DATA — '<갈래>_<상황>_<1|2>' → mp3(base64) 120개. VOICE_TEXT 는 그 대사 [中文, 뜻].
    갈래 다섯: 맹장 brave · 지장 sage · 군주 lord · 무장 gen · 여장 lady (voiceKind 가 무장마다 고른다)
    상황 열둘: 출진 deploy · 공격 attack · 전법 tactic · 대성공 great · 실패·피격 hurt · 적 부대 궤멸 rout · 거점 함락 fall · 퇴각 retreat
@@ -17,14 +18,47 @@ var VOICE_LADY = { '초선': 1, '축융': 1, '대교': 1, '소교': 1, '여령�
 var VOICE_PRI = { fall: 5, duel: 5, join: 4, rout: 4, great: 4, tactic: 3, ploy: 3, retreat: 3, deploy: 2, order: 2, attack: 2, hurt: 1 };
 /* 대화창의 말 갈래(SAY 의 열쇠) → 음성의 상황. 여기 없는 말에는 음성이 붙지 않는다 */
 var VOICE_KEY = { deploy: 'deploy', joined: 'join', draft: 'order', patrol: 'order', train: 'order', produce: 'order', develop: 'order', merge: 'order', move: 'order', trans: 'order', advisor: 'order', trade: 'order', corps: 'order', cdev: 'order', carm: 'order', catk: 'order', csup: 'order', envoy: 'order' };
+/* v0.41(88) 새 음성: 갈래 일곱(노장 elder · 젊은 무장 youth · 모사 wily · 젊은 책사 young · 폭군 tyrant · 부인 dame · 남만 wild)과 이름난 무장의 제 대사('@이름_상황').
+   voice/voice41.json = { D: { 이름: mp3(base64) }, T: { 이름: [中文, 뜻] } }. 판이 열린 뒤 한 번 받는다 */
+var VOICE_MORE = { st: 0, url: 'voice/voice41.json' };
+var VOICE_BASE = { elder: 'gen', youth: 'gen', wily: 'sage', young: 'sage', tyrant: 'lord', dame: 'lady', wild: 'brave' };      // 새 묶음을 받기 전에 대신 쓰는 갈래
+var VOICE_WILY = { '가후': 1, '이유': 1, '사마의': 1, '정욱': 1, '법정': 1, '종회': 1, '허유': 1, '곽도': 1, '봉기': 1, '화흠': 1, '제갈각': 1, '사마소': 1, '손준': 1, '황호': 1, '만총': 1, '장송': 1 };
+var VOICE_TYRANT = { '동탁': 1, '원술': 1, '이각': 1, '곽사': 1, '장각': 1, '엄백호': 1, '조상': 1, '공손연': 1, '손호': 1, '하진': 1, '번조': 1, '장제': 1 };
+var VOICE_WILD = { '맹획': 1, '올돌골': 1, '맹우': 1, '타사대왕': 1, '목록대왕': 1, '대래동주': 1, '망아장': 1, '동도나': 1, '아회남': 1, '금환삼결': 1, '사마가': 1, '옹개': 1, '고정': 1, '악환': 1 };
+function voiceMore() {
+  if (VOICE_MORE.st || typeof fetch === 'undefined' || !/^http/.test(location.protocol)) return;
+  VOICE_MORE.st = 1;
+  fetch(VOICE_MORE.url).then(function (r) { if (!r.ok) throw new Error('voice ' + r.status); return r.json(); }).then(function (o) {
+    var k; for (k in o.D) VOICE_DATA[k] = o.D[k]; for (k in o.T) VOICE_TEXT[k] = o.T[k]; VOICE_MORE.st = 2;
+  }).catch(function () { VOICE_MORE.st = 3; });
+}
 function voiceKind(o) {
+  var k = voiceKind0(o), age = typeof ageOf === 'function' && o.by ? ageOf(o) : 0;
+  if (k === 'lady') return o.war < 60 ? 'dame' : 'lady';
+  if (VOICE_WILD[o.n]) return 'wild';
+  if (VOICE_TYRANT[o.n]) return 'tyrant';
+  if (k === 'brave' || k === 'gen') return age >= 55 ? 'elder' : (k === 'gen' && age && age <= 24 ? 'youth' : k);
+  if (VOICE_WILY[o.n]) return 'wily';
+  if (k === 'sage') return age && age <= 30 ? 'young' : k;
+  return k;
+}
+/* 그 무장이 그 상황에 할 말의 이름: 제 대사(네 번에 세 번) → 갈래의 두 줄을 번갈아 → 새 묶음이 아직 없으면 본래 갈래 */
+function voiceName(o, sit) {
+  var own = '@' + o.n + '_' + sit; if (VOICE_DATA[own] && Math.random() < 0.75) return own;
+  var kind = voiceKind(o); if (!VOICE_DATA[kind + '_' + sit + '_1']) kind = VOICE_BASE[kind] || kind;
+  var key = kind + '_' + sit, n = VOICE.alt[key] = VOICE.alt[key] ? 3 - VOICE.alt[key] : 1 + Math.floor(Math.random() * 2);
+  return key + '_' + n;
+}
+function voiceKind0(o) {
   if (VOICE_LADY[o.n] || VOICE_WOMEN[o.n] || /^gf\d/.test(o.por || '')) return 'lady';
   if (o.war >= 88 && o.int < 72) return 'brave';             // 여포 · 장비 · 손책 같은 이는 군주여도 맹장의 목소리
   if (isLord(o)) return 'lord';
   if (o.war < 70 && o.int >= o.war) return 'sage';           // 싸움보다 머리를 쓰는 이
   return 'gen';
 }
-function voiceOn() { return UI.voice !== false && !!UI.sound && typeof VOICE_DATA !== 'undefined' && !!AC; }
+function voiceOn() {
+  if (UI.voice !== false && UI.sound && G) voiceMore();                 // v0.41(88): 판이 열려 있고 음성을 켜 두었을 때만 받는다
+  return UI.voice !== false && !!UI.sound && typeof VOICE_DATA !== 'undefined' && !!AC; }
 function voiceBuf(name, cb) {
   var b = VOICE.buf[name]; if (b) { cb(b); return; }
   var d = VOICE_DATA[name]; if (!d) return;
@@ -56,7 +90,7 @@ function voiceSay(o, sit, opt) {
   if (!o || !VOICE_PRI[sit] || !voiceOn()) return false;
   opt = opt || {};
   if (opt.p !== undefined && Math.random() >= opt.p) return false;
-  var now = performance.now(), pri = VOICE_PRI[sit], cur = VOICE.cur, delay = opt.delay || 0, kind = voiceKind(o), key = kind + '_' + sit;
+  var now = performance.now(), pri = VOICE_PRI[sit], cur = VOICE.cur, delay = opt.delay || 0;
   if (now - (VOICE.last[o.id + ':' + sit] || 0) < 1200) return false;            // 같은 이의 같은 말이 겹쳐 불렸다
   if (cur && now + delay < cur.end) {                                              // 다른 말이 나오는 중
     if (pri <= cur.pri) return false;
@@ -66,7 +100,7 @@ function voiceSay(o, sit, opt) {
   }
   try {
     if (AC.state === 'suspended') AC.resume();
-    var n = VOICE.alt[key] = VOICE.alt[key] ? 3 - VOICE.alt[key] : 1 + Math.floor(Math.random() * 2), name = key + '_' + n;
+    var name = voiceName(o, sit);
     if (!VOICE_DATA[name]) return false;
     var tok = ++VOICE.tok, slot = VOICE.cur = { pri: pri, end: now + delay + 1600, name: name, s: null, g: null };
     VOICE.last[o.id + ':' + sit] = now;

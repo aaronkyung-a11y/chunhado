@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.40.2';
+var GAME_VERSION = 'v0.41';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -49,6 +49,9 @@ var TERR_K = { cover: 0.85, forestShot: 0.85, riverDef: 1.2, riverAtk: 0.7, cavP
 
 /* v0.30 관직: 공적 RANK_STEP 마다 한 품계, 품계마다 지휘 한도 +RANK_CAP(0.29 까지의 '공적 400마다 +500, 6000까지'와 같은 값). 군주는 관직이 아니라 작위(TITLES — [도시 수 이상, 이름], 표시뿐) */
 var RANKS = ['무관', '사마', '도위', '교위', '중랑장', '비장군', '편장군', '아문장군', '정로장군', '진군장군', '전장군', '거기장군', '대장군'];
+/* v0.41(80) "문관은 공적 올라기가 어려워보이는데": 싸움은 칠 때마다 공적이 오르는데, 내정은 일을 맡는 순간 한 번뿐이었다(공사 · 연구에 묶여 있는 동안은 0).
+   job 공사 · 연구에 묶여 있는 턴마다 · gov 태수(자동으로 다스리는 사람도) · adv 군사 · corps 군단장 — 달마다 · civ 문관이 내정 · 외교 · 탐색으로 얻는 공적의 배수 */
+var MERIT_K = { job: 8, gov: 15, adv: 30, corps: 30, civ: 1.25 };
 var RANK_STEP = 400, RANK_CAP = 500;
 /* v0.36 관직(50): 두 줄기 — 무관(RANKS) · 문관(RANKS_CIV). RANK_FREE 품계까지는 공적만 차면 저절로 오르고(자리 수 없음), 그 위는 임명한다.
    RANK_SEATS = 품계마다 줄기마다의 자리 수(0 = 제한 없음) · RANK_BONUS = 그 품계의 능력 덤(무관은 통솔 · 무력, 문관은 지력 · 정치 — 능력값에 그대로 더하고 뺀다, 보물과 같다)
@@ -96,7 +99,7 @@ var DIFF_ORDER = ['easy', 'normal', 'hard'];
    + 논객 talker + 대상이 내 군주와 인연이면 bond.  0~max%.  충성이 wall 이상이거나 제 주군과 인연이 있으면 0.
    이 성공률은 '그 달에 응할 확률'이다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번만 권할 수 있다.
    up = 거절한 무장의 충성이 오르는 폭, tighten = 무장이 떠났을 때 그 세력에 남은 무장들의 충성이 오르는 폭(주군의 단속) */
-var POACH = { base: 11, cha: 0.5, pol: 0.2, lord: 0.25, loy0: 70, loyK: 2.8, talker: 20, bond: 30, max: 75, wall: 95, up: 3, tighten: 2 };
+var POACH = { low41: 60, base: 11, cha: 0.5, pol: 0.2, lord: 0.25, loy0: 70, loyK: 2.8, talker: 20, bond: 30, max: 75, wall: 95, up: 3, tighten: 2 };
 /* v0.21 재야 · 포로의 등용(0.20 까지: base 35 · cha 0.7 · max 95 · cap 15 · 턴마다 다시 권할 수 있었다). cap = 포로라서 깎이는 값, capLoy = 옛 주군에 대한 충성(60 넘는 만큼)의 몫 */
 var RECRUIT = { base: 24, cha: 0.6, pol: 0.2, lord: 0.4, cap: 6, capLoy: 0.8, min: 3, max: 88 };
 /* AI 가 다른 세력의 무장에게 권하는 빈도: 턴마다 tryPct% 의 확률로 한 번, 성공률이 min% 이상인 대상에게만.
@@ -110,7 +113,8 @@ var POACH_AI = { tryPct: 25, min: 12, spare: 4 };
    v0.10.1: 전에는 '군사 지력 + (군사 지력 − 상대 지력) × k' 라 상대보다 똑똑한 만큼이 더해져 웬만한 군사는 90~100% 였다. 이제 지력이 곧 적중률이다 */
 /* 군사의 헌책(v0.11): seeK = 어려운 일(d > 지력)을 놓칠 확률 = (d − 지력) × seeK % · noise = 순위에 섞이는 잡음의 폭(× (100 − 지력) ÷ 50)
    detail · some = 말이 자세해지는 지력의 문턱 · keep = 한 번 한 말을 맨 앞에 다시 세우지 않는 턴 수 · urgent = 그래도 되풀이하는 무게 */
-var COUNSEL = { seeK: 2.5, noise: 28, detail: 80, some: 65, keep: 2, urgent: 70, poachMin: 20 };      // poachMin: 이웃 세력의 무장은 성공률이 이만큼은 되어야 먼저 권한다(낮은 확률의 '응할 것'은 거의 헛짚은 것이다)
+var COUNSEL = { seeK: 2.5, noise: 28, detail: 80, some: 65, keep: 2, urgent: 70, poachMin: 20, deep: 90, sharp: 95 };      // deep(v0.41 — 83): 이 지력부터 형세 · 앞일 · 여러 수를 말한다 · sharp: 적의 규모까지 짚는다
+//      // poachMin: 이웃 세력의 무장은 성공률이 이만큼은 되어야 먼저 권한다(낮은 확률의 '응할 것'은 거의 헛짚은 것이다)
 var ADVISE = { k: 0.5, min: 50 };
 /* 군단(v0.10): 방침 넷, 군단 수의 한도, 군단의 행동력(턴마다 base + 도시 × city + 군단장 매력 ÷ 5, max 까지) */
 var CORPS_MAX = 6;
@@ -133,6 +137,8 @@ var FARM_INC = [0, 1800, 3000, 4400];
 var LV_MUL = [0, 1.0, 1.3, 1.6];
 var BASE_GOLD = { L: 700, M: 520, S: 360 };
 var BASE_FOOD = { L: 4000, M: 2900, S: 2000 };
+var FOOD_K = { per: 20, save: 40 };      // v0.41: 열흘에 먹는 병량 = 병력 ÷ per(둔전이 있으면 ÷ save) — 셈은 core.js 의 foodPer 한 곳에서만 한다
+var DEPUTY_K = 0.5;                      // v0.41(82): 부대의 공격 · 방어에서 '부대에서 가장 높은 사람'의 몫(나머지는 주장). 0.40 까지 0.3
 var DEPLOY_FOOD = [9, 18, 27, 36];      // 출진할 때 고르는 군량(턴 수): 90 · 180 · 270 · 360일분(v0.11 — 전에는 60~240일분)
 var COST = { draft: 200, patrol: 60, produce: 200, ram: 400, ramInv: 200, reward: 60, merge: 100 };   // merge 는 레벨마다
 /* 시설 */
@@ -346,13 +352,18 @@ var TECH_K = { xbow: 1.10, rep: 35, repMul: 0.5, armor: 0.90, pikeAtk: 1.10, pik
    RAM_K.baseCounter: 성이 충차 · 벽력거에 되받아치는 피해의 곱(31)
    FIRE_K(44): pass 지나가는 불 칸마다의 병력 피해 · passM 기력 · stop 불 칸에 멈췄을 때 · mp 불 칸의 이동 비용 덤 · keep 이 피해로는 이 병력 아래로 줄지 않는다
    WAR_K(43 군자금): 값 camp · tower · cheer · forage(금) / cheerM 독려의 기력 · forageK 금 1 에 병량 / campDef 진 안에서 받는 피해의 곱 · campMorale 차례마다 기력
-        towerHp 망루의 내구 · towerRange 쏘는 거리 · towerDmg 한 번의 피해 · towerMax 세력마다 · towerPath 길 찾기에서 망루 칸의 값(막힌 칸이지만 돌아갈 길이 없으면 그쪽으로 다가가 부순다) */
+        towerHp · campHp 내구 · towerRange 쏘는 거리(안의 적을 모두) · towerDmg 한 부대에 한 번의 피해 · baseGap 성에서 이만큼 떨어져야 · towerGap 제 망루끼리 · build [지력, 턴] 위에서부터 맞는 것(축성은 0) · siteHp 짓는 중의 내구(다 지었을 때의 몫) · towerPath 길 찾기에서 망루 칸의 값(막힌 칸이지만 돌아갈 길이 없으면 그쪽으로 다가가 부순다) */
 var RAM_K = { baseCounter: 0.5 };
 var FIRE_K = { pass: 100, passM: 1, stop: 200, mp: 2, keep: 100 };
-/* v0.38(54) AI 도 진 · 망루를 쓴다 — gold 출진할 때 싣는 군자금 [싣고도 성에 이만큼 남으면, 싣는 금](위에서부터 맞는 것) · campP 성을 치기 전에 진을 칠 확률(%) · campDur 성의 내구가 이 비율보다 많이 남았을 때만
-   towerP 망루를 세울 확률(턴마다) · towerNear 적 부대가 이 칸 안에 있을 때 · towerGap 제 망루와 이만큼은 떨어져서 · tidyCamp 제 부대가 곁에 없는 진을 걷는 턴 · tidyTower 적이 tidyFar 칸 안에 없는 망루를 걷는 턴 */
-var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 70, campDur: 0.4, towerP: 60, towerNear: 4, towerGap: 3, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
-var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, towerHp: 600, towerRange: 2, towerDmg: [140, 220], towerMax: 5, towerPath: 40 };
+/* v0.38(54) AI 도 진 · 망루를 쓴다 — gold 출진할 때 싣는 군자금 [싣고도 성에 이만큼 남으면, 싣는 금](위에서부터 맞는 것) · campP 지키러 나간 부대가 진을 칠 확률(%) · siteMax 이보다 오래 걸리는 공사는 벌이지 않는다(턴) · cheer 성을 칠 때 기력이 이 아래면 독려한다(v0.41) · haul 물자만 나르는 수송대의 호위 병력 · haulKeep 그때 성에 남길 병력(v0.41)
+   towerP 망루를 세울 확률(턴마다) · towerNear 적 부대가 이 칸 안에 있을 때 · tidyCamp 제 부대가 곁에 없는 진을 걷는 턴 · tidyTower 적이 tidyFar 칸 안에 없는 망루를 걷는 턴 */
+var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 70, siteMax: 1, haul: 600, haulKeep: 1500, cheer: 45, towerP: 60, towerNear: 4, tidyCamp: 3, tidyTower: 12, tidyFar: 8 };
+var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, campHp: 400, towerHp: 600, towerRange: 2, towerDmg: [140, 220], baseGap: 3, towerGap: 4, build: [[90, 0], [75, 1], [60, 2], [0, 3]], siteHp: 0.4, towerPath: 40 };
+/* v0.41(88) 주(州): 도시 → 주. 관문은 가장 가까운 도시의 것을 따른다(zhouAt). 옛 열세 주 가운데 지도에 있는 열둘 + 익주에서 남중을 떼었다 */
+var ZHOU = { si: '사예', yu: '예주', yan: '연주', ji: '기주', you: '유주', bing: '병주', qing: '청주', xu: '서주', liang: '양주(涼)', yi: '익주', nan: '남중', jing: '형주', yang: '양주(揚)' };
+var ZHOU_OF = { '낙양': 'si', '장안': 'si', '홍농': 'si', '허창': 'yu', '여남': 'yu', '진류': 'yan', '복양': 'yan', '업': 'ji', '남피': 'ji', '계': 'you', '북평': 'you', '양평': 'you', '진양': 'bing',
+  '북해': 'qing', '평원': 'qing', '하비': 'xu', '소패': 'xu', '안정': 'liang', '천수': 'liang', '무위': 'liang', '한중': 'yi', '자동': 'yi', '강주': 'yi', '영안': 'yi', '성도': 'yi', '건녕': 'nan', '운남': 'nan',
+  '상용': 'jing', '완': 'jing', '신야': 'jing', '양양': 'jing', '강릉': 'jing', '강하': 'jing', '장사': 'jing', '무릉': 'jing', '계양': 'jing', '영릉': 'jing', '수춘': 'yang', '여강': 'yang', '건업': 'yang', '오': 'yang', '회계': 'yang', '시상': 'yang' };
 var SEASONS = ['봄', '여름', '가을', '겨울'];
 var WIND_TO = ['동', '서', '북동', '북서', '남동', '남서'];
 var WIND_NAME = ['서풍', '동풍', '남서풍', '남동풍', '북서풍', '북동풍'];

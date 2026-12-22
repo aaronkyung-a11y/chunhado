@@ -41,9 +41,9 @@ def steps(pg):
     # ---------- ② 아래에 더 있을 때 ----------
     print('② 큰 화살표')
     pg.evaluate('showHelp()'); pg.wait_for_timeout(1000)
-    mh = pg.evaluate('''() => { var h = document.querySelector('#modal .dlg-b > .morehint'), i = h.querySelector('i'), r = i.getBoundingClientRect(), cs = getComputedStyle(i), b = document.querySelector('#modal .dlg-b').getBoundingClientRect();
+    mh = pg.evaluate('''() => { var h = document.querySelector('#modal .dlg > .morehint'), i = h.querySelector('i'), r = i.getBoundingClientRect(), cs = getComputedStyle(i), b = document.querySelector('#modal .dlg-b').getBoundingClientRect();
       return { on: h.classList.contains('on'), w: Math.round(r.width), h: Math.round(r.height), fs: cs.fontSize, round: cs.borderRadius, mid: Math.round(r.left + r.width / 2 - b.left - b.width / 2), arrow: getComputedStyle(i, '::before').borderBottomWidth, top0: document.querySelector('#modal .dlg-b').scrollTop }; }''')
-    ok(mh['on'] and mh['w'] >= 44 and mh['h'] >= 44 and mh['fs'] == '0px' and mh['round'] == '50%' and abs(mh['mid']) <= 2 and mh['arrow'] == '4px', '글 대신 둥근 큰 화살표(%d × %d · 가운데 · 글씨는 숨김) %s' % (mh['w'], mh['h'], mh))
+    ok(mh['on'] and mh['w'] >= 70 and mh['h'] >= 20 and mh['fs'] == '0px' and abs(mh['mid']) <= 2 and mh['arrow'] in ('2px', '2.6px'), '글 대신 화살표(v0.41: 창 아래의 얇은 띠) (%d × %d · 가운데 · 글씨는 숨김) %s' % (mh['w'], mh['h'], mh))
     B.shot(pg, 'b1_more', 100)
     cb = pg.evaluate('(() => { var r = document.querySelector("#modal .morehint i").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()')
     pg.touchscreen.tap(cb[0], cb[1]); pg.wait_for_timeout(900)

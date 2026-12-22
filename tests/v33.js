@@ -60,7 +60,7 @@ console.log('B 영상 파일');
   ok(sizes.every(s => s > 600000 && s < 4500000) && tot < 60e6, `크기 ${(Math.min(...sizes) / 1e6).toFixed(2)} ~ ${(Math.max(...sizes) / 1e6).toFixed(2)}MB · 모두 ${(tot / 1e6).toFixed(1)}MB`);
   ok(names.every(n => !fs.existsSync(path.join(VID, n + '.webm'))), '긴 영상은 mp4 만 둔다(webm 없음 — 못 트는 브라우저는 예전 영상)');
   const old = ['title', 'opening', 'win', 'lose'];
-  ok(old.every(n => fs.existsSync(path.join(VID, n + '.mp4')) && fs.existsSync(path.join(VID, n + '.webm'))) && fs.readdirSync(VID).length === 16 + 8, `예전 네 편(mp4 · webm)은 그대로 — video/ 에 모두 ${fs.readdirSync(VID).length}개`);
+  ok(old.every(n => fs.existsSync(path.join(VID, n + '.mp4')) && fs.existsSync(path.join(VID, n + '.webm'))) && fs.readdirSync(VID).length === 16 + 8 + 1, `예전 네 편(mp4 · webm)은 그대로 — video/ 에 모두 ${fs.readdirSync(VID).length}개`);
   const head = names.map(n => { const b = Buffer.alloc(4096), fd = fs.openSync(path.join(VID, n + '.mp4'), 'r'); fs.readSync(fd, b, 0, 4096, 0); fs.closeSync(fd); return b.indexOf('moov') >= 0 && (b.indexOf('mdat') < 0 || b.indexOf('moov') < b.indexOf('mdat')); });
   ok(head.every(x => x), '받으면서 바로 튼다(faststart — moov 가 앞에 있다)');
 }
@@ -71,7 +71,8 @@ console.log('C 음악 파일');
   const T = m ? vm.runInNewContext('(' + m[1] + ')') : {}, all = [].concat(...Object.keys(T).map(k => T[k]));
   ok(m && T.field.length === 5 && T.tense.length === 2 && T.battle.length === 4 && T.duel.join() === 'duel' && T.siege.join() === 'siege' && T.title.join() === 'title' && T.victory.join() === 'victory' && T.defeat.join() === 'defeat',
     `곡 목록: 평시 ${T.field} / 긴장 ${T.tense} / 전투 ${T.battle} / 일기토 ${T.duel} / 공성 ${T.siege}`);
-  ok(all.length === 16 && new Set(all).size === 16 && all.every(n => fs.existsSync(path.join(BGMD, n + '.mp3'))) && fs.readdirSync(BGMD).filter(f => /\.mp3$/.test(f)).length === 16, '목록의 열여섯 곡이 모두 bgm/ 에 있고 남는 파일이 없다');
+  const zs = [...new Set((src.match(/^var BGM_Z = \{[\s\S]*?\};/m) || [''])[0].match(/(\w+): \[/g).map(x => 'z_' + x.split(':')[0]))];      // v0.41: 주마다의 곡
+  ok(all.length === 16 && new Set(all).size === 16 && zs.length === 13 && all.concat(zs).every(n => fs.existsSync(path.join(BGMD, n + '.mp3'))) && fs.readdirSync(BGMD).filter(f => /\.mp3$/.test(f)).length === 29, '목록의 열여섯 곡 + 주마다의 열세 곡이 모두 bgm/ 에 있고 남는 파일이 없다');
   const neu = ['field3', 'field4', 'field5', 'tense2', 'battle3', 'battle4', 'duel', 'siege'], ps = neu.map(n => probe(path.join(BGMD, n + '.mp3')));
   ok(ps.every(p => p && p.a && p.a.codec_name === 'mp3' && p.dur > 120 && p.dur < 152 && p.size > 1.5e6 && p.size < 2.2e6), `새 여덟 곡: mp3 · ${Math.min(...ps.map(p => p.dur)).toFixed(0)} ~ ${Math.max(...ps.map(p => p.dur)).toFixed(0)}초 · ${(Math.min(...ps.map(p => p.size)) / 1e6).toFixed(2)} ~ ${(Math.max(...ps.map(p => p.size)) / 1e6).toFixed(2)}MB`);
   const ui = fs.readFileSync(path.join(root, 'ui_panels.js'), 'utf8'), du = fs.readFileSync(path.join(root, 'duel.js'), 'utf8');
@@ -83,7 +84,7 @@ console.log('D 서비스 워커 — 처음 틀 때 받아 두기');
 {
   const sw = fs.readFileSync(path.join(base, 'pwa', 'sw.js'), 'utf8'), m = /function keepWhole\(e, c, url, r, type\) \{[\s\S]*?\n\}/.exec(sw);
   ok(!!m && /media\(req, BGM, 'audio\/mpeg', e\)/.test(sw) && /'video\/mp4', e\)/.test(sw), '음악 · 영상의 답을 keepWhole 에 넘긴다');
-  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', /.test(sw) && /var VIDEO_FILES = \['title', 'opening', 'win', 'lose'\]/.test(sw), '미리 받아 두는 영상은 전과 같다(옛 네 편 — 긴 영상은 처음 틀 때) · 음악은 옛 여덟 곡이 앞(v0.34 부터 16곡을 모두 미리 받는다 — tests/v34.js)');
+  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', /.test(sw) && /var VIDEO_FILES = \['aaronk', 'title', 'opening', 'win', 'lose'\]/.test(sw), '미리 받아 두는 영상은 전과 같다(옛 네 편 — 긴 영상은 처음 틀 때) · 음악은 옛 여덟 곡이 앞(v0.34 부터 16곡을 모두 미리 받는다 — tests/v34.js)');
   const run1 = (status, cr, len, bodyLen) => new Promise(res => {
     const puts = [], jobs = [];
     class Resp { constructor(buf, init) { this.buf = buf; this.status = init.status; this.h = init.headers || {}; } }

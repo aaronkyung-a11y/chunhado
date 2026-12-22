@@ -127,31 +127,19 @@ console.log('D AI 의 군자금');
   ok(d.def && d.def[0] === 700 && d.gar && d.gar[0] === 0, `지키러 나가는 부대도 싣고, 주둔하러 옮기는 부대는 싣지 않는다 ${JSON.stringify([d.def, d.gar])}`);
 }
 
-console.log('E 성 앞의 진');
+console.log('E 성 앞(v0.41: 진은 치지 못한다 — 기력이 떨어지면 독려한다)');
 {
   const e = run(mk(), PRE + `
     var out = {}; B0.troops = 6000; B0.dur = B0.maxDur; B0.order = 90;
     function spot() { return nbrs(B0.c, B0.r).filter(function (n) { var k = K(n[0], n[1]), t = terr(n[0], n[1]); return !UAT[k] && BAT[k] === undefined && !PAT[k] && !WAT[k] && t !== 'm' && t !== 's' && t !== 'x' && t !== 'w'; })[0]; }
-    function siege(gold, p, fix) { G.works = []; reindex(); var s = spot(), u = mkU(FOE, 'spear', s[0], s[1], 6000, gold); u.ai = { mode: 'attack', target: B0.id }; AI_WAR.campP = p; B0.troops = 6000; B0.dur = B0.maxDur; if (fix) fix(u);
-      var d0 = B0.dur, t0 = B0.troops; aiUnitAct(u); var r = { camp: works(FOE, 'camp'), at: G.works[0] ? [G.works[0].c === u.c && G.works[0].r === u.r, G.works[0].f === FOE] : null, gold: u.gold, done: u.done, hit: B0.dur < d0 || B0.troops < t0, flag: u.ai.camp || 0 };
-      u.done = false; d0 = B0.dur; t0 = B0.troops; aiUnitAct(u); r.next = { camp: works(FOE, 'camp'), hit: B0.dur < d0 || B0.troops < t0, gold: u.gold, alive: !!UMAP[u.id] };
+    function siege(gold, mor, fix) { G.works = []; reindex(); var s = spot(), u = mkU(FOE, 'spear', s[0], s[1], 6000, gold); u.ai = { mode: 'attack', target: B0.id }; u.morale = mor; B0.troops = 6000; B0.dur = B0.maxDur; if (fix) fix(u);
+      var d0 = B0.dur, t0 = B0.troops, err = warErr(u, 'camp'); aiUnitAct(u); var r = { err: err, camp: works(FOE, 'camp'), gold: UMAP[u.id] ? u.gold : -1, hit: B0.dur < d0 || B0.troops < t0 };
       if (UMAP[u.id]) { u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); } return r; }
-    out.a = siege(700, 100);                                           // 진을 친다 → 다음 턴에 친다
-    out.b = siege(700, 0);                                             // 주사위가 아니라고 하면 바로 친다(그 뒤로도 치지 않는다)
-    out.c = siege(200, 100);                                           // 금이 모자란다
-    out.d = siege(700, 100, function (u) { B0.dur = Math.floor(B0.maxDur * 0.3); });      // 곧 떨어질 성
-    out.e = siege(700, 100, function (u) { B0.troops = 500; });                            // 수비가 거의 없는 성
-    out.f = siege(700, 100, function (u) { u.corps = 1; });                                // 군단의 부대
-    var s2 = spot(), u2 = mkU(FOE, 'spear', s2[0], s2[1], 6000, 700); u2.ai = { mode: 'attack', target: B0.id }; workAdd('camp', FOE, u2.c, u2.r); out.g = [aiCampSiege(u2, B0), u2.gold];      // 이미 제 진 안
-    out.def = [WAR_K.campDef, WAR_K.campMorale];
+    out.a = siege(700, 30); out.b = siege(700, 80); out.c = siege(50, 30); out.f = siege(700, 30, function (u) { u.corps = 1; }); out.K = [WAR_K.cheer, AI_WAR.cheer, B0.n];
     return out;`);
-  ok(e.a.camp === 1 && e.a.at && e.a.at[0] && e.a.at[1] && e.a.gold === 400 && e.a.done && !e.a.hit && e.a.flag === 1, `성 앞에 이르면 먼저 진을 친다(금 −300 · 그 턴은 치지 않는다) ${JSON.stringify(e.a)}`);
-  ok(e.a.next.camp === 1 && e.a.next.hit && e.a.next.gold === 400, '다음 턴에는 성을 친다 — 진은 한 번만');
-  ok(e.b.camp === 0 && e.b.hit && e.b.flag === 1 && e.b.next.camp === 0 && e.b.next.hit, '치지 않기로 정해지면(확률) 바로 성을 치고, 그 출진에서는 다시 따지지 않는다');
-  ok(e.c.camp === 0 && e.c.hit, '금이 300 에 못 미치면 치지 않는다');
-  ok(e.d.camp === 0 && e.d.hit && e.e.camp === 0, `곧 떨어질 성(내구 30%)이나 수비가 800 에 못 미치는 성 앞에서는 치지 않는다`);
-  ok(e.f.camp === 0, '내 군단의 부대는 진을 치지 않는다');
-  ok(e.g[0] === false && e.g[1] === 700, '이미 제 진 안에 있으면 또 치지 않는다');
+  ok(/너무 가깝/.test(e.a.err) && e.a.err.indexOf(e.K[2]) >= 0, `성 바로 앞에는 진을 치지 못한다 — "${e.a.err}"`);
+  ok(e.a.camp === 0 && e.a.gold === 700 - e.K[0] && e.a.hit, `기력이 ${e.K[1]} 아래면 독려(금 −${e.K[0]})하고 그 턴에 바로 친다`);
+  ok(e.b.gold === 700 && e.b.hit && e.c.gold === 50 && e.c.hit && e.f.gold === 700, '기력이 넉넉하거나 금이 모자라거나 내 군단의 부대면 독려하지 않고 친다');
 }
 
 console.log('F 들판의 망루 · 진');
@@ -159,7 +147,7 @@ console.log('F 들판의 망루 · 진');
   const f = run(mk(), PRE + `
     var out = {}, F0 = field(5); AI_WAR.towerP = 100; AI_WAR.campP = 100;
     function clear() { G.units.slice().forEach(function (u) { if (hdist(u.c, u.r, F0[0], F0[1]) <= 9) { u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); } }); G.works = []; reindex(); _used = {}; }
-    function go(gold, mode, dist, fix) { clear(); var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, gold), x = dist ? mkU(ME, 'spear', F0[0] + dist, F0[1], 5000) : null; u.ai = { mode: mode, home: facBases(FOE)[0].id }; if (fix) fix(u);
+    function go(gold, mode, dist, fix) { clear(); var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, gold); off(u.off[0]).sk = '축성'; var x = dist ? mkU(ME, 'spear', F0[0] + dist, F0[1], 5000) : null; u.ai = { mode: mode, home: facBases(FOE)[0].id }; if (fix) fix(u);
       var r = aiFieldWork(u, mode), tw = worksOf(FOE, 'tower')[0], cp = worksOf(FOE, 'camp')[0];
       return { r: r, tower: tw ? [hdist(tw.c, tw.r, u.c, u.r), x ? hdist(tw.c, tw.r, x.c, x.r) < hdist(u.c, u.r, x.c, x.r) : null, tw.hp] : null, camp: cp ? [cp.c === u.c && cp.r === u.r] : null, gold: u.gold, done: u.done }; }
     out.a = go(700, 'attack', 3);                                      // 적이 3칸: 망루
@@ -171,18 +159,18 @@ console.log('F 들판의 망루 · 진');
     out.g = go(300, 'defend', 3);                                      // 적이 3칸이면 진은 아직
     out.h = go(700, 'defend', 2);                                      // 금이 되면 망루가 먼저
     out.i = go(700, 'attack', 3, function (u) { workAdd('tower', FOE, u.c - 2, u.r); });                 // 제 망루가 2칸 안에 있다 → 또 세우지 않는다
-    out.j = go(700, 'attack', 3, function (u) { for (var i = 0; i < WAR_K.towerMax; i++) workAdd('tower', FOE, 2 + i * 2, 2); });      // 이미 다섯
+    out.j = go(700, 'attack', 3, function (u) { u.off.forEach(function (id) { off(id).sk = ''; off(id).int = 30; }); });      // 오래 걸리는 공사(한 달)는 벌이지 않는다(v0.41)
     out.k = go(700, 'attack', 3, function (u) { u.corps = 1; });
     out.l = go(700, 'attack', 3, function (u) { u.done = true; });
     AI_WAR.towerP = 0; out.m = go(700, 'attack', 3);                    // 확률 0
-    out.K = [AI_WAR.towerNear, AI_WAR.towerGap, WAR_K.towerMax];
+    out.K = [AI_WAR.towerNear, WAR_K.towerGap, AI_WAR.siteMax];
     return out;`);
   ok(f.a.r && f.a.tower && f.a.tower[0] === 1 && f.a.tower[1] === true && f.a.tower[2] === 600 && f.a.gold === 300 && f.a.done, `적 부대가 3칸 앞: 옆 칸(적 쪽)에 망루를 세운다(금 −400 · 행동 끝) ${JSON.stringify(f.a)}`);
   ok(!f.b.r && !f.b.tower && !f.c.r && !f.d.r && f.b.gold === 700, `적이 ${f.K[0]}칸 밖이거나 없거나, 돌아가는 부대면 세우지 않는다`);
   ok(!f.e.r && !f.e.tower && !f.e.camp, '금 300 으로는 망루를 못 세운다 — 치러 가는 부대는 들판에 진도 치지 않는다');
   ok(f.f.r && f.f.camp && f.f.camp[0] && f.f.gold === 0 && !f.g.r, '지키러 나간 부대: 적이 2칸 안에 오면 선 자리에 진을 친다(3칸이면 아직)');
   ok(f.h.r && f.h.tower && !f.h.camp && f.h.gold === 300, '금이 되면 망루가 먼저다');
-  ok(!f.i.r && !f.j.r, `제 망루가 ${f.K[1]}칸 안에 있거나 이미 ${f.K[2]}개면 세우지 않는다`);
+  ok(!f.i.r && !f.j.r, `제 망루가 ${f.K[1]}칸 안에 있거나 짓는 데 ${f.K[2]}턴이 넘게 걸리면 세우지 않는다`);
   ok(!f.k.r && !f.l.r && !f.m.r, '내 군단의 부대 · 이미 행동을 마친 부대 · 확률 0 — 세우지 않는다');
 }
 
@@ -213,7 +201,7 @@ console.log('H 가까이에서 지으면 알린다');
   const h = run(mk(), PRE + `
     var out = {}, F0 = field(5); AI_WAR.towerP = 100; G.works = []; reindex();
     G.units.slice().forEach(function (u) { if (hdist(u.c, u.r, F0[0], F0[1]) <= 12) { u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); } });
-    var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, 700), x = mkU(ME, 'spear', F0[0] + 3, F0[1], 5000); u.ai = { mode: 'attack' };
+    var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, 700), x = mkU(ME, 'spear', F0[0] + 3, F0[1], 5000); u.ai = { mode: 'attack' }; off(u.off[0]).sk = '축성';
     EVQ.length = 0; var n0 = G.log.length; aiFieldWork(u, 'attack'); var e = EVQ.filter(function (q) { return q.t === 'work'; })[0];
     out.ev = e ? [e.f === FOE, e.kind, typeof e.c, e.n] : null; out.log = G.log.slice(n0).map(function (l) { return l.t; });
     // 지켜보기만 하는 판(AI 끼리)에서는 알리지 않는다
