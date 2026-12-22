@@ -93,7 +93,7 @@ def steps(pg):
     pg.evaluate(RESET); pg.wait_for_timeout(300)
     pg.evaluate('(() => { aiChallenge(UMAP[T.a], UMAP[T.d]); UMAP[T.a].morale = 80; goTodo(todoList().filter(function (x) { return x.go[0] === "duelask"; })[0].go); })()'); pg.wait_for_timeout(500)
     ok(head(pg) == '일기토 신청 — 여포', '[답하기]로도 같은 창이 열린다')
-    tapsel(pg, '#modal [data-a=yes]'); pg.wait_for_function('!!DU', timeout=8000); pg.wait_for_timeout(800)
+    tapsel(pg, '#modal [data-a=yes]'); pg.wait_for_function('!!DU', timeout=8000); pg.wait_for_timeout(800); B.duel_in(pg)
     st = pg.evaluate(DU_STATE)
     ok(st['on'] and st['kind'] == 'duel' and pg.evaluate('DU.human') == 'd' and len(st['moves']) == 3 and st['hp'] == [100, 100] and '여포' in st['names'][0] and '하후돈' in st['names'][1] and pg.evaluate('UMAP[T.d].morale === 80 && duelAsks().length === 0 && !MODAL'), '일기토 화면: 건 쪽(여포)이 왼쪽, 내가 오른쪽에서 수를 고른다 — %s' % st['names'])
     ok(all(st['fit']) if isinstance(st.get('fit'), list) else True, '화면 안에 들어온다')

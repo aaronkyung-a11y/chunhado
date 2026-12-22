@@ -7,6 +7,8 @@
      human  사람이 두는 쪽 'a' | 'd'. null 이면 구경만 한다(둘 다 AI)
      opt    { sub: 제목 아래 한 줄, onEnd(S) → 끝난 뒤 결과 아래에 적을 글(HTML) — 결과를 판에 입히는 일도 여기서 한다 }
      done   [확인]을 눌러 화면을 닫은 뒤에 부른다
+   v0.42(92): 두 사람은 위의 이름 줄(작은 초상 · 능력 · 남은 힘 · 기세)로 옮기고, 가운데에 무대(src/duelfx.js — 말을 탄 두 장수가 실제로 달려와 싸우는 그림판)를 두었다.
+     움직임의 차례는 dfxRound 가 정하고, 여기서는 그 신호(부딪친 순간 hit · 끝 end)에 맞춰 숫자 · 말 · 소리를 낸다.
    duelReplay(rec, opt, done)   이미 끝난 일기토(core.js 의 duelRecOf)를 처음부터 그려 보인다 — 지난 열흘에 AI 가 건 싸움에서 벌어진 것. 끝나면 잠시 뒤 저절로 닫힌다(눌러서 바로 닫아도 된다) */
 var DU = null;
 var DU_HINT = { atk: '곧장 치고 들어올 기세다', def: '자세를 낮추고 기다린다', sp: '크게 벼르고 있다', ri: '이치를 따지려 든다', gain: '득실을 셈하는 눈치다', tide: '대세를 들먹일 듯하다' };
@@ -26,13 +28,14 @@ function duEl() {
 function duPor(o) { var u = sceneUrl(o.por) || POR_URL[o.por] || ''; return '<i class="du-por' + (sceneUrl(o.por) ? ' sc' : '') + '"' + (typeof oidAttr === 'function' ? oidAttr(o) : '') + (u ? ' style="background-image:url(' + u + '),var(--porbg)"' : '') + '></i>'; }
 function duPips(n) { var s = ''; for (var i = 0; i < DUEL_K.momMax; i++) s += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return s; }
 function duSide(side) {
-  var S = DU.S, K = DUEL_KIND[S.kind], P = S[side], o = off(P.id), me = DU.human ? DU.human === side : (DU.rec && o.f === G.player);
-  return '<div class="du-f ' + side + (me ? ' me' : '') + '" id="duF' + side + '">' + duPor(o) +
-    '<div class="du-nm">' + o.n + (me ? '<em>나</em>' : '') + '</div><div class="du-st">' + K.statName + ' <b>' + P.st + '</b></div>' +
-    '<div class="du-bar"><i id="duB' + side + '" style="width:' + Math.round(P.hp / P.max * 100) + '%"></i></div>' +
-    '<div class="du-hp"><b id="duH' + side + '">' + P.hp + '</b><small>/ ' + P.max + '</small><span class="du-mom" id="duM' + side + '" title="기세">' + duPips(P.mom) + '</span></div>' +
-    '<div class="du-glyph" id="duG' + side + '"></div><div class="du-say" id="duS' + side + '"></div></div>';
+  var S = DU.S, K = DUEL_KIND[S.kind], P = S[side], o = off(P.id), me = DU.human ? DU.human === side : (DU.rec && o.f === G.player), col = o.f >= 0 && G.factions[o.f] ? G.factions[o.f].color : '#8d877b';
+  return '<div class="du-f ' + side + (me ? ' me' : '') + '" id="duF' + side + '" style="--fc:' + col + '">' + duPor(o) +
+    '<div class="du-id"><div class="du-nm">' + o.n + (me ? '<em>나</em>' : '') + '</div><div class="du-st">' + K.statName + ' <b>' + P.st + '</b></div></div>' +
+    '<div class="du-bar"><i class="gh" id="duQ' + side + '" style="width:' + Math.round(P.hp / P.max * 100) + '%"></i><i class="lv" id="duB' + side + '" style="width:' + Math.round(P.hp / P.max * 100) + '%"></i></div>' +
+    '<div class="du-hp"><b id="duH' + side + '">' + P.hp + '</b><small>/ ' + P.max + '</small><span class="du-mom" id="duM' + side + '" title="기세">' + duPips(P.mom) + '</span></div></div>';
 }
+/* 무대 위의 한 사람 몫: 이번 수의 글자 · 한마디 · 뜨는 숫자 */
+function duOver(side) { return '<div class="du-o ' + side + '" id="duO' + side + '"><div class="du-glyph" id="duG' + side + '"></div><div class="du-say" id="duS' + side + '"></div></div>'; }
 function duMovesHtml() {
   var S = DU.S, K = DUEL_KIND[S.kind], h = '';
   for (var i = 0; i < K.order.length; i++) { var m = K.order[i], M = K.moves[m]; h += '<button class="du-mv" type="button" data-m="' + m + '"><i>' + M.han + '</i><b>' + M.name + '</b><small>' + M.desc + '</small></button>'; }
@@ -43,18 +46,30 @@ function duelOpen(S, human, opt, done) {
   DU = { S: S, human: human, opt: opt || {}, done: done, busy: false, auto: !human, ended: false, busy0: UI.busy, rec: (opt && opt.rec) || null, q: opt && opt.rec ? opt.rec.log.slice() : null };
   e.className = 'on ' + S.kind + (human ? '' : ' watch');      // v0.20: 지켜보는 판(.watch)
   e.innerHTML = '<div class="du-in"><div class="du-top"><span class="du-seal">' + K.name + '</span><b id="duR"></b><small>' + (DU.opt.sub || '') + '</small></div>' +
-    '<div class="du-stage">' + duSide('a') + '<div class="du-mid"><span class="du-vs">對</span></div>' + duSide('d') + '<div class="du-fx" id="duFx"></div></div>' +
+    '<div class="du-vsrow">' + duSide('a') + '<span class="du-vs">對</span>' + duSide('d') + '</div>' +
+    '<div class="du-stage" id="duStage">' + duOver('a') + duOver('d') + '<div class="du-title" id="duTitle"><b>' + (S.kind === 'duel' ? '一騎討' : '舌戰') + '</b></div></div>' +
     '<div class="du-hint" id="duHint"></div>' +
     '<div class="du-moves" id="duMoves">' + (human ? duMovesHtml() : '') + '</div>' +
-    '<div class="du-foot" id="duFoot">' + (human ? '<button class="btn" type="button" data-x="auto">맡기기</button><span class="du-tip">' + (S.kind === 'duel' ? '맹공 › 필살 › 방어 › 맹공' : '도리 › 이해 › 시세 › 도리') + '</span>' : '') + '</div>' +
+    '<div class="du-foot" id="duFoot">' + (human ? '<button class="btn" type="button" data-x="auto">맡기기</button><span class="du-tip">' + (S.kind === 'duel' ? '맹공 › 필살 › 방어 › 맹공' : '도리 › 이해 › 시세 › 도리') + '</span>' : '<button class="btn" type="button" data-x="skip">건너뛰기</button>') + '</div>' +
     '<div class="du-log" id="duLog"><div class="du-logh"><span>' + off(S.a.id).n + '</span><b>합별 기록</b><span>' + off(S.d.id).n + '</span></div><ol id="duLogL"></ol><i class="du-wm" aria-hidden="true">' + (S.kind === 'duel' ? '一騎討' : '舌戰') + '</i></div>' +
     '<div class="du-res" id="duRes"></div></div>';
   UI.busy = true;
   playBgm('duel');                                                 // v0.33(10): 일기토 · 설전의 곡
   sfx(S.kind === 'duel' ? 'duel' : 'gong');
   voiceSay(off(S.a.id), 'duel', { delay: 420, cap: function (ko) { if (DU) duFloat('a', '「' + ko + '」', 'vsay'); } });      // 건 쪽이 먼저 한마디(중국어 음성)
-  setTimeout(duRound, DU.auto ? 500 : 350);
+  $('duMoves').classList.add('off'); DU.busy = true; DU.intro = true;
+  dfxOpen($('duStage'), S); duIntro(DU);
 }
+/* 두 사람의 그림이 오기를 잠깐 기다렸다가(길어도 2.6초) 달려 들어온다 */
+function duIntro(d0) {
+  if (DU !== d0) return;
+  if (!dfxReady()) { $('duTitle').classList.add('wait'); setTimeout(function () { duIntro(d0); }, 60); return; }
+  $('duTitle').className = 'du-title on';
+  var ms = dfxEnter(d0.human ? 0.85 : 1);
+  setTimeout(function () { if (DU === d0 && !d0.ended) { d0.intro = false; duRound(); } }, ms + 60);
+}
+/* 수 · 한마디를 지운다(새 합) */
+function duClear() { ['a', 'd'].forEach(function (s) { $('duG' + s).className = 'du-glyph'; $('duG' + s).textContent = ''; $('duS' + s).className = 'du-say'; $('duS' + s).textContent = ''; $('duF' + s).classList.remove('win', 'hit', 'rest'); }); }
 function duRound() {
   if (!DU || DU.ended) return;
   var S = DU.S, K = DUEL_KIND[S.kind];
@@ -62,7 +77,7 @@ function duRound() {
   if (S.over) return duEnd();
   duelPlan(S, DU.auto ? null : DU.human);
   $('duR').textContent = '제' + (S.round + 1) + K.unit + ' / ' + S.max;
-  ['a', 'd'].forEach(function (s) { $('duG' + s).className = 'du-glyph'; $('duG' + s).textContent = ''; $('duS' + s).className = 'du-say'; $('duS' + s).textContent = ''; $('duF' + s).classList.remove('win', 'hit', 'lunge', 'rest'); });
+  duClear();
   if (DU.auto) { DU.busy = true; setTimeout(function () { if (!DU) return; var p = S.plan, ma = p.a || duelPick(S, 'a'), md = p.d || duelPick(S, 'd'); duResolve(ma, md); }, DU.human ? 260 : 420); return; }
   var h = S.hint, op = off(S[duelOther(DU.human)].id);
   $('duHint').innerHTML = h ? '<b>' + op.n + '의 기색</b> ' + DU_HINT[h.move] + ' <em>' + K.moves[h.move].name + '?</em><small>읽기 ' + (typeof pcT === 'function' ? pcT(h.p) : h.p + '%') + '</small>' : '';
@@ -72,23 +87,27 @@ function duRound() {
 function duReplayStep() {
   var S = DU.S, K = DUEL_KIND[S.kind], R = DU.q.shift();
   if (!R) { S.over = true; S.win = DU.rec.win; S.ko = DU.rec.ko; return duEnd(); }
+  DU.cur = R;
   $('duR').textContent = '제' + R.n + K.unit + ' / ' + S.max;
-  ['a', 'd'].forEach(function (s) { $('duG' + s).className = 'du-glyph'; $('duG' + s).textContent = ''; $('duS' + s).className = 'du-say'; $('duS' + s).textContent = ''; $('duF' + s).classList.remove('win', 'hit', 'lunge', 'rest'); });
+  duClear();
   S.a.hp = R.hpA; S.d.hp = R.hpD; S.round = R.n;
   if (R.win === 'a') { S.a.mom = Math.min(DUEL_K.momMax, S.a.mom + 1); S.d.mom = 0; } else if (R.win === 'd') { S.d.mom = Math.min(DUEL_K.momMax, S.d.mom + 1); S.a.mom = 0; }
-  setTimeout(function () { if (DU) duAnim(R, duRound); }, 300);
+  var d0 = DU; setTimeout(function () { if (DU === d0 && !d0.ended) duAnim(R, duRound, !DU.q.length && DU.rec.ko); }, 240);
 }
 function duelReplay(rec, opt, done) {
   var o = opt || {}, S = duelNew(rec.kind, off(rec.a.id), off(rec.d.id), { hpA: rec.a.max, hpD: rec.d.max, rounds: rec.max });
   S.a.st = rec.a.st; S.d.st = rec.d.st;
   duelOpen(S, null, { sub: o.sub, rec: rec, onEnd: function () { return o.out || ''; }, autoClose: o.autoClose === undefined ? 2600 : o.autoClose }, done);
 }
+function duHanded() { $('duHint').innerHTML = '<b>맡겼습니다</b> ' + josa(off(DU.S[DU.human].id).n, '이가') + ' 알아서 겨룹니다'; }
 function duClick(e) {
   if (!DU) return;
   var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
   if (b.getAttribute('data-x') === 'close') return duClose();
+  if (b.getAttribute('data-x') === 'skip') return duSkip();
+  if (DU.intro && b.getAttribute('data-x') === 'auto') { DU.auto = true; b.disabled = true; sfx('ui'); duHanded(); return; }      // 달려 들어오는 동안 맡기면, 첫 합부터 알아서 겨룬다
   if (DU.busy || DU.ended) return;
-  if (b.getAttribute('data-x') === 'auto') { DU.auto = true; $('duMoves').classList.add('off'); $('duHint').innerHTML = '<b>맡겼습니다</b> ' + josa(off(DU.S[DU.human].id).n, '이가') + ' 알아서 겨룹니다'; b.disabled = true; sfx('ui'); duResolve(duelPick(DU.S, DU.human), null); return; }
+  if (b.getAttribute('data-x') === 'auto') { DU.auto = true; $('duMoves').classList.add('off'); duHanded(); b.disabled = true; sfx('ui'); duResolve(duelPick(DU.S, DU.human), null); return; }
   var m = b.getAttribute('data-m'); if (!m) return;
   sfx('ui'); duResolve(m, null);
 }
@@ -101,16 +120,20 @@ function duResolve(m1, m2) {
   DU.busy = true; $('duMoves').classList.add('off');
   var R = duelStep(S, ma, md);
   if (!R) { DU.busy = false; return; }
-  duAnim(R, function () { if (!DU) return; if (S.over) duEnd(); else duRound(); });
+  duAnim(R, function () { if (!DU) return; if (S.over) duEnd(); else duRound(); }, S.over && S.ko);
+}
+/* 지켜보는 판을 건너뛴다: 남은 합을 바로 적고 끝을 보인다 */
+function duSkip() {
+  var S = DU.S, R; if (DU.ended) return;
+  sfx('ui'); DU.gen = (DU.gen || 0) + 1;
+  if (DU.cur) { duLogRow(DU.cur); DU.cur = null; }
+  if (DU.q) { while ((R = DU.q.shift())) { S.a.hp = R.hpA; S.d.hp = R.hpD; S.round = R.n; duLogRow(R); } S.over = true; S.win = DU.rec.win; S.ko = DU.rec.ko; }
+  else while (!S.over) { duelPlan(S, null); R = duelStep(S, S.plan.a, S.plan.d); if (!R) break; duLogRow(R); }
+  dfxHalt(); duClear(); duBars(); duEnd();
 }
 function duFloat(side, text, cls) {
   var f = document.createElement('span'); f.className = 'du-float ' + (cls || ''); f.textContent = text;
-  $('duF' + side).appendChild(f); setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, cls === 'vsay' ? 2100 : 1300);
-}
-function duSlash(side, big) {
-  var fx = $('duFx'); if (!fx) return;
-  var s = document.createElement('i'); s.className = 'du-slash ' + side + (big ? ' big' : ''); fx.appendChild(s);
-  setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 700);
+  $('duO' + side).appendChild(f); setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, cls === 'vsay' ? 2100 : 1300);
 }
 /* v0.20 합별 기록 한 줄: 두 사람의 수와 결과(새 합이 위에 쌓인다) */
 function duLogRow(R) {
@@ -126,35 +149,34 @@ function duLogRow(R) {
 }
 function duBars() {
   var S = DU.S;
-  ['a', 'd'].forEach(function (s) { var P = S[s]; $('duB' + s).style.width = Math.max(0, Math.round(P.hp / P.max * 100)) + '%'; $('duH' + s).textContent = P.hp; $('duM' + s).innerHTML = duPips(P.mom); $('duB' + s).classList.toggle('low', P.hp < P.max * 0.35); });
+  ['a', 'd'].forEach(function (s) { var P = S[s]; $('duB' + s).style.width = $('duQ' + s).style.width = Math.max(0, Math.round(P.hp / P.max * 100)) + '%'; $('duH' + s).textContent = P.hp; $('duM' + s).innerHTML = duPips(P.mom); $('duB' + s).classList.toggle('low', P.hp < P.max * 0.35); });
 }
-function duAnim(R, cb) {
-  var S = DU.S, K = DUEL_KIND[S.kind], fast = DU.auto && !!DU.human, T = fast ? 0.42 : 1, duel = S.kind === 'duel';
-  function at(ms, fn) { setTimeout(function () { if (DU) fn(); }, Math.round(ms * T)); }
+/* 한 합을 그린다. last = 이 합에서 쓰러진다 */
+function duAnim(R, cb, last) {
+  var S = DU.S, K = DUEL_KIND[S.kind], fast = DU.auto && !!DU.human, T = fast ? 0.5 : (DU.human ? 1 : 0.9), duel = S.kind === 'duel', w = R.win, l = w ? duelOther(w) : null, g0 = DU.gen || 0, d0 = DU;
+  DU.cur = R;                                                        // 아직 기록에 적지 않은 합(건너뛰면 여기서부터 적는다)
+  function live(fn) { return function () { if (DU === d0 && (DU.gen || 0) === g0) fn(); }; }
   // ① 두 사람의 수가 드러난다
   ['a', 'd'].forEach(function (s) { var g = $('duG' + s), m = s === 'a' ? R.ma : R.md; g.textContent = K.moves[m].han; g.className = 'du-glyph on ' + m; g.setAttribute('aria-label', K.moves[m].name); });
+  Array.prototype.forEach.call($('duStage').querySelectorAll('.vsay'), function (f) { f.parentNode.removeChild(f); });      // 등장의 한마디가 아직 떠 있으면 걷는다
   sfx(duel ? 'shout' : 'page');
-  // ② 부딪친다
-  at(480, function () {
-    var w = R.win, l = w ? duelOther(w) : null;
-    if (R.how === 'rest') { $('duFa').classList.add('rest'); $('duFd').classList.add('rest'); duFloat('a', '+' + R.heal, 'heal'); duFloat('d', '+' + R.heal, 'heal'); sfx('wind'); }
-    else if (R.how === 'both') {
-      $('duFa').classList.add('lunge', 'hit'); $('duFd').classList.add('lunge', 'hit'); duSlash('a'); duSlash('d');
-      duFloat('a', '-' + R.toA); duFloat('d', '-' + R.toD); sfx(duel ? 'hit' : 'ui'); if (duel) sfx('counter');
-    } else {
-      var big = duel && (K.moves[w === 'a' ? R.ma : R.md].mult > 1 || R.how === 'clash');
-      $('duF' + w).classList.add('lunge', 'win'); $('duF' + l).classList.add('hit'); duSlash(l, big);
-      duFloat(l, '-' + (l === 'a' ? R.toA : R.toD), big ? 'big' : '');
-      var wm = w === 'a' ? R.ma : R.md, sw = $('duS' + w), sl = $('duS' + l);
-      sw.textContent = DU_SAY[wm][(R.n + S[w].id) % DU_SAY[wm].length]; sw.className = 'du-say on';
-      sl.textContent = DU_LOSE[S.kind][(R.n + S[l].id) % 3]; sl.className = 'du-say on lose';
-      if (duel) { if (R.how === 'clash') sfx('duel'); sfx(big ? 'big' : (wm === 'def' ? 'counter' : 'hit')); } else sfx('drum');
-      var st = $('duel').querySelector('.du-stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
-    }
-  });
-  at(620, duBars);
-  at(640, function () { duLogRow(R); });
-  at(fast ? 1250 : 1500, cb);
+  // ② 달려가 부딪친다
+  dfxRound(R, K.moves, T, {
+    block: live(function () { sfx('counter'); }),
+    hit: live(function () {
+      if (R.how === 'rest') { $('duFa').classList.add('rest'); $('duFd').classList.add('rest'); duFloat('a', '+' + R.heal, 'heal'); duFloat('d', '+' + R.heal, 'heal'); sfx('wind'); }
+      else if (R.how === 'both') { $('duFa').classList.add('hit'); $('duFd').classList.add('hit'); duFloat('a', '-' + R.toA); duFloat('d', '-' + R.toD); sfx(duel ? 'hit' : 'drum'); if (duel) sfx('counter'); }
+      else {
+        var big = duel && (K.moves[w === 'a' ? R.ma : R.md].mult > 1 || R.how === 'clash'), wm = w === 'a' ? R.ma : R.md, sw = $('duS' + w), sl = $('duS' + l);
+        $('duF' + w).classList.add('win'); $('duF' + l).classList.add('hit'); duFloat(l, '-' + (l === 'a' ? R.toA : R.toD), big ? 'big' : '');
+        sw.textContent = DU_SAY[wm][(R.n + S[w].id) % DU_SAY[wm].length]; sw.className = 'du-say on';
+        sl.textContent = DU_LOSE[S.kind][(R.n + S[l].id) % 3]; sl.className = 'du-say on lose';
+        if (duel) { if (R.how === 'clash') sfx('duel'); sfx(big ? 'big' : (wm === 'def' ? 'counter' : 'hit')); } else sfx('drum');
+      }
+      setTimeout(live(duBars), 120 * T); setTimeout(live(function () { DU.cur = null; duLogRow(R); }), 140 * T);
+    }),
+    end: live(cb)
+  }, last);
 }
 function duEnd() {
   if (!DU || DU.ended) return;
@@ -162,7 +184,7 @@ function duEnd() {
   var S = DU.S, K = DUEL_KIND[S.kind], A = off(S.a.id), D = off(S.d.id), w = S.win, extra = '';
   var mySide = DU.human || (DU.rec ? (A.f === G.player ? 'a' : (D.f === G.player ? 'd' : null)) : null), mine = mySide && w !== 'draw' ? w === mySide : null;
   try { extra = DU.opt.onEnd ? (DU.opt.onEnd(S) || '') : ''; } catch (e) { extra = ''; }
-  $('duMoves').innerHTML = ''; $('duHint').innerHTML = ''; $('duFoot').innerHTML = '';
+  $('duMoves').innerHTML = ''; $('duHint').innerHTML = ''; $('duFoot').innerHTML = ''; duClear(); $('duel').classList.add('end'); dfxFinish(S);
   if (w !== 'draw') { $('duF' + w).classList.add('victor'); $('duF' + duelOther(w)).classList.add(S.ko ? 'ko' : 'loser'); }
   var head = w === 'draw' ? '비김' : (w === 'a' ? A.n : D.n) + ' 승';
   var how = w === 'draw' ? S.round + K.unit + '을 겨뤄 가리지 못했습니다' : (S.ko ? S.round + K.unit + ' 만에 ' + (S.kind === 'duel' ? '쓰러뜨렸습니다' : '말문을 막았습니다') : '판정 — 남은 힘 ' + Math.round(S.a.hp / S.a.max * 100) + '% 대 ' + Math.round(S.d.hp / S.d.max * 100) + '%');
@@ -176,7 +198,7 @@ function duEnd() {
 }
 function duClose() {
   if (!DU) return;
-  var d = DU, e = $('duel'); DU = null;
+  var d = DU, e = $('duel'); DU = null; dfxClose();
   if (e) { e.className = ''; e.innerHTML = ''; }
   UI.busy = !!d.busy0 && !!d.rec; if (!d.rec) sfx('ui');                  // 다시 보기는 열흘 재생 도중이다 — 그때의 상태로 되돌린다
   if (G && !G.over) playBgm(bgmForState());                               // v0.33(10): 일기토의 곡을 걷고 그때의 장면으로

@@ -143,7 +143,7 @@ def steps(pg):
     ok('무장을 먼저' in toast(pg) and not pg.evaluate('!!DU'), '무장을 고르기 전에는 걸 수 없다')
     tapsel(pg, '#modal [data-a=auto]'); pg.wait_for_timeout(200)
     env = pg.evaluate('(() => { var e = document.querySelector("#modal .tr.sel"); return +e.getAttribute("data-v"); })()')
-    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900)
+    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900); B.duel_in(pg)
     du = pg.evaluate('''(() => { var e = $('duel'); if (!e || !DU) return null; var S = DU.S; return { kind: S.kind, sub: e.querySelector('.du-top small').textContent, names: [e.querySelector('#duFa .du-nm').textContent, e.querySelector('#duFd .du-nm').textContent], hp: [S.a.hp, S.d.hp], who: [S.a.id, S.d.id], sp: dipSpeaker(%d).id, modal: !!MODAL }; })()''' % F3)
     p3 = pg.evaluate('dipChance(G.player, %d, "truce", off(%d))' % (F3, env))
     ok(du and du['kind'] == 'talk' and '담판' in du['sub'] and ('%d%%' % p3) in du['sub'] and du['who'] == [env, du['sp']] and du['hp'][1] == round(100 * (1 + (60 - p3) / 100)) and not du['modal'], '설전 화면: 사신 대 저쪽의 군사, 버티는 힘 %s — %s' % (du and du['hp'], du and du['sub']))

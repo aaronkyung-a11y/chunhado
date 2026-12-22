@@ -15,7 +15,7 @@ embed = '--embed' in sys.argv or pwa
 def rd(n): return open(os.path.join(src, n), encoding='utf-8').read()
 THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js'
 terrain = "var TERRAIN_B64='" + base64.b64encode(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).decode('ascii') + "';\n"
-CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
+CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
 #   아티팩트 판(--split)에는 data/por-<pack>-<지문>.json · data/scn-<pack>-<지문>.json 으로 떼어 페이지가 뜬 뒤에 받아 온다(받기 전에는 그 초상 자리가 빈 종이다).
@@ -212,6 +212,13 @@ def copy_video(d):                                               # v0.19: 영상
     os.makedirs(os.path.join(d, 'video'), exist_ok=True)
     for n in sorted(os.listdir(v)):
         if n.endswith('.mp4') or n.endswith('.webm'): shutil.copy(os.path.join(v, n), os.path.join(d, 'video', n))
+def copy_duel(d):                                                # v0.42(92): 일기토 · 설전의 움직이는 그림(겨루는 두 사람의 것만 그때 받는다)
+    v = os.path.join(root, 'duel'); o = os.path.join(d, 'duel')
+    if not os.path.isdir(v): return
+    if os.path.isdir(o): shutil.rmtree(o)
+    os.makedirs(o)
+    for n in sorted(os.listdir(v)):
+        if n.endswith('.webp'): shutil.copy(os.path.join(v, n), os.path.join(o, n))
 def copy_voice(d):                                               # v0.41(88): 새 음성 묶음(판이 열린 뒤에 받는다)도 판 옆에
     v = os.path.join(root, 'voice')
     if not os.path.isdir(v): return
@@ -227,7 +234,7 @@ if pwa:
     for n in sorted(os.listdir(os.path.join(root, 'pwa', 'icons'))): shutil.copy(os.path.join(root, 'pwa', 'icons', n), os.path.join(d, 'icons', n))
     for n in sorted(os.listdir(os.path.join(root, 'bgm'))):
         if n.endswith('.mp3'): shutil.copy(os.path.join(root, 'bgm', n), os.path.join(d, 'bgm', n))
-    copy_video(d); copy_voice(d); copy_tiles(os.path.join(d, 'tiles'))
+    copy_video(d); copy_voice(d); copy_duel(d); copy_tiles(os.path.join(d, 'tiles'))
     open(os.path.join(d, '.nojekyll'), 'w').close()                      # GitHub Pages: 파일을 그대로 내보내게
 else:
     out = os.path.join(root, 'dist', 'offline.html' if embed else 'index.html')
@@ -239,10 +246,11 @@ else:
         for _f in os.listdir(os.path.join(root, 'dist', 'artifact', 'data')):          # v0.24: 그림 묶음(옛 지문의 파일은 치운다)
             if _f.startswith('por-') or _f.startswith('scn-'): os.remove(os.path.join(root, 'dist', 'artifact', 'data', _f))
         for _n, _j in pack_files: open(os.path.join(root, 'dist', 'artifact', _n), 'w', encoding='utf-8').write(_j)
-        copy_video(os.path.join(root, 'dist', 'artifact')); copy_voice(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
+        copy_video(os.path.join(root, 'dist', 'artifact')); copy_voice(os.path.join(root, 'dist', 'artifact')); copy_duel(os.path.join(root, 'dist', 'artifact')); copy_tiles(os.path.join(root, 'dist', 'artifact', 'data'))
         shutil.copy(os.path.join(root, 'pwa', 'icons', 'thumb.png'), os.path.join(root, 'dist', 'artifact', 'thumb.png'))      # v0.34(29)
         assert 0 <= html.find('artifact-thumbnail') < 8000
         assert len(html.encode('utf-8')) < 16 * 1024 * 1024, '아티팩트의 페이지는 16MiB 까지'
+if not pwa and not split: copy_duel(os.path.join(root, 'dist'))
 open(out, 'w', encoding='utf-8').write(html)
 open(os.path.join(root, 'dist', 'code.js'), 'w', encoding='utf-8').write('\n'.join(rd(n) for n in CODE))   # 문법 검사용
 print('built', out, os.path.getsize(out), 'bytes')

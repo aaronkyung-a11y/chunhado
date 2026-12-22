@@ -70,7 +70,7 @@ def steps(pg):
     B.shot(pg, 'u1_refused', 300)
     # 응할 때: 화면이 열린다
     pg.evaluate('talkHide(); challengeRoll = function () { return 0; };'); pg.evaluate(RESET); pg.wait_for_timeout(300)
-    pg.locator('#sheet .acts .act', has_text='일기토').first.tap(); pg.wait_for_timeout(900)
+    pg.locator('#sheet .acts .act', has_text='일기토').first.tap(); pg.wait_for_timeout(900); B.duel_in(pg)
     st = pg.evaluate(DU_STATE)
     ok(st and st['on'] and st['kind'] == 'duel' and st['seal'] == '일기토' and st['round'] == '제1합 / 5' and st['hp'] == [100, 100] and st['moves'] == ['맹공', '방어', '필살'], '일기토 화면: %s' % {k: st[k] for k in ('seal', 'round', 'names', 'st', 'hp', 'moves')} if st else 'None')
     ok(st['names'][0].startswith('하후돈') and '나' in st['names'][0] and ('%d' % S['wa']) in st['st'][0] and ('%d' % S['wd']) in st['st'][1] and st['plan']['a'] is None and st['plan']['d'] in ('atk', 'def', 'sp'), '왼쪽이 나(하후돈) · 무력이 적혀 있다 · 상대의 수는 미리 정해져 있다')
@@ -109,7 +109,7 @@ def steps(pg):
     # 지는 판: 늘 지는 수
     LOSE = {'atk': '필살', 'def': '맹공', 'sp': '방어'}
     pg.evaluate(RESET); pg.wait_for_timeout(300)
-    pg.locator('#sheet .acts .act', has_text='일기토').first.tap(); pg.wait_for_timeout(900)
+    pg.locator('#sheet .acts .act', has_text='일기토').first.tap(); pg.wait_for_timeout(900); B.duel_in(pg)
     play_out(pg, lambda s: LOSE[s['plan']['d']])
     lost = pg.evaluate(DU_STATE)
     effL = pg.evaluate('UMAP[T.a] ? [UMAP[T.a].morale, UMAP[T.a].troops, UMAP[T.a].status] : null')
@@ -122,7 +122,7 @@ def steps(pg):
     pg.evaluate('(() => { challengeRoll = window._cr; window._rate = DUEL_K.rate; DUEL_K.rate = 100; UI.pspeed = 1; })()')
     pg.evaluate(RESET); pg.wait_for_timeout(300)
     pg.evaluate('doAct({ kind: "attack" })')
-    pg.wait_for_function('!!DU', timeout=15000); pg.wait_for_timeout(700)
+    pg.wait_for_function('!!DU', timeout=15000); pg.wait_for_timeout(700); B.duel_in(pg)
     st = pg.evaluate(DU_STATE)
     ok(st['on'] and st['r'] == 0 and st['hp'] == [100, 100] and pg.evaluate('UMAP[T.a].morale === 80 && UMAP[T.d].morale === 80'), '공격 연출이 끝난 뒤 일기토 화면이 열린다(아직 아무것도 입혀지지 않았다)')
     play_out(pg, lambda s: BEAT[s['plan']['d']])
@@ -187,7 +187,7 @@ def steps(pg):
     sender = pg.evaluate('(() => { var e = document.querySelector("#modal .tr.sel"); return e ? +e.getAttribute("data-v") : -1; })()')
     ap0 = pg.evaluate('G.factions[G.player].ap')
     pg.evaluate('(() => { window._dp = duelPick; duelPick = function (S, side) { return S.kind === "talk" && side === "d" ? "gain" : window._dp(S, side); }; })()')      # 상대는 늘 '이해' → '도리'로 이긴다
-    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900)
+    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900); B.duel_in(pg)
     st = pg.evaluate(DU_STATE)
     want_hp = pg.evaluate('([s, t]) => Math.round(100 * (1 + (60 - recruitChance(G.bases[RB], off(s), off(t))) / 100))', [sender, R[0]['id']])
     ok(st and st['kind'] == 'talk' and st['seal'] == '설전' and st['moves'] == ['도리', '이해', '시세'] and st['hp'] == [100, want_hp] and '지력' in st['st'][0] and not pg.evaluate('!!MODAL'), '설전 화면: 지력으로 겨루고, 상대의 버티는 힘은 %d — %s' % (want_hp, st['hint']) if st else 'None')
@@ -203,7 +203,7 @@ def steps(pg):
     pg.evaluate('talkHide()')
     # 지는 설전
     open_pick(R[1]['id']); tapsel(pg, '#modal [data-a=auto]'); pg.wait_for_timeout(300)
-    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900)
+    pg.locator('#modal [data-a=alt]').tap(); pg.wait_for_timeout(900); B.duel_in(pg)
     play_out(pg, lambda s: '시세')                                   # 상대의 '이해'가 '시세'를 이긴다
     end2 = pg.evaluate(DU_STATE)
     j2 = pg.evaluate('([t]) => ({ f: off(t).f, st: off(t).st, wait: askWait(off(t)) })', [R[1]['id']])

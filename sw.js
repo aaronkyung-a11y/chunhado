@@ -11,6 +11,8 @@
    · v0.40.1: 여는 순간의 로고 영상도 미리 받아 둔다(맨 먼저). 처음 틀 때에도 받아 둔다(keepWhole).
    · v0.40.2: 로고 영상의 파일이 video/aaronk.mp4 로 바뀌었다(화면을 통째로 덮는 세로 영상). 받아 둔 0.40.1 의 video/logo.mp4 는 지운다(STALE 의 logo402).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
+/* v0.42: 일기토 · 설전의 움직이는 그림(duel/*.webp)은 미리 받지 않고 처음 쓸 때 받아 둔다. 이름에 내용의 지문이 있어 바뀌면 새로 받는다 */
+var DUEL = 'chunhado-duel-1';
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
@@ -43,7 +45,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf('chunhado-') === 0 && k !== SHELL && k !== BGM && k !== FONT && k !== VID && k !== TILE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('chunhado-') === 0 && k !== SHELL && k !== BGM && k !== FONT && k !== VID && k !== TILE && k !== DUEL; }).map(function (k) { return caches.delete(k); }));
   }).then(dropStale).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('message', function (e) {
@@ -149,6 +151,7 @@ self.addEventListener('fetch', function (e) {
       return;
     }
     if (/\/tiles\/t4-[0-9a-f]+\/[0-9]+_[0-9]+\.webp$/.test(url.pathname)) { e.respondWith(tile(req)); return; }
+    if (/\/duel\/[^/]+\.webp$/.test(url.pathname)) { e.respondWith(caches.open(DUEL).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }
     if (/\/voice\/[^/]+\.json$/.test(url.pathname)) { e.respondWith(caches.open(BGM).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }      // v0.41(88)
     if (/\/bgm\/[^/]+\.mp3$/.test(url.pathname)) { e.respondWith(media(req, BGM, 'audio/mpeg', e)); return; }
     if (/\/video\/[^/]+\.(mp4|webm)$/.test(url.pathname)) { e.respondWith(media(req, VID, /\.webm$/.test(url.pathname) ? 'video/webm' : 'video/mp4', e)); return; }

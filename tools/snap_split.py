@@ -30,6 +30,9 @@ assert src.count('"base": "data/t4-') <= 1; src = src.replace('"base": "data/t4-
 # v0.26: 음악도 한 칸 위의 bgm/ 에 있다 — 0.19~0.25 의 스냅샷은 versions/bgm/ 을 찾다 못 찾아 코드로 만든 음악을 냈다(영상만 고쳐 두고 음악을 빠뜨렸다)
 _b = "a.src = 'bgm/' + file + '.mp3'"
 if src.count(_b) == 1: src = src.replace(_b, "a.src = '../bgm/' + file + '.mp3'")
+# v0.42: 일기토 · 설전의 움직이는 그림도 한 칸 위의 duel/ 에 있다
+_d = 'var DUEL_ART={"dir":"duel/"'
+if _d in src: assert src.count(_d) == 1; src = src.replace(_d, 'var DUEL_ART={"dir":"../duel/"')
 # v0.41: 새 음성 묶음도 한 칸 위의 voice/ 에 있다
 _v = "url: 'voice/voice41.json'"
 if _v in src: assert src.count(_v) == 1; src = src.replace(_v, "url: '../voice/voice41.json'")

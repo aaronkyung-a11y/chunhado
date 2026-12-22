@@ -1632,6 +1632,7 @@ function targetActions(u, t) {
       }
     }
     var chOk = challengeTargets(u).some(function (x) { return x.u === t.u; }), chW = uLeader(u).war + ' : ' + uLeader(t.u).war;      // 일기토 신청(v0.13)
+    if (chOk && u.morale >= DUEL_K.ask) dfxWarm(uLeader(u), uLeader(t.u), 'duel');      // v0.42: 걸 수 있으면 두 사람의 그림을 미리 받아 둔다
     out.push({ kind: 'challenge', label: '일기토', sub: !chOk ? (d > 1 ? '옆 칸에서만' : '응할 수 없는 상대') : (u.morale < DUEL_K.ask ? '기력 부족' : '<span class="nb">응할 확률</span> <em class="pc nb">' + pcT(challengeChance(u, t.u)) + '</em> <span class="nb">· 무력 ' + chW + '</span>'), ok: chOk && u.morale >= DUEL_K.ask });
     var dbOk = debateTargets(u).some(function (x) { return x.u === t.u; }), dbI = uTalker(u).int + ' : ' + uTalker(t.u).int;      // v0.31 설전
     out.push({ kind: 'debate', label: '설전', sub: !dbOk ? (d > 1 ? '옆 칸에서만' : '응할 수 없는 상대') : (u.morale < TALK_K.ask ? '기력 부족' : '<span class="nb">응할 확률</span> <em class="pc nb">' + pcT(debateChance(u, t.u)) + '</em> <span class="nb">· 지력 ' + dbI + '</span>'), ok: dbOk && u.morale >= TALK_K.ask });
@@ -2387,6 +2388,7 @@ function askSoon(wait) {                                           // 내 차례
 function flowDuelAsk(aid, did) {
   if (!askLive(aid, did)) { toast('이미 지나간 신청입니다'); refreshSheet(); return; }
   var a = UMAP[aid], d = UMAP[did], la = uLeader(a), ld = uLeader(d), an = uName(a), dn = uName(d), K = DUEL_K;
+  dfxWarm(la, ld, 'duel');
   jumpTo(d.c, d.r, Math.max(cam.z, 0.8)); flashHex(a.c, a.r, '#b5332a');
   function card(u, o, mine) { return '<div class="dk' + (mine ? ' me' : '') + '">' + porTag(o, 'md') + '<div><b>' + o.n + '</b><span>무력 <em>' + o.war + '</em></span><small>지력 ' + o.int + ' · ' + uTypeName(u) + ' ' + fmt(u.troops) + '명 · 기력 ' + u.morale + '</small></div></div>'; }
   showDialog({
@@ -2424,6 +2426,7 @@ function talkLive(aid, did) { return talkAsks().some(function (x) { return x.a =
 function flowTalkAsk(aid, did) {
   if (!talkLive(aid, did)) { toast('이미 지나간 신청입니다'); refreshSheet(); return; }
   var a = UMAP[aid], d = UMAP[did], la = uTalker(a), ld = uTalker(d), an = uName(a), dn = uName(d), K = TALK_K;
+  dfxWarm(la, ld, 'talk');
   jumpTo(d.c, d.r, Math.max(cam.z, 0.8)); flashHex(a.c, a.r, '#2f4f6f');
   function card(u, o, mine) { return '<div class="dk' + (mine ? ' me' : '') + '">' + porTag(o, 'md') + '<div><b>' + o.n + '</b><span>지력 <em>' + o.int + '</em></span><small>매력 ' + o.cha + ' · ' + uTypeName(u) + ' ' + fmt(u.troops) + '명 · 기력 ' + u.morale + '</small></div></div>'; }
   showDialog({
@@ -3707,7 +3710,7 @@ var HELP_HTML = '<div class="help">' +
   '<h3>일기토</h3><p>무력 ' + DUEL_K.minWar + ' 이상의 주장끼리 붙어 싸우면 낮은 확률로 일기토가 벌어집니다. 옆의 적 부대를 누르고 <b>일기토</b>를 눌러 직접 걸 수도 있습니다(기력 ' + DUEL_K.ask + ' · 응하지 않으면 상대 기력 -' + DUEL_K.refuse + '). 약한 상대일수록 응하지 않습니다.</p>' +
   '<p><b>AI 도 일기토를 걸어옵니다</b> — 주장의 무력이 ' + DUEL_K.aiMinWar + ' 이상이고 상대보다 ' + (-DUEL_K.aiLead) + ' 넘게 처지지 않을 때(' + DUEL_K.aiAsk + '%). 내 부대에 걸어오면 [지금 할 일]에 뜨고 내 차례에 답합니다: <b>받아들이면</b> 합마다 수를 직접 고르며 겨루고, <b>받지 않으면</b> 내 부대의 기력이 ' + DUEL_K.refuse + ' 내립니다(답하지 않고 턴을 넘겨도 같습니다). 두 부대가 떨어지면 없던 일이 됩니다.</p>' +
   '<p>합마다 수를 하나 고릅니다 — <b>맹공</b>은 필살을 이기고, <b>필살</b>은 방어를 부수며(피해 1.6배), <b>방어</b>는 맹공을 받아칩니다. 피해는 두 사람의 무력 차로 정해지고, 합을 이기면 기세가 올라 더 세게 칩니다. 화면의 <b>기색</b>은 상대가 낼 수의 낌새입니다(맞을 확률이 적혀 있습니다 — 지력이 높을수록 잘 읽습니다). ' + DUEL_K.rounds + '합 안에 쓰러뜨리지 못하면 남은 힘으로 판정합니다.</p>' +
-  '<p>진 부대는 기력 -' + DUEL_K.morLose + ' · 병력 -' + Math.round(DUEL_K.loss * 100) + '%, 쓰러졌으면 기력 -' + DUEL_K.koMor + ' · 병력 -' + Math.round(DUEL_K.koLoss * 100) + '% · 혼란. AI끼리의 일기토와 내 군단의 일기토는 같은 규칙으로 저절로 판정됩니다.</p>' +
+  '<p>진 부대는 기력 -' + DUEL_K.morLose + ' · 병력 -' + Math.round(DUEL_K.loss * 100) + '%, 쓰러졌으면 기력 -' + DUEL_K.koMor + ' · 병력 -' + Math.round(DUEL_K.koLoss * 100) + '% · 혼란. 지켜보는 일기토는 [건너뛰기]로 결과만 볼 수 있습니다. AI끼리의 일기토와 내 군단의 일기토는 같은 규칙으로 저절로 판정됩니다.</p>' +
   '<h3>설전</h3><p>등용할 때 보낼 무장을 고르고 <b>설전</b>을 누르면 주사위 대신 말로 겨룹니다(등용 확률 ' + DUEL_K.talkMin + '% 이상일 때). <b>도리</b>는 이해를, <b>이해</b>는 시세를, <b>시세</b>는 도리를 이깁니다. 피해는 지력 차로 정해지고, 응할 마음이 적은 상대일수록 오래 버팁니다. 이기면 합류하고, 지거나 비기면 거절한 것과 같습니다.</p>' +
   '<p><b>싸움터의 설전</b>(v0.31) — 옆의 적 부대를 누르고 <b>설전</b>을 누르면 두 부대에서 지력이 가장 높은 사람끼리 겨룹니다(기력 ' + TALK_K.ask + ' · 응할 확률 = ' + TALK_K.accBase + ' + (상대 지력 − 내 지력) × ' + TALK_K.accK + '). 이기면 상대 부대 기력 -' + TALK_K.morLose + '(말문을 막으면 -' + TALK_K.koMor + ')에 ' + TALK_K.conf + '% 로 혼란, 지면 내 부대가 그만큼 잃습니다. 병력은 줄지 않습니다. AI 도 지력이 ' + TALK_K.aiMinInt + ' 이상이고 상대보다 ' + TALK_K.aiLead + ' 넘게 높을 때 걸어옵니다 — 내 차례에 답합니다.</p>' +
   '<p><b>붙잡기</b>(v0.31) — 다른 세력이 우리 무장을 등용하는 데 성공해도 바로 떠나지 않습니다. 내 차례에 <b>군사</b>(없으면 그 성의 지력이 가장 높은 무장)가 권하러 온 사람과 설전을 벌여, 이기면 남습니다(충성 +' + TALK_K.holdLoy + '). 지거나 비기거나 보내 주면 떠납니다. 붙잡을 사람이 없으면 전처럼 바로 떠납니다. <b>포로</b>는 등용 창에서 포로 → 보낼 사람 → [설전]으로 설득할 수 있습니다.</p>' +

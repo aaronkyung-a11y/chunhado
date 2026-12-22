@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.abspath(__file__))
 URL = 'file://' + os.path.join(ROOT, '..', 'dist', os.environ.get('PAGE', 'offline.html'))   # 시험은 three.js를 넣은 판으로
 SHOTS = os.path.join(ROOT, 'shots2')
-VER = 'v0.41'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
+VER = 'v0.42'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
 errors = []
 def run(steps, w=412, h=915, dpr=1):
     with sync_playwright() as p:
@@ -40,6 +40,8 @@ def hexpos(pg, c, r):
     return pg.evaluate('([c,r]) => { var p = hexPos(c,r), s = w2s(p[0],p[1],p[2]), rc = cv.getBoundingClientRect(); return [s[0]+rc.left, s[1]+rc.top]; }', [c, r])
 def taphex(pg, c, r):
     x, y = hexpos(pg, c, r); pg.touchscreen.tap(x, y); pg.wait_for_timeout(300)
+def duel_in(pg):                                 # v0.42: 두 사람이 달려 들어올 때까지(첫 합의 단추가 켜진다)
+    pg.wait_for_function('!DU || !DU.intro', timeout=20000); pg.wait_for_timeout(120)
 def tapsel(pg, sel, nth=0):
     pg.locator(sel).nth(nth).tap(); pg.wait_for_timeout(300)
 def start(pg, faction=0):
