@@ -11,6 +11,9 @@
    · v0.40.1: 여는 순간의 로고 영상도 미리 받아 둔다(맨 먼저). 처음 틀 때에도 받아 둔다(keepWhole).
    · v0.40.2: 로고 영상의 파일이 video/aaronk.mp4 로 바뀌었다(화면을 통째로 덮는 세로 영상). 받아 둔 0.40.1 의 video/logo.mp4 는 지운다(STALE 의 logo402).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
+/* v0.52(12-23): manifest 의 앱 이름표(id)를 '/chunhado/' 로 바꿨다('./' 는 주소의 맨 위를 뜻해 같은 주소의 다른 앱과 겹친다). 이 파일이 바뀌면 설치 단계가
+   아이콘 · manifest 를 새로 받아 덮어쓰므로 SHELL 의 번호는 그대로 둔다(올리면 __fresh 표시가 사라져 STALE 의 곡 · 영상을 다시 받는다).
+   화면(index.html, 48MB)은 이미 받아 둔 것이 있으면 설치 단계에서 다시 받지 않는다 — 바뀌었는지는 열 때마다 page() 가 묻는다 */
 /* v0.42: 일기토 · 설전의 움직이는 그림(duel/*.webp)은 미리 받지 않고 처음 쓸 때 받아 둔다. 이름에 내용의 지문이 있어 바뀌면 새로 받는다 */
 var DUEL = 'chunhado-duel-1';
 var HISTC = 'chunhado-hist-1';      // v0.44(100): 역사의 갈림길 그림(hist/*.webp) — 같은 방식
@@ -42,7 +45,7 @@ function dropStale() {
 }
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(SHELL_FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(SHELL).then(function (c) { return c.match(HOME).then(function (hit) { return c.addAll(hit ? SHELL_FILES.slice(1) : SHELL_FILES); }); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
