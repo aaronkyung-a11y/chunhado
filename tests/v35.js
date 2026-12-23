@@ -37,7 +37,7 @@ console.log('A 시설 파괴 없음(24)');
     var hp0 = p.fac.hp; setFire(p.c, p.r, 3); var k = K(p.c, p.r);
     return { t1: t1, t2: t2, under: under, fire2: fire2, hp0: hp0, fires: G.fires[k] };`);
   ok(a.t1.indexOf('fac') < 0 && a.t2.indexOf('fac') < 0 && a.under === null, `부대는 옆 칸의 시설도, 올라선 시설도 치지 못한다(대상 ${JSON.stringify(a.t1)} · ${JSON.stringify(a.t2)})`);
-  ok(a.fire2 === true && a.fires === 3, '화계는 전처럼 남의 시설 칸에 지를 수 있다(불이 시설을 태우는 것은 그대로)');
+  ok(a.fire2 === true && a.fires === 3, '화공은 전처럼 남의 시설 칸에 지를 수 있다(불이 시설을 태우는 것은 그대로)');
 }
 
 console.log('B 충차 · 벽력거(31 · 37)');
@@ -85,14 +85,14 @@ console.log('C 큰 산 너머(45)');
         if (mid.length === 2 && m === 1 && !out.half) out.half = [c, r, cc, rr];
       }
     }
-    function shoot(P, type) { var a = mkU(ME, type, P[0], P[1]), e = mkU(FOE, 'spear', P[2], P[3]); var can = attackTargets(a).some(function (t) { return t.kind === 'unit' && t.u === e; }), aim = aimInRange(a, e), tac = (TACTICS[type] || []).length ? tacticTargets(a, TACTICS[type][0]).some(function (t) { return t.u === e; }) : null, sk0 = off(a.off[0]).sk, ploy = (off(a.off[0]).sk = '귀모', ployTargets(Object.assign(a, { morale: 100 }), PLOYS[1]).some(function (t) { return t.u === e; })); off(a.off[0]).sk = sk0; removeUnit(a); removeUnit(e); off(a.off[0]).unit = null; off(e.off[0]).unit = null; return [can, aim, tac, ploy]; }
+    function shoot(P, type) { var a = mkU(ME, type, P[0], P[1]), e = mkU(FOE, 'spear', P[2], P[3]); var can = attackTargets(a).some(function (t) { return t.kind === 'unit' && t.u === e; }), aim = aimInRange(a, e), tac = (TACTICS[type] || []).length ? tacticTargets(a, TACTICS[type][0]).some(function (t) { return t.u === e; }) : null, sk0 = off(a.off[0]).sk, ploy = (off(a.off[0]).sk = '원모', ployTargets(Object.assign(a, { morale: 100 }), PLOYS[1]).some(function (t) { return t.u === e; })); off(a.off[0]).sk = sk0; removeUnit(a); removeUnit(e); off(a.off[0]).unit = null; off(e.off[0]).unit = null; return [can, aim, tac, ploy]; }
     out.bowS = out.straight ? shoot(out.straight, 'bow') : null; out.bowB = out.bent ? shoot(out.bent, 'bow') : null; out.bowH = out.half ? shoot(out.half, 'bow') : null;
     techOf(ME).done.treb = 1; out.ramS = out.straight ? shoot(out.straight, 'ram') : null;
     return out;`);
   ok(c.flat === false && c.straight && c.bent && c.half, '지도에 산 너머의 자리가 있다(곧은 줄 · 비스듬한 줄 · 한쪽만 산)');
   ok(c.bowS && c.bowS[0] === false && c.bowS[1] === false && c.bowS[2] === false && c.bowB && c.bowB[0] === false, `노병은 큰 산 너머(사이 칸이 모두 산)를 쏘지 못한다 — 통상 · 공격 명령 · 전법(${JSON.stringify(c.bowS)})`);
   ok(c.bowH && c.bowH[0] === true, '사이 두 칸 가운데 하나만 산이면 쏜다');
-  ok(c.bowS && c.bowS[3] === true && c.ramS && c.ramS[0] === true, '계략(귀모 — 사거리 2)은 넘어가고, 벽력거는 넘겨 던진다');
+  ok(c.bowS && c.bowS[3] === true && c.ramS && c.ramS[0] === true, '계략(원모 — 사거리 2)은 넘어가고, 벽력거는 넘겨 던진다');
 }
 
 console.log('D 불길(44)');
@@ -109,14 +109,14 @@ console.log('D 불길(44)');
     out.after = [u.troops, u.morale, u.ox >= 0]; var un = unitUndoMove(u); out.undo = [un, u.troops, u.morale, u.c, u.r];
     // 병력이 적으면: 전멸하지 않는다
     u.troops = 180; u.done = false; u.mp = 30; var r2 = unitMove(u, c0 + 3, r0, unitReach(u)); out.small = [r2.burn, u.troops, !!UMAP[u.id]];
-    // 화신
-    var v = mkU(ME, 'spear', c0 - 1, r0 + 2, 5000); off(v.off[0]).sk = '화신'; v.mp = 30; var r3 = unitMove(v, c0 + 1, r0 + 2, unitReach(v)); out.god = [r3.burn || 0, v.troops];
+    // 염제
+    var v = mkU(ME, 'spear', c0 - 1, r0 + 2, 5000); off(v.off[0]).sk = '염제'; v.mp = 30; var r3 = unitMove(v, c0 + 1, r0 + 2, unitReach(v)); out.god = [r3.burn || 0, v.troops];
     out.K = FIRE_K; return out;`);
   ok(d.costFire === d.costPlain + d.K.mp, `불 칸의 이동 비용 ${d.costPlain} → ${d.costFire}`);
   ok(d.res.burn === d.want && d.res.burn > 0 && d.res.burnM === d.wantM && d.after[0] === 5000 - d.want && d.after[1] === 80 - d.wantM && !d.res.dead, `불길을 지나 불 칸에 멈춤: 병력 −${d.res.burn}(지나간 칸마다 ${d.K.pass} · 멈춘 칸 ${d.K.stop}) · 기력 −${d.res.burnM}`);
   ok(d.after[2] === true && d.undo[0] === true && d.undo[1] === 5000 && d.undo[2] === 80, `이동을 취소하면 병력 · 기력도 되돌아온다(${d.undo[1]} · ${d.undo[2]})`);
   ok(d.small[1] === d.K.keep && d.small[2] === true, `이 피해로는 전멸하지 않는다(180명 → ${d.small[1]}명)`);
-  ok(d.god[0] === 0 && d.god[1] === 5000, '화신은 불길에 다치지 않는다');
+  ok(d.god[0] === 0 && d.god[1] === 5000, '염제은 불길에 다치지 않는다');
 }
 
 console.log('E 군자금(43)');
@@ -125,7 +125,7 @@ console.log('E 군자금(43)');
     var out = { K: WAR_K }, c0 = F0[0], r0 = F0[1];
     var b0 = facBases(ME)[0], o0 = idleOfficers(b0).filter(function (x) { return !isLord(x); })[0]; b0.gold = 5000; b0.troops = 30000; b0.w.spear = 30000; b0.food = 90000; G.factions[ME].ap = 200;
     var dp = cmdDeploy(b0, { type: 'spear', ids: [o0.id], troops: 3000, food: 3000, gold: 700 }); out.deploy = [dp.ok, dp.unit ? dp.unit.gold : -1, b0.gold]; _used[o0.id] = 1;
-    var u = dp.unit; placeUnit(u, c0, r0); u.done = false; u.born = -9; u.morale = 60; o0.sk = '축성';                    // v0.41: 축성이면 바로 선다(날이 걸리는 것은 tests/v41.js)
+    var u = dp.unit; placeUnit(u, c0, r0); u.done = false; u.born = -9; u.morale = 60; o0.sk = '토목';                    // v0.41: 토목이면 바로 선다(날이 걸리는 것은 tests/v41.js)
     out.err0 = [warErr(u, 'camp'), warErr(u, 'tower'), warErr(u, 'cheer'), warErr(u, 'forage')];
     var f0 = u.food, ch = cmdWar(u, 'cheer'), fg = cmdWar(u, 'forage'); out.cheer = [ch.ok, u.morale, u.gold, u.done, cmdWar(u, 'cheer').ok]; out.forage = [fg.ok, u.food - f0, u.gold, cmdWar(u, 'forage').ok];
     u.gold = 800; var cp = cmdWar(u, 'camp'); out.camp = [cp.ok, u.done, u.gold, !!campOf(u), G.works.length, warErr(Object.assign({}, u, { done: false }), 'camp')];

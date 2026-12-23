@@ -98,7 +98,7 @@ def steps(pg):
         if (ns.length >= 3) spot = { me: [c, r], foe: ns[0], foe2: ns[1] };
       }
       placeUnit(u, spot.me[0], spot.me[1]); u.done = false; u.moved = false; u.ox = -1; u.mp = uMaxMp(u); u.morale = 100; u.troops = 5000;
-      // 적 부대 둘(여포군): 하나는 계략으로 걸 것, 하나는 바로 위보 상태로
+      // 적 부대 둘(여포군): 하나는 계략으로 걸 것, 하나는 바로 허보 상태로
       var eb = G.bases[baseByName("복양")], eo = baseOfficers(eb).filter(function (o) { return !isLord(o); }).sort((x, y) => aiMilScore(y) - aiMilScore(x));
       eb.w.spear = 9000; eb.troops = 20000; G.factions[eb.owner].ap = 200;
       var e1 = cmdDeploy(eb, {type: "spear", ids: [eo[0].id], troops: Math.min(3000, cmdCap(eo[0])), food: 3000}).unit, e2 = cmdDeploy(eb, {type: "spear", ids: [eo[1].id], troops: Math.min(3000, cmdCap(eo[1])), food: 3000}).unit;
@@ -113,21 +113,21 @@ def steps(pg):
     m0 = pg.evaluate('''([a, b]) => { var o1 = R3.units[a], o2 = R3.units[b]; return { on1: o1.stOn, sw1: o1.sw.visible, on2: o2.stOn, sw2: o2.sw.visible, vis2: o2.st.sp.visible, col2: o2.sp.material.color.getHexString(), segs2: statusSegs(UMAP[b]).map(function (g) { return g.t; }), w2: o2.st.w, lab2: "", swcol2: o2.sw.material.color.getHexString() }; }''', [st['e1'], st['e2']])
     print('  map0', m0)
     ok(m0['on1'] is False and m0['sw1'] is False, '걸리지 않은 부대: 딱지도 소용돌이도 없다')
-    ok(m0['on2'] and m0['sw2'] and m0['vis2'] and m0['segs2'] == ['위보 20일', '불길'], '위보에 걸리고 불 위에 선 부대: 딱지 [위보 20일][불길] + 소용돌이 %s' % m0['segs2'])
+    ok(m0['on2'] and m0['sw2'] and m0['vis2'] and m0['segs2'] == ['허보 20일', '불길'], '허보에 걸리고 불 위에 선 부대: 딱지 [허보 20일][불길] + 소용돌이 %s' % m0['segs2'])
     ok(m0['col2'] != 'ffffff' and m0['swcol2'] == '8a5a12', '부대 그림의 빛이 바래고 소용돌이는 황토빛')
     B.shot(pg, 's1_map_rumor_fire', 300)
     # 계략으로 건다(성공하도록 고정)
     pg.evaluate('(id) => { window._pr = ployRoll; ployRoll = function () { return 0; }; gotoUnit(UMAP[id]); }', info['id']); pg.wait_for_timeout(600)      # v0.9: 계략의 성패는 ployRoll 로 미리 정해진다 — 시험에서는 통하게 고정
     taphex(pg, *st['p1']); pg.wait_for_timeout(500)
     acts = [pg.locator('#sheet [data-a=act]').nth(i).inner_text().replace('\n', ' / ') for i in range(pg.locator('#sheet [data-a=act]').count())]
-    ci = [i for i, a in enumerate(acts) if a.startswith('교란')]
-    ok(len(ci) == 1, '대상을 고르면 교란이 있다 %s' % acts)
+    ci = [i for i, a in enumerate(acts) if a.startswith('현혹')]
+    ok(len(ci) == 1, '대상을 고르면 현혹이 있다 %s' % acts)
     tapsel(pg, '#sheet [data-a=act]', ci[0]); pg.wait_for_timeout(700)
     flt = pg.evaluate('Array.prototype.map.call(document.querySelectorAll("#fx .flt"), function (e) { return e.textContent; })')
     pg.wait_for_timeout(3000)
-    a1 = pg.evaluate('''(e) => { ployRoll = window._pr; var u = UMAP[e], o = R3.units[e]; return { st: u.status, stT: u.stT, left: statusLeft(u), toast: (function () { var t = $("talk"), q = t && t.classList.contains("on") ? t.querySelector(".tk-sub") : null; return q && /교란/.test(q.textContent) ? q.textContent : $("toast").textContent; })(), on: o.stOn, sw: o.sw.visible, segs: statusSegs(u).map(function (g) { return g.t; }), swcol: o.sw.material.color.getHexString(), tint: o.sp.material.color.getHexString() }; }''', st['e1'])
+    a1 = pg.evaluate('''(e) => { ployRoll = window._pr; var u = UMAP[e], o = R3.units[e]; return { st: u.status, stT: u.stT, left: statusLeft(u), toast: (function () { var t = $("talk"), q = t && t.classList.contains("on") ? t.querySelector(".tk-sub") : null; return q && /현혹/.test(q.textContent) ? q.textContent : $("toast").textContent; })(), on: o.stOn, sw: o.sw.visible, segs: statusSegs(u).map(function (g) { return g.t; }), swcol: o.sw.material.color.getHexString(), tint: o.sp.material.color.getHexString() }; }''', st['e1'])
     print('  ploy', a1, flt)
-    ok(a1['st'] == 'confuse' and a1['left'] == 2, '교란 성공 → 혼란, 남은 차례 2')
+    ok(a1['st'] == 'confuse' and a1['left'] == 2, '현혹 성공 → 혼란, 남은 차례 2')
     ok('혼란 20일' in a1['toast'] and '턴' not in a1['toast'], '알림에 날수까지 [%s]' % a1['toast'])      # v0.9.3: 군사의 조언이 빗나갔으면(시험은 성패를 고정하므로 판에 따라 그럴 수 있다) 결과는 군사의 대화창에 실린다 — 그때는 거기서 읽는다
     ok(any('혼란 20일' in f for f in flt), '걸리는 순간 떠오르는 글씨에도 [혼란 20일] %s' % flt)
     ok(a1['on'] and a1['sw'] and a1['segs'] == ['혼란 20일'] and a1['swcol'] == '2f4f6f' and a1['tint'] == 'aebdd2', '지도: 딱지 [혼란 20일] + 쪽빛 소용돌이 + 바랜 빛')
@@ -152,14 +152,14 @@ def steps(pg):
     pg.evaluate('(e) => selectUnit(UMAP[e])', st['e2']); pg.wait_for_timeout(500)
     sh2 = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll("#sheet .stb"), function (b) { return b.className + " | " + b.innerText.replace(/\\n/g, " / "); })''')
     print('  sheet(foe2)', sh2)
-    ok(len(sh2) == 2 and 'st-rumor' in sh2[0] and 'st-fire' in sh2[1] and '불은 30일 더 탑니다' in sh2[1] and '앞으로 20일' in sh2[0], '위보 + 불길: 띠가 둘(날수로) %s' % [x[-40:] for x in sh2])
+    ok(len(sh2) == 2 and 'st-rumor' in sh2[0] and 'st-fire' in sh2[1] and '불은 30일 더 탑니다' in sh2[1] and '앞으로 20일' in sh2[0], '허보 + 불길: 띠가 둘(날수로) %s' % [x[-40:] for x in sh2])
     B.shot(pg, 's5_sheet_foe2', 200)
     # 내 부대가 걸렸을 때: 적의 차례에 걸린 것처럼 만든 뒤 실제로 턴을 넘긴다
     lines = []
     def turn():
-        return pg.evaluate('''([id, e1]) => { endTurn(); var u = UMAP[id], rep = REPORT.filter(function (x) { return x.f === G.player && /혼란|위보/.test(x.t); }).map(function (x) { return x.t; });
+        return pg.evaluate('''([id, e1]) => { endTurn(); var u = UMAP[id], rep = REPORT.filter(function (x) { return x.f === G.player && /혼란|허보/.test(x.t); }).map(function (x) { return x.t; });
           clearSel(); showHome(); syncScene();
-          var rows = Array.prototype.map.call(document.querySelectorAll("#sheet .todo"), function (t) { return t.innerText.replace(/\\n/g, " / "); }).filter(function (t) { return /혼란|위보|불길/.test(t); });
+          var rows = Array.prototype.map.call(document.querySelectorAll("#sheet .todo"), function (t) { return t.innerText.replace(/\\n/g, " / "); }).filter(function (t) { return /혼란|허보|불길/.test(t); });
           var x = UMAP[e1];
           return { turn: G.turn, st: u ? u.status : "gone", stT: u ? u.stT : -1, left: u ? statusLeft(u) : -1, done: u ? u.done : null, segs: u ? statusSegs(u).map(function (g) { return g.t; }) : [], rep: rep, rows: rows, need: todoList().need, foe: x ? [x.status, statusLeft(x), statusSegs(x).map(function (g) { return g.t; }).join("+")] : null }; }''', [info['id'], st['e1']])
     pg.evaluate('''([id, e2]) => { var u = UMAP[id]; setStatus(u, "confuse", 2); delete G.fires[K(UMAP[e2].c, UMAP[e2].r)]; G.units.forEach(function (x) { if (x.f !== G.player) x.ai = { mode: "return" }; }); }''', [info['id'], st['e2']])
@@ -188,7 +188,7 @@ def steps(pg):
     # 목록
     pg.evaluate('''([id]) => { setStatus(UMAP[id], "rumor", 1); showLists("unit"); }''', [info['id']]); pg.wait_for_timeout(400)
     lst = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll("#modal .row .stc"), function (e) { return e.className + ":" + e.innerText; })''')
-    ok('stc st-rumor:위보 10일' in lst, '부대 목록에도 같은 딱지 %s' % lst)
+    ok('stc st-rumor:허보 10일' in lst, '부대 목록에도 같은 딱지 %s' % lst)
     B.shot(pg, 's7_list', 200)
     pg.evaluate('closeDialog()')
     # 도움말

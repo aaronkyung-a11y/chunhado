@@ -50,8 +50,8 @@ const r2 = run(NEW, `
   captureBase(fb, r.unit);
   res.alive = G.factions[foe].alive; res.capN = fb.captives.length; res.menN = men.length;
   res.state = men.map(function (id) { var o = off(id); return [o.n, o.st, o.f, o.pf, o.capF]; });
-  var sender = idleOfficers(cap).filter(function (o) { return !isLord(o) && o.sk !== '논객'; })[0];
-  function oldP(o, t, capPen) { var p = 35 + (o.cha - 50) * 0.7 + (o.pol - 50) * 0.2 + (L.cha - 70) * 0.4; if (o.sk === '논객') p += 20; if (bondWith(t, me)) p += 30; if (capPen) p -= 15; return p; }
+  var sender = idleOfficers(cap).filter(function (o) { return !isLord(o) && o.sk !== '언변'; })[0];
+  function oldP(o, t, capPen) { var p = 35 + (o.cha - 50) * 0.7 + (o.pol - 50) * 0.2 + (L.cha - 70) * 0.4; if (o.sk === '언변') p += 20; if (bondWith(t, me)) p += 30; if (capPen) p -= 15; return p; }
   res.sender = sender.n; res.rows = [];
   fb.captives.forEach(function (id) { var t = off(id), x = recruitTerms(fb, sender, t), raw = oldP(sender, t, true);
     res.rows.push({ n: t.n, lord: t.id === FL.id, p: x.p, old: clamp(Math.round(raw), 3, 95), exp: clamp(Math.round(t.id === FL.id ? raw : raw + 15 + TIES.fallen), 3, 95), why: x.why, fallen: fallenOf(t), org: lastF(t) }); });
@@ -98,7 +98,7 @@ const r3 = run(NEW, `
   var me = 0, foe = 1, cap = facCities(me)[0], fb = facBases(foe)[0], FL = off(G.factions[foe].lord);
   var r = cmdDeploy(cap, { type: 'sword', ids: [idleOfficers(cap).filter(function (o) { return !isLord(o); })[0].id], troops: 1000, food: 500 });
   captureBase(fb, r.unit);
-  var sender = idleOfficers(cap).filter(function (o) { return !isLord(o) && o.sk !== '논객'; })[0];
+  var sender = idleOfficers(cap).filter(function (o) { return !isLord(o) && o.sk !== '언변'; })[0];
   var before = fb.captives.filter(function (id) { return id !== FL.id; }).map(function (id) { return [off(id).n, recruitChance(fb, sender, off(id)), !!(BONDS[FL.n] && BONDS[FL.n][off(id).n])]; });
   var e = cmdCaptive(fb, FL.id, 'execute');
   var after = fb.captives.map(function (id) { var x = recruitTerms(fb, sender, off(id)); return [off(id).n, x.p, x.why]; });

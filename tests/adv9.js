@@ -65,8 +65,8 @@ console.log('3. 다른 세력 무장 등용 — 대상과 성공률');
   T.loy = 94; const p94 = X.recruitChance(b, o, T); T.loy = 80; const p80 = X.recruitChance(b, o, T); T.loy = 70; const p70 = X.recruitChance(b, o, T);
   ok(p94 <= p80 && p80 < p70 && p70 <= X.POACH.max, '충성이 낮을수록 잘 응한다', o.n + '(매 ' + o.cha + ' 정 ' + o.pol + ') → ' + T.n + ': 충성 94 ' + p94 + '% · 80 ' + p80 + '% · 70 ' + p70 + '%');
   const L = X.off(G2.factions[0].lord), TL = X.off(G2.factions[T.f].lord);
-  ok(p80 === X.clamp(Math.round(X.POACH.base + (o.cha - 50) * X.POACH.cha + (o.pol - 50) * X.POACH.pol + (L.cha - TL.cha) * X.POACH.lord - 10 * X.POACH.loyK + (o.sk === '논객' ? 20 : 0)), 0, X.POACH.max), '식 그대로: 바탕 + (매력−50)×' + X.POACH.cha + ' + (정치−50)×' + X.POACH.pol + ' + (군주 매력 차)×' + X.POACH.lord + ' − (충성−70)×' + X.POACH.loyK + ' (v0.21: 바탕 11 · 2.8 · 위 끝 75)', p80 + '%');
-  const sk0 = o.sk; o.sk = '논객'; T.loy = 86; const pt = X.recruitChance(b, o, T); o.sk = ''; const pn = X.recruitChance(b, o, T); o.sk = sk0; ok(pt - pn === 20 || pt === 85, '논객 +20', pn + ' → ' + pt);
+  ok(p80 === X.clamp(Math.round(X.POACH.base + (o.cha - 50) * X.POACH.cha + (o.pol - 50) * X.POACH.pol + (L.cha - TL.cha) * X.POACH.lord - 10 * X.POACH.loyK + (o.sk === '언변' ? 20 : 0)), 0, X.POACH.max), '식 그대로: 바탕 + (매력−50)×' + X.POACH.cha + ' + (정치−50)×' + X.POACH.pol + ' + (군주 매력 차)×' + X.POACH.lord + ' − (충성−70)×' + X.POACH.loyK + ' (v0.21: 바탕 11 · 2.8 · 위 끝 75)', p80 + '%');
+  const sk0 = o.sk; o.sk = '언변'; T.loy = 86; const pt = X.recruitChance(b, o, T); o.sk = ''; const pn = X.recruitChance(b, o, T); o.sk = sk0; ok(pt - pn === 20 || pt === 85, '언변 +20', pn + ' → ' + pt);
   T.loy = l0;
   ok(!X.canPoach(b, X.off(G2.factions[T.f].lord)), '군주에게는 권할 수 없다');
   const farB = G2.bases.find(x => x.owner >= 0 && x.owner !== 0 && !nb.some(y => y.id === x.id) && X.baseOfficers(x).some(q => !X.isLord(q)));
@@ -130,7 +130,7 @@ console.log('5. 계략 — 결과가 미리 정해 둔 것과 같은가');
     const res = X.unitPloy(u, pl, t); n++; if (res.ok && res.success === want) same++; if (adv.says === want) advRight++;
     X.removeUnit(u); X.removeUnit(e); o1.unit = null; o2.unit = null; o1.acted = false; o2.acted = false; G4.factions[0].ap = 255; G4.factions[eb.owner].ap = 255; G4.turn++;
   }
-  ok(n >= 20 && same === n, '교란·위보 ' + n + '번: 실제 결과 = 미리 정해 둔 결과', same + '/' + n);
+  ok(n >= 20 && same === n, '현혹·허보 ' + n + '번: 실제 결과 = 미리 정해 둔 결과', same + '/' + n);
   ok(advRight === n, '지력 100인 군사의 조언이 모두 맞았다', advRight + '/' + n);
 }
 console.log('6. AI — 초반 보호 중에는 플레이어의 무장에게 권하지 않는다 / 그 뒤에는 권한다');

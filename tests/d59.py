@@ -36,23 +36,23 @@ def steps(pg):
     ok(d['t'] and d['r'] and d['bad'] == 0 and not d['t2'], '되는 때까지 할 일 맨 위에 남아 있고, 다시 저장되면 사라진다')
 
     print('2. 출진 창(R3 · R6 · 81) · 아래에 더 있음(R5)')
-    pg.evaluate('() => { var os = X.os.slice(0, 3); os.forEach(function (o) { o.sk = ""; }); os[0].ldr = 70; os[0].war = 80; os[0].int = 40; os[1].war = 98; os[1].sk = "둔전"; os[2].int = 95; os[2].sk = "축성"; X.t = os.map(function (o) { return o.id; }); flowDeploy(X.A); }'); pg.wait_for_timeout(400)
+    pg.evaluate('() => { var os = X.os.slice(0, 3); os.forEach(function (o) { o.sk = ""; }); os[0].ldr = 70; os[0].war = 80; os[0].int = 40; os[1].war = 98; os[1].sk = "절량"; os[2].int = 95; os[2].sk = "토목"; X.t = os.map(function (o) { return o.id; }); flowDeploy(X.A); }'); pg.wait_for_timeout(400)
     HINT = '''() => { var b = document.querySelector('#modal .dlg-b'), h = document.querySelector('#modal .morehint'), f = document.querySelector('#modal .dlg-f'), R = function (e) { var r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; if (!b) return null;
       return { on: !!h && h.classList.contains('on'), body: R(b), hint: h ? R(h) : null, foot: f ? R(f) : null, w: innerWidth }; }'''
     h1 = pg.evaluate(HINT); ok(h1['on'] and h1['hint'][0] >= h1['body'][1] - 1 and h1['hint'][1] <= h1['foot'][0] + 1, '무장이 많은 창: 화살표 띠는 내용의 아래 · 단추의 위에 제 자리를 차지한다 %s' % h1)
     for i in range(3): pg.evaluate('(i) => { var e = document.querySelector(\'#modal [data-v="\' + X.t[i] + \'"]\'); e.scrollIntoView({ block: "center" }); }', i); pg.wait_for_timeout(200); dtap(pg, '#modal [data-v="%d"]' % pg.evaluate('(i) => X.t[i]', i))
     p1 = pg.evaluate('() => ({ t: $("dpP").innerText.replace(/\\n/g, " "), up: $("dpP").querySelectorAll(".up").length || ($("dpP").innerText.match(/▲/g) || []).length, sk: [].map.call($("dpP").querySelectorAll(".ski"), function (e) { return e.textContent; }), one: Math.round(uAtk({ f: G.player, type: "spear", off: [X.t[0]], troops: 1000, morale: 100 })), all: Math.round(uAtk({ f: G.player, type: "spear", off: X.t, troops: 1000, morale: 100 })) })')
-    B.shot(pg, '2_deploy1', 200); print('    ', p1); ok('공격' in p1['t'] and '지력 95' in p1['t'] and p1['up'] >= 2 and set(p1['sk']) == {'둔전', '축성'} and X_no_owner(p1['t']), '부대 줄: 공격 · 방어 · 지력 · 적성의 합과 오른 값의 ▲, 특기는 딱지로(누구 것인지는 쓰지 않는다) %s' % p1['sk'])
+    B.shot(pg, '2_deploy1', 200); print('    ', p1); ok('공격' in p1['t'] and '지력 95' in p1['t'] and p1['up'] >= 2 and set(p1['sk']) == {'절량', '토목'} and X_no_owner(p1['t']), '부대 줄: 공격 · 방어 · 지력 · 적성의 합과 오른 값의 ▲, 특기는 딱지로(누구 것인지는 쓰지 않는다) %s' % p1['sk'])
     dtap(pg, '#modal [data-a=next]'); pg.wait_for_timeout(500)
     p2 = pg.evaluate('() => { var ts = [].map.call(document.querySelectorAll("#modal [data-a=turns]"), function (e) { return [e.getAttribute("data-v"), e.querySelector("small").textContent, e.classList.contains("on") || e.classList.contains("sel")]; }), tr = +($("dpT") ? $("dpT").textContent.replace(/[^0-9]/g, "") : 0), s = document.querySelector("#modal input[type=range]"); return { ts: ts, tr: s ? +s.value : tr, per: foodPer({ off: X.t }, s ? +s.value : tr), eta: $("dpE") ? $("dpE").innerText.replace(/\\n/g, " ") : "" }; }')
     B.shot(pg, '2_deploy2', 200); print('    ', p2)
-    ok(all(int(re.sub(r'[^0-9]', '', t[1]) or 0) == p2['per'] * int(t[0]) for t in p2['ts'] if re.search(r'\d', t[1])), '병량 단추의 양 = 둔전을 셈에 넣은 실제 소모 × 턴(턴마다 %d)' % p2['per'])
+    ok(all(int(re.sub(r'[^0-9]', '', t[1]) or 0) == p2['per'] * int(t[0]) for t in p2['ts'] if re.search(r'\d', t[1])), '병량 단추의 양 = 절량을 셈에 넣은 실제 소모 × 턴(턴마다 %d)' % p2['per'])
     ok('일' in p2['eta'], '이웃 거점까지 걸리는 날과 닿았을 때 남는 병량: %s' % p2['eta'][:80])
     ov = pg.evaluate('''() => { var h = document.querySelector('#modal .morehint.on i'); if (!h) return []; var r = h.getBoundingClientRect(), out = []; document.querySelectorAll('#modal button, #modal input').forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width || e.closest('.dlg-b') && (q.top > document.querySelector('#modal .dlg-b').getBoundingClientRect().bottom)) return; if (q.left < r.right && q.right > r.left && Math.min(q.bottom, document.querySelector('#modal .dlg-b').getBoundingClientRect().bottom) > r.top && q.top < r.bottom && e.closest('.dlg-b')) out.push(e.textContent.slice(0, 12)); }); return out; }''')
     ok(ov == [], '화살표가 덮는 단추가 없다 %s' % ov)
     pg.evaluate('() => { document.querySelector("#modal [data-a=turns]:last-of-type"); }'); dtap(pg, '#modal [data-a=ok]'); pg.wait_for_timeout(500)
     u = pg.evaluate('() => { var u = facUnits(G.player).slice(-1)[0]; X.u = u.id; clearSel(); selectUnit(u); var e = document.querySelector("#sheet .tmb"); return { t: e ? e.innerText.replace(/\\n/g, " ") : "", per: foodPer(u) }; }'); B.shot(pg, '2_unit', 300)
-    ok('공격' in u['t'] and '축성' in u['t'], '부대 창에도 같은 줄: %s' % u['t'][:80])
+    ok('공격' in u['t'] and '토목' in u['t'], '부대 창에도 같은 줄: %s' % u['t'][:80])
 
     print('3. 진 · 망루(67 ~ 78) · 증축(85)')
     w = pg.evaluate('''async () => { var u = UMAP[X.u], s = X.free(4, 6); placeUnit(u, s[0], s[1]); u.gold = 2000; u.done = false; off(u.off[2]).sk = ''; u.off.forEach(function (i) { off(i).int = Math.min(off(i).int, 65); }); var need = workNeed(u); clearSel(); syncScene(); jumpTo(u.c, u.r, 1.6); flowWar(u); await new Promise(function (r) { setTimeout(r, 400); }); var t = document.querySelector('#modal').innerText; closeDialog();

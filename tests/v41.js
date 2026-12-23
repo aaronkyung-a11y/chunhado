@@ -52,11 +52,11 @@ console.log('B 병량의 셈은 하나(R3)');
     function gone(u) { u.off.forEach(function (id) { off(id).unit = null; off(id).acted = false; }); removeUnit(u); }
     function eat(u) { var f = u.food; phaseStart(ME); return f - u.food; }
     var u = dep([L.id], 3000); out.none = [foodPer(u), eat(u), foodTurns(3000, u)]; gone(u);
-    L.sk = '둔전'; u = dep([L.id], 3000); out.lead = [foodPer(u), eat(u), foodTurns(3000, u)]; gone(u); L.sk = '';
-    D.sk = '둔전'; u = dep([L.id, D.id], 3000); out.dep = [foodPer(u), eat(u), foodTurns(3000, u)]; gone(u);
+    L.sk = '절량'; u = dep([L.id], 3000); out.lead = [foodPer(u), eat(u), foodTurns(3000, u)]; gone(u); L.sk = '';
+    D.sk = '절량'; u = dep([L.id, D.id], 3000); out.dep = [foodPer(u), eat(u), foodTurns(3000, u)]; gone(u);
     out.pre = [foodPer({ off: [L.id, D.id] }, 4000), foodPer({ off: [L.id] }, 4000)]; out.K = FOOD_K; return out;`);
   ok(b.none[0] === 200 && b.none[1] === 200 && b.none[2] === 15, `병력 4,000: 턴마다 ${b.none[1]} — 화면의 셈과 실제로 먹은 양이 같다`);
-  ok(b.lead[0] === 100 && b.lead[1] === 100 && b.dep[0] === 100 && b.dep[1] === 100, `둔전: 주장이든 부장이든 절반(${b.dep[1]}) — 화면의 셈과 같다`);
+  ok(b.lead[0] === 100 && b.lead[1] === 100 && b.dep[0] === 100 && b.dep[1] === 100, `절량: 주장이든 부장이든 절반(${b.dep[1]}) — 화면의 셈과 같다`);
   ok(b.pre[0] === 100 && b.pre[1] === 200, '출진하기 전(부대가 아직 없을 때)에도 고른 사람으로 같은 값을 낸다');
 }
 
@@ -70,10 +70,10 @@ console.log('C 진 · 망루(67 ~ 70 · 75 · 78)');
     out.F0 = F0;
     var pool = { }; function mkU(f, c, r, n, gold, sk, intel) { var o = G.officers.filter(function (x) { return x.f === f && x.st === 'active' && x.unit === null && !isLord(x) && !used[x.id]; })[0]; used[o.id] = 1; o.sk = sk || ''; if (intel) o.int = intel;
       var u = { id: G.nextU ? G.nextU++ : 90000 + Object.keys(used).length, f: f, type: 'spear', off: [o.id], troops: n, morale: 80, food: 9000, gold: gold || 0, c: c, r: r, ox: -1, oy: -1, mp: 20, done: false, moved: false, status: null, stT: 0, dest: -1, born: -9, home: facBases(f)[0].id }; o.unit = u.id; addUnit(u); return u; }
-    // 짓는 날: 지력의 네 갈래 · 축성
-    out.need = [['', 95], ['', 80], ['', 65], ['', 30], ['축성', 30]].map(function (x) { var u = mkU(ME, F0[0], F0[1], 3000, 900, x[0], x[1]), n = workNeed(u); u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); return n; });
+    // 짓는 날: 지력의 네 갈래 · 토목
+    out.need = [['', 95], ['', 80], ['', 65], ['', 30], ['토목', 30]].map(function (x) { var u = mkU(ME, F0[0], F0[1], 3000, 900, x[0], x[1]), n = workNeed(u); u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); return n; });
     // 성에서 세 칸
-    var city = B0, near = nbrs(city.c, city.r).filter(function (q) { return free(q[0], q[1]); })[0], un = mkU(ME, near[0], near[1], 3000, 900, '축성'); out.near = [warErr(un, 'camp'), warErr(un, 'tower')]; removeUnit(un); off(un.off[0]).unit = null;
+    var city = B0, near = nbrs(city.c, city.r).filter(function (q) { return free(q[0], q[1]); })[0], un = mkU(ME, near[0], near[1], 3000, 900, '토목'); out.near = [warErr(un, 'camp'), warErr(un, 'tower')]; removeUnit(un); off(un.off[0]).unit = null;
     // 진: 스무 날 걸리는 공사
     var u = mkU(ME, F0[0], F0[1], 4000, 900, '', 65), r = cmdWar(u, 'camp'), w = G.works[G.works.length - 1]; out.camp = [r.ok, r.left, w.left, w.hp, workFull('camp'), !!campOf(u), u.done];
     // 떠나면 멈추고, 한 칸 안이면 나아간다
@@ -86,7 +86,7 @@ console.log('C 진 · 망루(67 ~ 70 · 75 · 78)');
     var t = workAdd('tower', ME, F0[0], F0[1]), e2 = mkU(FOE, F0[0], F0[1] + 2, 5000, 0, '', 50), e3 = mkU(FOE, F0[0] - 1, F0[1] + 1, 5000, 0, '', 50), a0 = [e.troops, e2.troops, e3.troops], u0 = u.troops; EVQ.length = 0; towersFire(ME); var ev1 = EVQ.filter(function (x) { return x.t === 'tower'; });
     out.all = [a0[0] - e.troops, a0[1] - e2.troops, a0[2] - e3.troops, u0 - u.troops, ev1.length, ev1[0] ? ev1[0].hits.length : 0];
     t.left = 2; a0 = e2.troops; towersFire(ME); out.siteNoFire = a0 - e2.troops; delete t.left;
-    var u5 = mkU(ME, F0[0], F0[1] - 1, 3000, 900, '축성'); out.gap = warErr(u5, 'tower'); for (var q = 0; q < 9; q++) workAdd('tower', ME, 3 + q * 2, 3); out.many = worksOf(ME, 'tower').length;
+    var u5 = mkU(ME, F0[0], F0[1] - 1, 3000, 900, '토목'); out.gap = warErr(u5, 'tower'); for (var q = 0; q < 9; q++) workAdd('tower', ME, 3 + q * 2, 3); out.many = worksOf(ME, 'tower').length;
     // 허물기 · 남의 것은 못 허문다
     var fw = workAdd('camp', FOE, F0[0] + 2, F0[1] + 1); out.drop = [cmdWorkDrop(t.id).ok, G.works.indexOf(t), cmdWorkDrop(fw.id).ok];
     // 저장
@@ -95,7 +95,7 @@ console.log('C 진 · 망루(67 ~ 70 · 75 · 78)');
     var nf = worksOf(FOE).length; facSurrender(FOE, ME); out.fall = [nf, worksOf(FOE).length, G.factions[FOE].alive];
     return out;`);
   const K = c.K;
-  ok(c.need.join() === '0,1,2,3,0', `짓는 날: 지력 95 · 80 · 65 · 30 → ${c.need.slice(0, 4).map(x => x * 10 + '일').join(' · ')}, 축성이면 바로`);
+  ok(c.need.join() === '0,1,2,3,0', `짓는 날: 지력 95 · 80 · 65 · 30 → ${c.need.slice(0, 4).map(x => x * 10 + '일').join(' · ')}, 토목이면 바로`);
   ok(/너무 가깝/.test(c.near[0]) && c.near[1] !== '', `성 바로 앞에는 못 짓는다 — "${c.near[0]}" / "${c.near[1]}"`);
   ok(c.camp[0] && c.camp[1] === 2 && c.camp[2] === 2 && c.camp[3] === Math.round(K.campHp * K.siteHp) && !c.camp[5] && c.camp[6], `공사장: 내구 ${c.camp[3]}/${c.camp[4]} · 짓는 중에는 진이 아니다`);
   ok(c.away === 2 && c.near1 === 1 && c.fin[0] && c.fin[1] === K.campHp && c.fin[2] === 1 && c.inn, '부대가 떠나면 멈추고, 한 칸 안에 있는 턴마다 하루치 나아가 완성된다(내구가 차고 알림이 한 번)');

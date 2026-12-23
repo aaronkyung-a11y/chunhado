@@ -1,6 +1,6 @@
 # v0.30 — 규칙 묶음 3A 를 화면으로 확인한다.          python3 tests/d47.py      찍은 그림은 tests/shots47/
 #   난이도(13 — 새 판 창에서 고르고 숫자가 적힌다 · 메뉴에 지금 판의 난이도) · 지형(41 — 기병 전법의 단추와 풀이) ·
-#   계략(18 — 복병 · 이간은 쓸 수 있을 때만 뜬다 · 진정은 부대 창의 단추) · 관직 · 태수(17 — 무장 카드 · 거점 창의 태수 줄과 임명) · 360 × 640
+#   계략(18 — 매복 · 이간은 쓸 수 있을 때만 뜬다 · 수습은 부대 창의 단추) · 관직 · 태수(17 — 무장 카드 · 거점 창의 태수 줄과 임명) · 360 × 640
 import sys, os, re, io, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser as B
@@ -74,29 +74,29 @@ def steps(pg):
       return Object.assign(out, { a: a2, e: e2, at: F, t0: UMAP[e2].troops, m0: UMAP[a2].morale }); }''')
     settle(pg, 400)
     print('    ', P['plain'], [x[0] for x in P['forest']])
-    ok(P['plain'] == ['화계', '교란', '위보'], '평지에 서 있고 대상 곁에 제 편이 없으면 계략 단추는 전과 같이 셋이다')
-    amb = [x for x in P['forest'] if x[0] == '복병']
-    ok(len(amb) == 1 and amb[0][1] and '기력 15' in amb[0][2], '숲에 서면 [복병]이 뜬다(%s)' % (amb[0][2] if amb else ''))
+    ok(P['plain'] == ['화공', '현혹', '허보'], '평지에 서 있고 대상 곁에 제 편이 없으면 계략 단추는 전과 같이 셋이다')
+    amb = [x for x in P['forest'] if x[0] == '매복']
+    ok(len(amb) == 1 and amb[0][1] and '기력 15' in amb[0][2], '숲에 서면 [매복]이 뜬다(%s)' % (amb[0][2] if amb else ''))
     pg.evaluate('(a) => selectUnit(UMAP[a])', P['a']); pg.wait_for_timeout(400)
     B.taphex(pg, P['at'][1][0], P['at'][1][1]); pg.wait_for_timeout(500)
     labels = pg.evaluate('''() => [].slice.call(document.querySelectorAll('#sheet [data-a=act]')).map(function (b) { return b.querySelector('b').textContent.replace(/\\s.*$/, ''); })''')
     B.shot(pg, '3_acts', 200)
-    idx = labels.index('복병') if '복병' in labels else -1
-    ok(idx >= 0, '부대 창의 대상 줄에 [복병] 단추가 그려진다 %s' % labels)
+    idx = labels.index('매복') if '매복' in labels else -1
+    ok(idx >= 0, '부대 창의 대상 줄에 [매복] 단추가 그려진다 %s' % labels)
     if idx >= 0:
         pg.locator('#sheet [data-a=act]').nth(idx).tap(); pg.wait_for_timeout(200); settle(pg, 500)
     R = pg.evaluate('''([a, e, t0, m0]) => { var u = UMAP[a], d = UMAP[e], lg = G.log.slice(-3).map(function (x) { return x.t; }); return { lost: d ? t0 - d.troops : -1, mine: u.troops, mor: m0 - u.morale, done: u.done, log: lg, toast: $('toast').textContent + ' ' + ($('talk') ? $('talk').textContent : '') }; }''', [P['a'], P['e'], P['t0'], P['m0']])      # 군사의 예측이 빗나가면 결과가 알림 줄이 아니라 대화창(군사의 한마디 아래)에 적힌다
     print('    ', R)
-    ok(R['lost'] > 300 and R['mine'] == 6000 and R['mor'] == 15 and R['done'] and '복병 성공' in (R['toast'] + ' '.join(R['log'])), '눌러서 쓰면 적이 %d명 줄고 나는 다치지 않는다(기력 −15) — %s' % (R['lost'], R['toast'][:40]))
-    # 이간 · 진정
+    ok(R['lost'] > 300 and R['mine'] == 6000 and R['mor'] == 15 and R['done'] and '매복 성공' in (R['toast'] + ' '.join(R['log'])), '눌러서 쓰면 적이 %d명 줄고 나는 다치지 않는다(기력 −15) — %s' % (R['lost'], R['toast'][:40]))
+    # 이간 · 수습
     Q = pg.evaluate('() => { ' + PREP + ''' var A = facBases(G.player)[0], E = foe(), out = {};
       drop(G.units.map(function (u) { return u.id; }));
       var F = (function () { for (var r = 8; r < H - 8; r++) for (var c = 8; c < W - 8; c++) { var good = true; for (var j = 0; j < 5 && good; j++) if (terr(c + j, r) !== 'p' || !free(c + j, r) || !free(c + j, r + 1)) good = false; if (good) return [c, r]; } })();
       var a = mk(A, 'spear', 6000, F[0], F[1]), t = mk(E, 'sword', 6000, F[0] + 1, F[1]), q = mk(E, 'spear', 9000, F[0] + 2, F[1]);
-      off(UMAP[t].off[0]).sk = '';                                 /* 계략을 막는 특기(통찰 · 명경 · 간파)가 없는 상대로 */
+      off(UMAP[t].off[0]).sk = '';                                 /* 계략을 막는 특기(혜안 · 평심 · 선견)가 없는 상대로 */
       var as = acts(a, t).filter(function (x) { return x[3] === 'ploy'; }); out.labels = as.map(function (x) { return x[0]; }); out.dis = as.filter(function (x) { return x[0] === '이간'; })[0];
       var res = unitPloy(UMAP[a], PLOYS[6], { kind: 'unit', u: UMAP[t], c: UMAP[t].c, r: UMAP[t].r }); out.msg = resultMsg(uName(UMAP[a]), res); out.lostQ = 9000 - UMAP[q].troops; out.vname = uName(UMAP[q]);
-      /* 진정: 내 부대 곁의 내 부대가 혼란 */
+      /* 수습: 내 부대 곁의 내 부대가 혼란 */
       var al = mk(A, 'sword', 5000, F[0], F[1] + 1); UMAP[a].done = false; UMAP[a].morale = 100; setStatus(UMAP[al], 'confuse', 2);
       clearSel(); syncScene(); jumpTo(F[0], F[1], 1.5, 0.4, 80);
       return Object.assign(out, { a: a, al: al, at: F, near: hdist(F[0], F[1], F[0], F[1] + 1) }); }''')
@@ -107,7 +107,7 @@ def steps(pg):
     pg.evaluate('(a) => selectUnit(UMAP[a])', Q['a']); pg.wait_for_timeout(500)
     C0 = pg.evaluate('''() => { var b = document.querySelector('#sheet [data-a=calm]'); return b ? b.textContent : ''; }''')
     B.shot(pg, '3_calm', 200)
-    ok('진정' in C0 and '곁의 아군 1부대' in C0 and '기력 10' in C0, '혼란한 아군 곁에 선 부대의 창에 [진정] 단추가 뜬다(%s)' % C0)
+    ok('수습' in C0 and '곁의 아군 1부대' in C0 and '기력 10' in C0, '혼란한 아군 곁에 선 부대의 창에 [수습] 단추가 뜬다(%s)' % C0)
     if C0: pg.locator('#sheet [data-a=calm]').tap(); pg.wait_for_timeout(200); settle(pg, 500)
     C1 = pg.evaluate('''([a, al]) => ({ st: UMAP[al].status, mor: UMAP[a].morale, done: UMAP[a].done, toast: $('toast').textContent })''', [Q['a'], Q['al']])
     print('    ', C1)

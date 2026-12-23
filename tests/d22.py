@@ -208,7 +208,7 @@ def steps(pg):
     for x in r6[:4]: print('     ', x)
     ok(all('옛 여포군 · 멸망' in x['rt'] for x in r6), '포로 줄마다 출신(옛 여포군 · 멸망)')
     cmp6 = pg.evaluate('''(() => { var fb = G.bases[%d], L = off(G.factions[G.player].lord), out = [];
-      if (window.REL_K) REL_K.on = 0;      /* v0.49: 벗 · 원수의 몫은 v49 · d67 이 본다 */ fb.captives.forEach(function (id) { var t = off(id); idleOfficers(fb).forEach(function (o) { var x = recruitTerms(fb, o, t), old = RECRUIT.base + (o.cha - 50) * RECRUIT.cha + (o.pol - 50) * RECRUIT.pol + (L.cha - 70) * RECRUIT.lord + (o.sk === '논객' ? 20 : 0) + (bondWith(t, G.player) ? 30 : 0) - RECRUIT.cap;      // v0.21: 값은 RECRUIT 에서
+      if (window.REL_K) REL_K.on = 0;      /* v0.49: 벗 · 원수의 몫은 v49 · d67 이 본다 */ fb.captives.forEach(function (id) { var t = off(id); idleOfficers(fb).forEach(function (o) { var x = recruitTerms(fb, o, t), old = RECRUIT.base + (o.cha - 50) * RECRUIT.cha + (o.pol - 50) * RECRUIT.pol + (L.cha - 70) * RECRUIT.lord + (o.sk === '언변' ? 20 : 0) + (bondWith(t, G.player) ? 30 : 0) - RECRUIT.cap;      // v0.21: 값은 RECRUIT 에서
         out.push({ t: t.n, lord: G.factions[1].lord === t.id, p: x.p, old: clamp(Math.round(old), RECRUIT.min, RECRUIT.max), exp: clamp(Math.round(old + (G.factions[1].lord === t.id ? 0 : RECRUIT.cap + TIES.fallen)), RECRUIT.min, RECRUIT.max) }); }); });
       if (window.REL_K) REL_K.on = 1; return out; })()''' % G6['fb'])
     FALL = pg.evaluate('RECRUIT.cap + TIES.fallen')                                     # v0.21: 15 + 10 → 6 + 10

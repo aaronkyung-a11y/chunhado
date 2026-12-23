@@ -51,7 +51,7 @@ function trial(a, d, tac, n) {
     out.mor[key + ':' + (res.mor || 0)] = (out.mor[key + ':' + (res.mor || 0)] || 0) + 1;
     out.push[key + ':' + (res.pushed || 0) + (res.slam ? 's' : '')] = (out.push[key + ':' + (res.pushed || 0) + (res.slam ? 's' : '')] || 0) + 1;
     if (res.fire) { var ft = G.fires[K(d0[0], d0[1])]; out.fireT[key + ':' + ft] = (out.fireT[key + ':' + ft] || 0) + 1; }
-    if (!res.duel) chk(tac.name + ' 기력 깎임 실제와 같음', dM - d.morale === (res.mor || 0) + (uHas(a, '위풍') ? Math.min(10, dM - (res.mor || 0)) : 0), dM + '→' + d.morale + ' mor ' + res.mor);
+    if (!res.duel) chk(tac.name + ' 기력 깎임 실제와 같음', dM - d.morale === (res.mor || 0) + (uHas(a, '호통') ? Math.min(10, dM - (res.mor || 0)) : 0), dM + '→' + d.morale + ' mor ' + res.mor);
     else out.duel = (out.duel || 0) + 1;
   }
   placeUnit(a, a0[0], a0[1]); placeUnit(d, d0[0], d0[1]); a.troops = aT; d.troops = dT; a.morale = aM; d.morale = dM; a.done = d.done = false; a.status = d.status = null; G.fires = {};

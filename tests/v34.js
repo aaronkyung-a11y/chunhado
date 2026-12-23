@@ -1,7 +1,7 @@
 // v0.34 — 손보기 묶음의 규칙 쪽.   node tests/v34.js
-//   A 바람 없음(17): 세기 0 — 미풍의 몫에서 떼어 낸다 · 글 · 화계에 바람의 몫 없음 · 불이 바람으로 번지지 않는다
+//   A 바람 없음(17): 세기 0 — 미풍의 몫에서 떼어 낸다 · 글 · 화공에 바람의 몫 없음 · 불이 바람으로 번지지 않는다
 //   B 벽력거의 이름(34): 벽력거를 연구한 세력의 충차는 '벽력거'
-//   C 특기와 적성(35): 하후돈 · 관색 → 극장 · 병과 특기는 가장 높은 적성과 맞는다 · 옛 저장을 열 때 고친다
+//   C 특기와 적성(35): 하후돈 · 관색 → 극술 · 병과 특기는 가장 높은 적성과 맞는다 · 옛 저장을 열 때 고친다
 //   D 누를 때까지 멈추는 소식(18): 연구를 마쳤다는 소식에 hold
 //   E 서비스 워커(20): 16곡을 모두 미리 받는다
 const fs = require('fs'), vm = require('vm'), path = require('path');
@@ -25,7 +25,7 @@ console.log('A 바람 없음(17)');
     for (var t = 1; t <= 3600; t++) { var x = wxAt(t); out.n[x.s]++; out.str[x.s][x.str]++; if (!x.str && calmT < 0 && !x.rain && !x.snow) calmT = t; if (x.str === 2 && windT < 0 && !x.rain && !x.snow) windT = t;
       if (prev && x.str !== prev.str && t % WX_K.strSpan !== 0 && x.s === prev.s) out.brk++; prev = x; }
     out.name = WIND_STR[0]; out.text = wxText(wxAt(calmT)); out.textW = wxText(wxAt(windT));
-    // 화계: 바람이 없으면 바람의 몫이 0 — 같은 자리에서 바람이 불 때는 0 이 아니다(바람 부는 쪽에 선 적)
+    // 화공: 바람이 없으면 바람의 몫이 0 — 같은 자리에서 바람이 불 때는 0 이 아니다(바람 부는 쪽에 선 적)
     var xc = wxAt(calmT), xw = wxAt(windT), w0 = wxAt;                    // 그 날의 날씨를 지금의 날씨로 놓고 잰다(턴을 옮기면 달이 따라 바뀐다)
     function terms(x) { wxAt = function () { return x; }; var u = { c: 20, r: 20 }, n = wxDown(20, 20, x.dir), r = wxFireTerms(u, { c: n[0], r: n[1] }); wxAt = w0; return r; }
     out.fireCalm = terms(xc); out.fireWind = terms(xw); out.kWind = WX_K.windFire; out.strs = [xc.str, xw.str];
@@ -35,7 +35,7 @@ console.log('A 바람 없음(17)');
   ok([0, 1, 2, 3].every(s => Math.abs(pct(a.str[s][2], a.n[s]) - a.windP[s][1]) <= 7 && Math.abs(pct(a.str[s][3], a.n[s]) - a.windP[s][2]) <= 6 && Math.abs(pct(a.str[s][0] + a.str[s][1], a.n[s]) - a.windP[s][0]) <= 8),
     '바람 · 강풍의 몫은 그대로, 바람 없음 + 미풍 = 예전 미풍의 몫');
   ok(a.brk === 0, '세기는 20일 단위로만 바뀐다(바람 없음도)');
-  ok(a.strs.join() === '0,2' && a.fireCalm.wind === 0 && a.fireWind.wind === 2 * a.kWind, `화계: 바람이 없으면 바람의 몫 0 · 바람(세기 2)을 등지면 +${a.fireWind.wind}`);
+  ok(a.strs.join() === '0,2' && a.fireCalm.wind === 0 && a.fireWind.wind === 2 * a.kWind, `화공: 바람이 없으면 바람의 몫 0 · 바람(세기 2)을 등지면 +${a.fireWind.wind}`);
 }
 
 console.log('B 벽력거의 이름(34)');
@@ -56,7 +56,7 @@ console.log('C 특기와 적성(35)');
 {
   const c = run(mk(), `
     var out = { who: {}, bad: [], n: 0, mig: null };
-    var IDX = { '창장': 0, '극장': 1, '궁장': 2, '궁신': 2, '기장': 3, '기신': 3 }, RANK = 'CBAS';
+    var IDX = { '창술': 0, '극술': 1, '궁술': 2, '명궁': 2, '기마': 3, '맹진': 3 }, RANK = 'CBAS';
     scenarioList().forEach(function (S) {
       newGame(0, 7, S.id);
       G.officers.forEach(function (o) {
@@ -69,13 +69,13 @@ console.log('C 특기와 적성(35)');
     });
     // 옛 저장: 두 사람의 특기를 예전 것으로 되돌린 저장본을 열면 고쳐진다(다른 사람은 그대로)
     newGame(0, 7, '194');
-    var x = G.officers.filter(function (o) { return o.n === '하후돈'; })[0], other = G.officers.filter(function (o) { return o.sk === '기장' && o.n !== '하후돈'; })[0];
-    var j = JSON.parse(serialize()); j.officers[x.id].sk = '기장'; deserialize(JSON.stringify(j));
+    var x = G.officers.filter(function (o) { return o.n === '하후돈'; })[0], other = G.officers.filter(function (o) { return o.sk === '기마' && o.n !== '하후돈'; })[0];
+    var j = JSON.parse(serialize()); j.officers[x.id].sk = '기마'; deserialize(JSON.stringify(j));
     out.mig = [G.officers[x.id].sk, other ? G.officers[other.id].sk : ''];
     return out;`);
-  ok(c.who['하후돈'] && c.who['하후돈'][0] === '극장' && c.who['하후돈'][1][1] === 'S' && c.who['관색'] && c.who['관색'][0] === '극장' && c.who['관색'][1][1] === 'A', `하후돈 ${JSON.stringify(c.who['하후돈'])} · 관색 ${JSON.stringify(c.who['관색'])}`);
-  ok(c.bad.length === 0 && c.n > 30, `병과 특기(창장 · 극장 · 궁장 · 기장 · 궁신 · 기신)는 그 병과의 적성이 가장 높다 — 아홉 시대의 ${c.n}명` + (c.bad.length ? ' · 어긋남: ' + c.bad.join(', ') : ''));
-  ok(c.mig[0] === '극장' && c.mig[1] === '기장', `옛 저장의 하후돈(기장)은 열 때 극장으로 · 다른 기장은 그대로(${c.mig.join(' · ')})`);
+  ok(c.who['하후돈'] && c.who['하후돈'][0] === '극술' && c.who['하후돈'][1][1] === 'S' && c.who['관색'] && c.who['관색'][0] === '극술' && c.who['관색'][1][1] === 'A', `하후돈 ${JSON.stringify(c.who['하후돈'])} · 관색 ${JSON.stringify(c.who['관색'])}`);
+  ok(c.bad.length === 0 && c.n > 30, `병과 특기(창술 · 극술 · 궁술 · 기마 · 명궁 · 맹진)는 그 병과의 적성이 가장 높다 — 아홉 시대의 ${c.n}명` + (c.bad.length ? ' · 어긋남: ' + c.bad.join(', ') : ''));
+  ok(c.mig[0] === '극술' && c.mig[1] === '기마', `옛 저장의 하후돈(기마)은 열 때 극술으로 · 다른 기마은 그대로(${c.mig.join(' · ')})`);
 }
 
 console.log('D 누를 때까지 멈추는 소식(18)');

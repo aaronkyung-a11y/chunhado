@@ -1,7 +1,7 @@
 # v0.35 — 싸움 묶음을 화면으로 확인한다.          python3 tests/d52.py      찍은 그림은 tests/shots52/
 #   43 군자금(출진 창의 금 한 줄 · 부대 창의 [군자금] → 진 · 망루 · 독려 · 징발 · 지도의 진과 망루 · 남의 망루를 친다 · 망루가 쏘는 장면)
 #   24 [시설 파괴]가 없다 · 45 큰 산 너머 · 44 불길을 지난다(취소하면 되돌아온다) · 37 벽력거의 돌과 소리 · 36 연노 · 30 거드는 부대의 한마디 ·
-#   41 이간에 속은 부대 · 혼란 · 위보에 걸린 부대의 차례 · 40 일기토 곡 · 42 화살 맞는 소리 · 낱말이 끊기지 않는다(360 · 390 · 412)
+#   41 이간에 속은 부대 · 혼란 · 허보에 걸린 부대의 차례 · 40 일기토 곡 · 42 화살 맞는 소리 · 낱말이 끊기지 않는다(360 · 390 · 412)
 import sys, os, json, re, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser as B
@@ -103,7 +103,7 @@ def steps(pg):
     ok(c2['f'] == s2['food'] + K['forage'] * K['forageK'] and c2['g'] == 700 - K['cheer'] - K['forage'] and c2['dim'] and '병량 +' in c2['toast'], '징발: 병량 +%d · 금 −%d [%s]' % (K['forage'] * K['forageK'], K['forage'], c2['toast']))
     dtap(pg, '#modal [data-a=w][data-v=cheer]'); pg.wait_for_timeout(200)
     ok('이미 독려' in pg.evaluate('$("toast").textContent') and pg.evaluate('UMAP[X.u1].gold') == c2['g'], '흐린 줄을 누르면 까닭만 알리고 금은 그대로다')
-    pg.evaluate('off(UMAP[X.u1].off[0]).sk = "축성"'); dtap(pg, '#modal [data-a=w][data-v=camp]'); pg.wait_for_timeout(700)      # v0.41: 축성이면 바로 선다(날이 걸리는 것은 d59)
+    pg.evaluate('off(UMAP[X.u1].off[0]).sk = "토목"'); dtap(pg, '#modal [data-a=w][data-v=camp]'); pg.wait_for_timeout(700)      # v0.41: 토목이면 바로 선다(날이 걸리는 것은 d59)
     c3 = pg.evaluate('''() => { var u = UMAP[X.u1], w = workAt(u.c, u.r), o = w ? R3.works[w.id] : null; return { open: !!MODAL, n: G.works.length, t: w ? w.t : '', f: w ? w.f : -1, sp: !!(o && o.sp && o.sp.visible && o.sp.parent), done: u.done, g: u.gold, toast: $('toast').textContent, sel: !!UI.sel }; }''')
     ok(not c3['open'] and c3['n'] == 1 and c3['t'] == 'camp' and c3['sp'] and c3['done'] and c3['g'] == c2['g'] - K['camp'] and '진을 쳤습니다' in c3['toast'], '진: 부대가 선 칸에 진이 서고(지도에 그려진다) 그 턴의 행동을 마친다 [%s]' % c3['toast'])
     B.shot(pg, '43_camp', 500)
@@ -113,7 +113,7 @@ def steps(pg):
     bad = pg.evaluate(SCAN, '#sheet'); ok(not bad, '부대 창(진 안): 낱말이 끊기지 않는다 %s' % bad)
 
     print('43-3. 망루를 세운다')
-    pg.evaluate('() => { X.e1 = X.mk(X.E, "spear", 6000, X.F[0] + 4, X.F[1] + 3); X.u2 = X.mk(X.A, "spear", 5000, X.F[0], X.F[1] + 3, 500); off(UMAP[X.u2].off[0]).sk = "축성"; X.sel(X.u2); }'); pg.wait_for_timeout(500)
+    pg.evaluate('() => { X.e1 = X.mk(X.E, "spear", 6000, X.F[0] + 4, X.F[1] + 3); X.u2 = X.mk(X.A, "spear", 5000, X.F[0], X.F[1] + 3, 500); off(UMAP[X.u2].off[0]).sk = "토목"; X.sel(X.u2); }'); pg.wait_for_timeout(500)
     tapsel(pg, '#sheet [data-a=war]'); pg.wait_for_function('() => !!MODAL', timeout=8000)
     dtap(pg, '#modal [data-a=w][data-v=tower]'); pg.wait_for_timeout(700)
     t1 = pg.evaluate('''() => { var u = UMAP[X.u2], e = UMAP[X.e1], w = worksOf(G.player, 'tower')[0], o = w ? R3.works[w.id] : null; X.tw = w ? w.id : -1;
@@ -206,7 +206,7 @@ def steps(pg):
     ok(h1['near'] == 1 and h1['tie'] and len(said) == 1 and said[0].strip('“”') in h2['lines'] and not any('거듦' in t for t in h2['ft']) and '거들어' in h2['toast'] and h1['who'] in h2['toast'], '곁의 의형제 부대가 한마디 하며 거든다 %s · [%s]' % (said, h2['toast']))
     ok(h2['far'] > 0.25, '거드는 부대가 실제로 달려들어 친다(제자리에서 %.2f 만큼 움직였다)' % h2['far'])
 
-    print('41. 이간 · 혼란 · 위보')
+    print('41. 이간 · 혼란 · 허보')
     d1 = pg.evaluate('''() => { X.drop(); G.ties.length = 0; X.pc = ployChance; ployChance = function () { return 100; }; X.p1 = X.mk(X.A, 'spear', 6000, X.F[0] - 1, X.F[1]); X.t1 = X.mk(X.E, 'sword', 6000, X.F[0], X.F[1]); X.t2 = X.mk(X.E, 'spear', 9000, X.F[0] + 1, X.F[1]);
       UMAP[X.p1].morale = 100; X.sel(X.p1, X.t1); return targetActions(UMAP[X.p1], UI.target).filter(function (a) { return a.kind === 'ploy'; }).map(function (a) { return [a.label, !!a.ok]; }); }'''); pg.wait_for_timeout(500)
     pg.evaluate('''() => { window._tr = { on: true, p: [] }; (function f() { if (!_tr.on) return; var g = R3.units[X.t1] ? R3.units[X.t1].g.position : null; if (g) _tr.p.push([g.x, g.z]); requestAnimationFrame(f); })(); }''')
@@ -217,7 +217,7 @@ def steps(pg):
     print('    ', d1, d2)
     ok(i >= 0 and '“네 이놈, 배신하려 했구나!”' in d2['ft'] and '이간!' in d2['ft'] and d2['lost'] > 0 and '이간 성공' in d2['toast'], '이간: 속은 부대가 한마디 하고 곁의 제 편을 친다(−%s) [%s]' % (d2['lost'], d2['toast']))
     ok(d2['far'] > 0.25 and d2['to'] < d2['gap'], '속은 부대가 실제로 제 편 쪽으로 달려든다(%.2f 만큼 · 맞는 쪽으로 가까워진다)' % d2['far'])
-    for st, want, line in (('confuse', '혼란에 빠져 움직이지 못합니다', '“어디가 앞이냐!”'), ('rumor', '위보에 속아', '“뒤가 뚫렸다 한다 — 물러나라!”')):
+    for st, want, line in (('confuse', '혼란에 빠져 움직이지 못합니다', '“어디가 앞이냐!”'), ('rumor', '허보에 속아', '“뒤가 뚫렸다 한다 — 물러나라!”')):
         s1 = pg.evaluate('''async (st) => { X.drop(); var id = X.mk(X.A, 'spear', 6000, X.F[0], X.F[1]), u = UMAP[id]; setStatus(u, st, 2); EVQ.length = 0; phaseStart(G.player); syncScene();
           var ev = EVQ.filter(function (x) { return x.t === 'stat'; })[0]; if (!ev) return { none: true };
           var out = { st: ev.st, id: ev.id === id, left: ev.left, cls: evClass(ev), done: u.done }; window._pe = []; _cap.length = 0; _ft.length = 0;
@@ -227,7 +227,7 @@ def steps(pg):
         if st == 'confuse': B.shot(pg, '41_confused', 0)
         pg.evaluate('''() => { UI.play = null; $('app').classList.remove('playing'); talkHide(); showHome(); }''')
         print('    ', s1)
-        ok(not s1.get('none') and s1['st'] == st and s1['id'] and s1['cls'] == 2 and s1['done'] and any(want in c for c in s1['cap']) and line in s1['ft'] and s1['pe'] == ['stat'], '%s에 걸린 내 부대의 차례: 몸짓과 한 줄로 보인다 %s' % ('혼란' if st == 'confuse' else '위보', s1.get('cap')))
+        ok(not s1.get('none') and s1['st'] == st and s1['id'] and s1['cls'] == 2 and s1['done'] and any(want in c for c in s1['cap']) and line in s1['ft'] and s1['pe'] == ['stat'], '%s에 걸린 내 부대의 차례: 몸짓과 한 줄로 보인다 %s' % ('혼란' if st == 'confuse' else '허보', s1.get('cap')))
 
     print('44. 불길을 지난다')
     b1 = pg.evaluate('''() => { X.drop(); var c0 = X.F[0] - 3, r0 = X.F[1]; X.fu = X.mk(X.A, 'spear', 5000, c0, r0); for (var fr = r0 - 5; fr <= r0 + 5; fr++) setFire(c0 + 1, fr, 3); syncScene(); jumpTo(c0 + 1, r0, 1.5);

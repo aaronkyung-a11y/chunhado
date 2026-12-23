@@ -269,7 +269,7 @@ function offStatus(o) {
   return o.acted ? '행동 완료' : '대기';
 }
 /* v0.41(81 · 82) 특기를 도장처럼: 부대의 모든 무장의 특기를 한 줄에 늘어놓는다(누구 것인지는 적지 않는다). 들에서는 듣지 않는 것(금 · 병량 수입 따위)은 흐리게. 누르면 풀이 */
-var SK_PLOY = ['신산', '허실', '귀모', '통찰', '명경', '간파', '반계', '연환', '심모', '화신', '화공'], SK_HOME = ['부호', '미도', '명성', '능리', '번식', '발명', '인덕', '위압', '안력', '논객', '지도', '왕좌'];
+var SK_PLOY = ['천기', '권모', '원모', '혜안', '평심', '선견', '응수', '파급', '숙려', '염제', '열화'], SK_HOME = ['상재', '농정', '모병', '야장', '마정', '장인', '덕치', '기강', '안목', '언변', '경륜', '치세'];
 function skIcon(sk) { return '<i class="ski' + (SK_PLOY.indexOf(sk) >= 0 ? ' p' : (SK_HOME.indexOf(sk) >= 0 ? ' h' : '')) + '" data-sk="' + sk + '" role="button" aria-label="특기 ' + sk + '">' + sk + '</i>'; }
 function skIcons(os) {
   var seen = {}, L = []; os.forEach(function (o) { if (o.sk && !seen[o.sk]) { seen[o.sk] = 1; L.push(o.sk); } });
@@ -804,7 +804,7 @@ function showAdvisor() {
     on: { set: function (el) { var o = off(+el.getAttribute('data-v')), r = setAdvisor(f, o.id); if (!r.ok) return toast(r.msg); sfx('ui'); talk(o, sayLine(o, 'advisor'), josa(o.n, '을를') + ' 군사로 삼았습니다 (지력 ' + o.int + ')'); refreshDialog(); refreshSheet(); } }
   }, true);
 }
-/* ---------- 상태 이상(혼란·위보·불길)을 글로 ---------- */
+/* ---------- 상태 이상(혼란·허보·불길)을 글로 ---------- */
 function stChips(u) {
   var h = '', n = statusLeft(u);
   if (u.status) h += '<b class="stc st-' + u.status + '">' + statusName(u.status) + (n > 0 ? ' ' + days(n) : ' · 곧 풀림') + '</b>';
@@ -820,10 +820,10 @@ function statusLeftText(u) {
 function statusBanner(u) {
   var h = '';
   if (u.status === 'confuse') h += '<div class="stb st-confuse"><b>혼란</b><i>' + statusLeftText(u) + '</i><span>행동 불가 · 받는 피해 +25% · 반격 없음</span></div>';
-  else if (u.status === 'rumor') h += '<div class="stb st-rumor"><b>위보</b><i>' + statusLeftText(u) + '</i><span>명령 불가 · 자기 거점 쪽으로 후퇴 · 반격 없음</span></div>';
+  else if (u.status === 'rumor') h += '<div class="stb st-rumor"><b>허보</b><i>' + statusLeftText(u) + '</i><span>명령 불가 · 자기 거점 쪽으로 후퇴 · 반격 없음</span></div>';
   if (unitOnFire(u)) {
     var ft = G.fires[K(u.c, u.r)];
-    h += '<div class="stb st-fire"><b>불길 속</b><i>' + (ft <= 1 ? '이번 턴이 지나면 꺼집니다' : '불은 ' + days(ft) + ' 더 탑니다') + '</i><span>' + (uHas(u, '화신') ? '화신 — 불에 다치지 않음' : '턴마다 병력 −250~400 · 기력 −5') + '</span></div>';
+    h += '<div class="stb st-fire"><b>불길 속</b><i>' + (ft <= 1 ? '이번 턴이 지나면 꺼집니다' : '불은 ' + days(ft) + ' 더 탑니다') + '</i><span>' + (uHas(u, '염제') ? '염제 — 불에 다치지 않음' : '턴마다 병력 −250~400 · 기력 −5') + '</span></div>';
   }
   return h;
 }
@@ -1081,7 +1081,7 @@ function facYield(b, pi) {
 function facNow(b, pi) {
   var fc = b.plots[pi].fac, t = fc.t, lv = fc.lv, y = facYield(b, pi), pre = fc.done ? '지금 ' : '다 지으면 ', op = incPct(b.order), why = [], n, i;
   if (t === 'market' || t === 'farm') {
-    var sup = t === 'market' ? 'mint' : 'granary', skl = t === 'market' ? '부호' : '미도';
+    var sup = t === 'market' ? 'mint' : 'granary', skl = t === 'market' ? '상재' : '농정';
     n = Math.min(2, adjFacCount(b, pi, sup));
     if (n) why.push('옆 ' + FAC[sup].name + ' ' + n + '곳 +' + n * 50 + '%');
     if (op < 100) why.push('치안 ' + b.order + ' → ' + op + '%');
@@ -1285,7 +1285,7 @@ function todoList() {
   });
   us.forEach(function (u) {
     if (u.status) out.push({ cls: 'warn', ic: u.status === 'confuse' ? '亂' : '僞', t: uName(u) + ' — ' + statusName(u.status) + ' (' + statusLeftText(u) + ')', s: '', go: ['unit', u.id], lb: '보기', info: 1, say: josa(uSay(u), '이가') + ' ' + statusName(u.status) + '에 빠졌습니다.' });
-    if (unitOnFire(u) && !uHas(u, '화신')) out.push({ cls: 'warn', ic: '火', t: uName(u) + ' — 불길 속', s: '', go: ['unit', u.id], lb: '보기', info: 1, say: josa(uSay(u), '이가') + ' 불길 속에 있습니다. 어서 빼내십시오.' });
+    if (unitOnFire(u) && !uHas(u, '염제')) out.push({ cls: 'warn', ic: '火', t: uName(u) + ' — 불길 속', s: '', go: ['unit', u.id], lb: '보기', info: 1, say: josa(uSay(u), '이가') + ' 불길 속에 있습니다. 어서 빼내십시오.' });
   });
   duelAsks().forEach(function (x) {                             // v0.16: AI 가 걸어온 일기토
     var a = UMAP[x.a], d = UMAP[x.d], la = uLeader(a), ld = uLeader(d);
@@ -1750,7 +1750,7 @@ function targetActions(u, t) {
     out.push({ kind: 'attack', label: '공격', sub: fresh ? '다음 턴부터' : (blk ? '산 너머 — 쏘지 못함' : (d <= rg ? '<span class="nb">병력 -' + fmt(e.t) + '</span> <span class="nb">· 내구 -' + fmt(e.d) + '</span>' : '사거리 밖')), ok: d <= rg && !fresh && !blk, pri: true });
   } else {
     var inF = ployTargets(u, PLOYS[0]).some(function (x) { return x.c === t.c && x.r === t.r; });
-    out.push({ kind: 'ploy', ploy: PLOYS[0], label: '화계', adv: inF ? ployAdvice(u, PLOYS[0], t) : null, sub: inF ? '기력 10' + advMark(ployAdvice(u, PLOYS[0], t)) : '불가', ok: inF });
+    out.push({ kind: 'ploy', ploy: PLOYS[0], label: '화공', adv: inF ? ployAdvice(u, PLOYS[0], t) : null, sub: inF ? '기력 10' + advMark(ployAdvice(u, PLOYS[0], t)) : '불가', ok: inF });
   }
   return out;
 }
@@ -1792,7 +1792,7 @@ function showTacticInfo(u, d) {
         '<li>무장 = (내 부대 최고 무력×0.6 + 주장 통솔×0.4 − 상대 부대 최고 통솔) × ' + TACTIC_K.stat + ' (' + TACTIC_K.statLo + ' ~ +' + TACTIC_K.statHi + ')</li>' +
         '<li>병력 = 내 병력이 상대의 절반이면 −8, 두 배면 +8. 피해에도 병력 차가 들어갑니다(지금 ×' + tacticSizeK(u, d).toFixed(2) + ').</li>' +
         '<li>지형 = 적이 숲·구릉에 있으면 −5, 강 위에 있으면 +5. 기병 전법은 평지에서 평지의 적에게 +' + TERR_K.cavTacOpen + '(피해도 ×' + TERR_K.cavTacPlain.toFixed(2) + '), 숲에서는 ' + TERR_K.cavTacForest + ', 강에서는 쓸 수 없습니다' + (tacticTerrK(u, d) !== 1 ? '(지금 피해 ×' + tacticTerrK(u, d).toFixed(2) + ')' : '') + '.</li>' +
-        '<li>창장·극장·궁장·기장 같은 특기가 맞으면 성공한 전법은 모두 대성공입니다. 비장·용장·신장은 무력이 낮은 적을 칠 때 그렇습니다.</li></ul></details>';
+        '<li>창술·극술·궁술·기마 같은 특기가 맞으면 성공한 전법은 모두 대성공입니다. 돌관·맹위·만부는 무력이 낮은 적을 칠 때 그렇습니다.</li></ul></details>';
       return h + '</div></div>';
     }, on: {}
   });
@@ -1811,14 +1811,14 @@ function resultMsg(name, res, hideDuel) {                          // hideDuel(v
   if (res.kind === 'challenge') return name + ' 일기토 신청 → ' + res.tname + (res.accepted ? (res.duel && !hideDuel ? ' — ' + (res.duel.draw ? '비김' : (res.duel.win ? res.duel.a : res.duel.d) + ' 승' + (res.duel.ko ? '(쓰러뜨림)' : '')) : ' — 응함') : ' — 받지 않음 (기력 -' + res.mor + ')');      // v0.16: AI 도 건다
   var msg = name + ' ';
   if (res.kind === 'ploy') {
-    if (res.success) msg += res.ploy + ' 성공' + (res.victim ? ' — 곁의 ' + josa(res.victim, '을를') + ' 침' : '') + (res.dmg ? ' (-' + fmt(res.dmg) + ')' : '') + (res.st ? ' — ' + statusName(res.st) + ' ' + days(res.stN) : '') + (res.calmed && res.calmed.length ? ' — ' + res.calmed.join(' · ') + ' 정신을 차림' : '') + (res.chain ? ' · 연환!' : '');
-    else msg += res.ploy + ' 실패 (' + pcWas(res.p, '성공률') + ')' + (res.reflected ? ' — 반계에 당했습니다!' + (res.selfSt ? ' 우리 부대가 ' + statusName(res.selfSt) + ' ' + days(res.selfStN) : '') : '');
+    if (res.success) msg += res.ploy + ' 성공' + (res.victim ? ' — 곁의 ' + josa(res.victim, '을를') + ' 침' : '') + (res.dmg ? ' (-' + fmt(res.dmg) + ')' : '') + (res.st ? ' — ' + statusName(res.st) + ' ' + days(res.stN) : '') + (res.calmed && res.calmed.length ? ' — ' + res.calmed.join(' · ') + ' 정신을 차림' : '') + (res.chain ? ' · 파급!' : '');
+    else msg += res.ploy + ' 실패 (' + pcWas(res.p, '성공률') + ')' + (res.reflected ? ' — 응수에 당했습니다!' + (res.selfSt ? ' 우리 부대가 ' + statusName(res.selfSt) + ' ' + days(res.selfStN) : '') : '');
   } else {
     if (res.kind === 'tactic') msg += res.tac + (res.fail ? ' 실패' : (res.crit ? ' 대성공' : ' 성공')); else msg += '공격';
     msg += ' → ' + res.tname + ' -' + fmt(res.dmg);
     if (res.fail && res.pOk !== undefined) msg += ' (' + pcWas(res.pOk, '성공률') + ')';
     if (res.dur) msg += ' · 내구 -' + fmt(res.dur);
-    if (res.dmg2) msg += ' · 연전 -' + fmt(res.dmg2);
+    if (res.dmg2) msg += ' · 연격 -' + fmt(res.dmg2);
     if (res.rep) msg += ' · 한 번 더 쏘아 -' + fmt(res.rep);          // v0.31 · v0.35(36)
     if (res.sup) msg += ' · ' + res.sup.label + ' ' + josa(res.sup.who, '이가') + ' 거들어 -' + fmt(res.sup.dmg);
     if (res.pushed >= 2) msg += ' · 두 칸 밀어냄'; else if (res.pushed === 1) msg += ' · 밀어냄';
@@ -1847,14 +1847,14 @@ function resultFx(res, noDuel) {                                   // noDuel(v0.
   var ac = res.ac1 !== undefined ? res.ac1 : res.ac, ar = res.ar1 !== undefined ? res.ar1 : res.ar;
   if (res.kind === 'ploy') {
     if (res.success) {
-      floatText(res.c, res.r, res.ploy + '!', res.ploy === '화계' ? '#c8551f' : C_PLOY, 0, true, -34);
+      floatText(res.c, res.r, res.ploy + '!', res.ploy === '화공' ? '#c8551f' : C_PLOY, 0, true, -34);
       if (res.ploy === '이간' && res.victim) floatText(res.c, res.r, '“네 이놈, 배신하려 했구나!”', C_INK, 200, true, -8);      // v0.35(41): 속은 부대의 한마디
       if (res.dmg) floatText(res.vc !== undefined ? res.vc : res.c, res.vr !== undefined ? res.vr : res.r, '-' + fmt(res.dmg), C_DMG, 260);      // v0.30: 이간의 피해는 맞은 제 편의 머리 위에
       if (res.st) floatText(res.c, res.r, statusName(res.st) + ' ' + days(res.stN), C_PLOY, 420, false, 26);      // 걸린 상태와 턴 수
-      sfx(res.ploy === '화계' ? 'fire' : (res.ploy === '소화' ? 'douse' : 'wind'));
+      sfx(res.ploy === '화공' ? 'fire' : (res.ploy === '불 끄기' ? 'douse' : 'wind'));
     } else {
       floatText(res.c, res.r, '실패', C_DIM); sfx('miss');
-      if (res.reflected) { floatText(res.ac, res.ar, '반계!', C_PLOY, 300, true); if (res.selfSt) floatText(res.ac, res.ar, statusName(res.selfSt) + ' ' + days(res.selfStN), C_PLOY, 640, false, 26); }
+      if (res.reflected) { floatText(res.ac, res.ar, '응수!', C_PLOY, 300, true); if (res.selfSt) floatText(res.ac, res.ar, statusName(res.selfSt) + ' ' + days(res.selfStN), C_PLOY, 640, false, 26); }
     }
   } else {
     // 글씨가 한자리에 겹치지 않게: 전법 이름은 위, 피해는 가운데, 덧붙는 것은 아래로 차례차례
@@ -1863,7 +1863,7 @@ function resultFx(res, noDuel) {                                   // noDuel(v0.
     else if (res.crit) floatText(res.c, res.r, '크리티컬!', C_INK, 0, true, -34);
     floatText(tc, tr, '-' + fmt(res.dmg), C_DMG, res.kind === 'tactic' || res.crit ? 200 : 0, res.crit || (res.kind === 'tactic' && !res.fail));
     if (res.dur) floatText(tc, tr, '내구 -' + fmt(res.dur), C_CNT, 380, false, 26);
-    if (res.dmg2) floatText(tc, tr, '연전 -' + fmt(res.dmg2), C_DMG, 620, false, 26);
+    if (res.dmg2) floatText(tc, tr, '연격 -' + fmt(res.dmg2), C_DMG, 620, false, 26);
     if (res.rep) floatText(tc, tr, '-' + fmt(res.rep), C_DMG, 820, false, 26);      // v0.31 · v0.35(36): '연노' 글자 대신 두 번째 화살 무리가 닿을 때 피해만
     if (res.sup) { floatText(res.sup.c, res.sup.r, '“' + supLine(res.sup) + '”', C_INK, 380, true, -30); floatText(tc, tr, '-' + fmt(res.sup.dmg), '#7a3b2e', 980, false, 48); }      // v0.35(30): 거드는 부대의 한마디 → 실제로 친 뒤에 피해
     if (res.extra) res.extra.forEach(function (x, i) { floatText(x.c, x.r, '-' + fmt(x.dmg), C_DMG, 300 + i * 80); if (x.mor) floatText(x.c, x.r, '기력 -' + x.mor, C_PLOY, 560 + i * 80, false, 26); });
@@ -1963,7 +1963,7 @@ function doAct(a) {
       duelThen(function () {
         UI.busy = false;
         if (res.duelS && res.duel) msg += duelTxt(res.duel) + (res.duelS.done && (res.killed || res.selfDead) ? ' · 궤멸!' : '');
-        var wdL = DEADL, W0 = fellB && res.tf >= 0 ? warOfFall({ b: fellB.id, by: u.f, old: res.tf, ut: u.type, uo: u.off[0] }) : warOfDead(wdL, res.ploy === '화계' || res.tac === '화선'); DEADL = [];
+        var wdL = DEADL, W0 = fellB && res.tf >= 0 ? warOfFall({ b: fellB.id, by: u.f, old: res.tf, ut: u.type, uo: u.off[0] }) : warOfDead(wdL, res.ploy === '화공' || res.tac === '화선'); DEADL = [];
         warShow(W0, function () {                                        // v0.46: 큰 싸움이면 장면을 보여 준 뒤에
         if (fellB) fxFall(fellB, fellB.kind === 'gate' ? '점령' : '함락');
         if (miss) talk(pa.adv, miss, msg, 3600, paRole); else toast(msg, 3200);
@@ -2009,9 +2009,9 @@ function unitSheet(u) {
         UI.rc = unitReach(x); UI.atk = allTargets(x); UI.target = null; mpathOf(x); refreshSheet(); requestDraw();
       },
       unmarch: function () { UI.march = null; UI.pickMarch = false; UI.mNew = null; UI.mpath = null; var x = UMAP[u.id]; if (x) { if (x.aim) aimClear(x); x.dest = -1; } refreshSheet(); requestDraw(); },      // 행군 취소 · 공격 명령 취소
-      calm: function () {                                           // v0.30 진정
+      calm: function () {                                           // v0.30 수습
         var x = selUnit(); if (!x || UI.busy) return; var res = unitPloy(x, PLOYS[4], { c: x.c, r: x.r }); if (!res.ok) { toast(res.msg); return; }
-        UI.busy = true; animAct(res, function () { UI.busy = false; toast(res.success ? res.calmed.join(' · ') + ' — 정신을 차렸습니다' : '진정 실패 (' + pcWas(res.p, '성공률') + ')', 2400); clearSel(); afterAction(); }, function () { sfx(res.success ? 'douse' : 'wind'); }); requestDraw();
+        UI.busy = true; animAct(res, function () { UI.busy = false; toast(res.success ? res.calmed.join(' · ') + ' — 정신을 차렸습니다' : '수습 실패 (' + pcWas(res.p, '성공률') + ')', 2400); clearSel(); afterAction(); }, function () { sfx(res.success ? 'douse' : 'wind'); }); requestDraw();
       },
       douse: function () { var x = selUnit(); if (!x || UI.busy) return; var res = unitPloy(x, PLOYS[3], { c: x.c, r: x.r }); if (!res.ok) { toast(res.msg); return; } UI.busy = true; animAct(res, function () { UI.busy = false; toast('주위의 불을 껐습니다'); clearSel(); afterAction(); }, function () { sfx('douse'); }); requestDraw(); },
       act: function (el) { var a = st.acts[+el.getAttribute('data-v')]; if (a && a.ok) doAct(a); else if (a) toast(a.sub); },
@@ -2074,8 +2074,8 @@ function unitSheet(u) {
             (x.ox >= 0 ? '' : '<button class="act" type="button" data-a="wait"><b>대기</b></button>') +      // v0.27: 움직인 뒤에는 누를 것이 없다
             (x.type !== 'trans' && (x.gold || 0) > 0 ? '<button class="act" type="button" data-a="war"><b>군자금</b><small>금 ' + fmt(x.gold) + '</small></button>' : '') +      // v0.35(43): 금을 실은 부대만
             '<button class="act' + (x.ox >= 0 ? '' : ' off') + '" type="button" data-a="undo"><b>이동 취소</b></button>' +
-            (canDouse ? '<button class="act" type="button" data-a="douse"><b>소화</b><small>기력 10</small></button>' : '') +
-            (canCalm ? '<button class="act" type="button" data-a="calm"><b>진정</b><small><em class="pc">' + pcG(ployChance(x, PLOYS[4], null)) + '</em> <span class="nb">· 곁의 아군 ' + calmList(x).length + '부대</span> <span class="nb">· 기력 ' + PLOYS[4].cost + '</span></small></button>' : '') +
+            (canDouse ? '<button class="act" type="button" data-a="douse"><b>불 끄기</b><small>기력 10</small></button>' : '') +
+            (canCalm ? '<button class="act" type="button" data-a="calm"><b>수습</b><small><em class="pc">' + pcG(ployChance(x, PLOYS[4], null)) + '</em> <span class="nb">· 곁의 아군 ' + calmList(x).length + '부대</span> <span class="nb">· 기력 ' + PLOYS[4].cost + '</span></small></button>' : '') +
             (x.type === 'trans' ? '<button class="act' + (supplyPairs(x).length ? ' pri' : ' off') + '" type="button" data-a="supply"><b>보급</b><small>' + (supplyPairs(x).length ? '옆의 아군 부대에' : '아군 부대 옆에서') + '</small></button>' : (supplyPairs(x).length ? '<button class="act pri" type="button" data-a="supply"><b>보급 받기</b><small>옆의 수송대에서</small></button>' : '')) +
             (x.type === 'trans' ? gohomeBtn(x) : '') +
             ((x.dest >= 0 || x.aim) ? '<button class="act" type="button" data-a="unmarch"><b>' + (x.aim ? '명령 취소' : '행군 취소') + '</b></button>' : '') + '</div>' +
@@ -2104,7 +2104,7 @@ function flowWar(u) {
   }
   showDialog({
     render: function () {
-      var nd = workNeed(u), h = dlgHead('군자금 — ' + uName(u)) + '<div class="dlg-b"><p class="note">실은 금 <b>' + fmt(u.gold || 0) + '</b> · 진과 망루는 이 부대가 지으면 <b>' + (nd ? days(nd) : '바로') + '</b>' + (nd ? ' 걸립니다(지력 ' + uInt(u) + ')' : ' 섭니다(' + (uHas(u, '축성') ? '축성' : '지력 ' + uInt(u)) + ')') + ' · 성에서 ' + WAR_K.baseGap + '칸 밖 · 그 턴의 행동을 마칩니다. 독려와 징발은 턴에 한 번씩, 행동을 쓰지 않습니다.</p><div class="rows warl">';
+      var nd = workNeed(u), h = dlgHead('군자금 — ' + uName(u)) + '<div class="dlg-b"><p class="note">실은 금 <b>' + fmt(u.gold || 0) + '</b> · 진과 망루는 이 부대가 지으면 <b>' + (nd ? days(nd) : '바로') + '</b>' + (nd ? ' 걸립니다(지력 ' + uInt(u) + ')' : ' 섭니다(' + (uHas(u, '토목') ? '토목' : '지력 ' + uInt(u)) + ')') + ' · 성에서 ' + WAR_K.baseGap + '칸 밖 · 그 턴의 행동을 마칩니다. 독려와 징발은 턴에 한 번씩, 행동을 쓰지 않습니다.</p><div class="rows warl">';
       KS.forEach(function (k) {
         var why = warErr(u, k[0]);
         h += '<button class="row' + (why ? ' dim' : '') + '" type="button" data-a="w" data-v="' + k[0] + '"><span class="mid"><span class="nm">' + k[1] + ' <small>' + k[2] + '</small></span><span class="ds">' + fxTxt(k[0]) + '</span>' + (why ? '<span class="ds bad">' + why + '</span>' : '') + '</span><span class="rt">' + (why ? '' : '<b class="hi">') + '금 ' + WAR_K[k[0]] + (why ? '' : '</b>') + '</span></button>';
@@ -2347,8 +2347,8 @@ function showOrderInfo(b) {
       var o = b.order;
       return dlgHead(b.n + ' 치안 ' + o) + '<div class="dlg-b"><div class="stats ordst"><div><span>' + ico('gold') + '금·병량 수입</span><b' + (o < 50 ? ' class="bad"' : '') + '>' + incPct(o) + '%</b></div><div><span>' + ico('troops') + '징병량</span><b' + (o < 50 ? ' class="bad"' : '') + '>' + (o < 20 ? '징병 불가' : draftPct(o) + '%') + '</b></div></div>' +
         '<div class="help"><ul><li>수입은 치안 100일 때 100%, 0일 때 50%입니다. 징병량은 100일 때 100%, 0일 때 40%이고 <b>치안이 20 아래면 징병할 수 없습니다</b>.</li>' +
-        '<li><b>내려갈 때</b> — 징병할 때마다 −10(인덕 −5) · 50을 넘으면 매월 −1 · 도시의 병량이 바닥나면 턴마다 −3 · 성이 함락되면 −25</li>' +
-        '<li><b>올릴 때</b> — <b>순찰</b>(금 ' + COST.patrol + '). 무력이나 통솔이 높은 무장일수록, 여럿이 할수록 많이 오릅니다(위압은 두 배).</li>' +
+        '<li><b>내려갈 때</b> — 징병할 때마다 −10(덕치 −5) · 50을 넘으면 매월 −1 · 도시의 병량이 바닥나면 턴마다 −3 · 성이 함락되면 −25</li>' +
+        '<li><b>올릴 때</b> — <b>순찰</b>(금 ' + COST.patrol + '). 무력이나 통솔이 높은 무장일수록, 여럿이 할수록 많이 오릅니다(기강은 두 배).</li>' +
         '<li>가만히 두면 50으로 내려가 수입이 75%에 머뭅니다. 치안이 낮다고 민란이 나거나 무장이 떠나지는 않습니다.</li></ul></div></div>';
     }, on: {}
   }, true);
@@ -2366,13 +2366,13 @@ function flowDraft(b) {
   if (!hasFac(b, 'barracks')) return toast('병영이 필요합니다');
   var capD = draftCap(b);                                          // v0.36(2): 성의 크기와 병영 단계로 정해지는 한도
   if (b.troops >= capD) return toast('병력이 이 성의 한도(' + fmt(capD) + ')에 찼습니다 — 병영의 레벨을 올리거나 병영을 더 지으면 한도가 늡니다', 3400);
-  pickOfficers({ title: '징병 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'cha', key: function (o) { return o.cha + (o.sk === '명성' ? 40 : 0); }, auto: function (n) { return autoPick('draft', b, null, n); },
-    preview: function (os) { var dn = draftAmount(b, os), room = capD - b.troops; return '예상 <b>+' + fmt(Math.min(dn, room)) + '명</b>' + (dn > room ? ' <small class="nb">(한도 ' + fmt(capD) + ')</small>' : '') + ' · 치안 -' + (anyHas(os, '인덕') ? 5 : 10) + ' · 금 ' + COST.draft + '<br><small>병력 ' + fmt(b.troops) + ' / 한도 ' + fmt(capD) + '</small>'; } },
+  pickOfficers({ title: '징병 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'cha', key: function (o) { return o.cha + (o.sk === '모병' ? 40 : 0); }, auto: function (n) { return autoPick('draft', b, null, n); },
+    preview: function (os) { var dn = draftAmount(b, os), room = capD - b.troops; return '예상 <b>+' + fmt(Math.min(dn, room)) + '명</b>' + (dn > room ? ' <small class="nb">(한도 ' + fmt(capD) + ')</small>' : '') + ' · 치안 -' + (anyHas(os, '덕치') ? 5 : 10) + ' · 금 ' + COST.draft + '<br><small>병력 ' + fmt(b.troops) + ' / 한도 ' + fmt(capD) + '</small>'; } },
     function (os) { var r = cmdDraft(b, ids(os)); return done(r, r.ok ? '징병 +' + fmt(r.n) + '명' : '', 'drums', os[0], 'draft'); });
 }
 function flowPatrol(b) {
-  pickOfficers({ title: '순찰 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'war', key: function (o) { return Math.max(o.war, o.ldr) + (o.sk === '위압' ? 40 : 0); }, auto: function (n) { return autoPick('patrol', b, null, n); },
-    preview: function (os) { var v = Math.round(5 + Math.max(bestOf(os, 'war'), bestOf(os, 'ldr')) / 9 + (os.length - 1) * 2); if (anyHas(os, '위압')) v *= 2; v = Math.min(v, 100 - b.order); return '치안 <b>+' + v + '</b> · 금 ' + COST.patrol + '<br><small>수입 ' + incPct(b.order) + '% → ' + incPct(b.order + v) + '%</small>'; } },
+  pickOfficers({ title: '순찰 — 담당 무장', list: idleOfficers(b), max: 3, hi: 'war', key: function (o) { return Math.max(o.war, o.ldr) + (o.sk === '기강' ? 40 : 0); }, auto: function (n) { return autoPick('patrol', b, null, n); },
+    preview: function (os) { var v = Math.round(5 + Math.max(bestOf(os, 'war'), bestOf(os, 'ldr')) / 9 + (os.length - 1) * 2); if (anyHas(os, '기강')) v *= 2; v = Math.min(v, 100 - b.order); return '치안 <b>+' + v + '</b> · 금 ' + COST.patrol + '<br><small>수입 ' + incPct(b.order) + '% → ' + incPct(b.order + v) + '%</small>'; } },
     function (os) { var r = cmdPatrol(b, ids(os)); return done(r, r.ok ? '치안 +' + r.n : '', 'patrol', os[0], 'patrol'); });
 }
 function flowTrain(b) {
@@ -2392,7 +2392,7 @@ function flowProduce(b) {
       var k = kinds[+el.getAttribute('data-v')];
       if (!hasFac(b, k[2])) return toast(josa(FAC[k[2]].name, '이가') + ' 필요합니다');
       pickOfficers({ push: true, title: k[1] + ' 생산 — 담당 무장', list: idleOfficers(b), max: k[0] === 'ram' || SHIPS[k[0]] ? 1 : 3, hi: 'int', key: function (o) { return o.int; }, auto: function (n) { return autoPick('produce', b, { kind: k[0] }, n); },
-        preview: function (os) { return SHIPS[k[0]] ? k[1] + ' 한 무리 · 금 ' + shipCost(k[0], os) : k[0] === 'ram' ? k[1] + ' 1대 · 금 ' + (anyHas(os, '발명') ? COST.ramInv : COST.ram) : '예상 <b>+' + fmt(produceAmount(b, k[0], os)) + '</b> · 금 ' + COST.produce; } },
+        preview: function (os) { return SHIPS[k[0]] ? k[1] + ' 한 무리 · 금 ' + shipCost(k[0], os) : k[0] === 'ram' ? k[1] + ' 1대 · 금 ' + (anyHas(os, '장인') ? COST.ramInv : COST.ram) : '예상 <b>+' + fmt(produceAmount(b, k[0], os)) + '</b> · 금 ' + COST.produce; } },
         function (os) { var r = cmdProduce(b, k[0], ids(os)); return done(r, r.ok ? k[1] + ' +' + fmt(r.n) : '', 'hammer', os[0], 'produce', k[1]); });
     } }
   });
@@ -2418,7 +2418,7 @@ function flowTrade(b) {
   });
 }
 function flowSearch(b) {
-  pickOfficers({ title: '탐색 — 담당 무장', list: idleOfficers(b), max: 1, hi: 'pol', key: function (o) { return o.pol + (o.sk === '안력' ? 50 : 0); }, auto: function (n) { return autoPick('search', b, null, 1); }, preview: function () { return '인재나 재물을 찾습니다' + (itemsHiddenAt(b).length ? ' · <b>이 성 어딘가에 ' + itemsHiddenAt(b)[0].n + (itemsHiddenAt(b).length > 1 ? ' 등' : '') + '이 숨어 있다는 소문</b>이 있습니다' : ''); },
+  pickOfficers({ title: '탐색 — 담당 무장', list: idleOfficers(b), max: 1, hi: 'pol', key: function (o) { return o.pol + (o.sk === '안목' ? 50 : 0); }, auto: function (n) { return autoPick('search', b, null, 1); }, preview: function () { return '인재나 재물을 찾습니다' + (itemsHiddenAt(b).length ? ' · <b>이 성 어딘가에 ' + itemsHiddenAt(b)[0].n + (itemsHiddenAt(b).length > 1 ? ' 등' : '') + '이 숨어 있다는 소문</b>이 있습니다' : ''); },
       rt: function (o) { return advMark(searchAdvice(b, o)) + (o.sk || '—'); },
       say: function (os) { return advSay(searchAdvice(b, os[0]), '', '오늘 숨은 인재를 만날 것입니다.', '오늘은 인재를 만나지 못할 것입니다.'); } },
     function (os) {
@@ -3145,7 +3145,7 @@ function wxCap() {                                             // 새 턴의 자
   var x = wxNow(), a = []; if (x.snow) a.push('눈'); if (x.rain) a.push('비'); if (x.str >= 3) a.push(WIND_NAME[x.dir] + ' 강풍');
   return a.length ? ' · ' + a.join(' · ') : '';
 }
-function wxFireNote(u, tu) {                                   // 화계 단추에 적는 날씨의 몫
+function wxFireNote(u, tu) {                                   // 화공 단추에 적는 날씨의 몫
   var w = wxFireTerms(u, tu), a = [];
   if (w.rain) a.push((wxNow().snow ? '눈 −' : '비 −') + (-w.rain));
   if (w.wind) a.push(w.wind > 0 ? '순풍 +' + w.wind : '맞바람 −' + (-w.wind));
@@ -3154,11 +3154,11 @@ function wxFireNote(u, tu) {                                   // 화계 단추�
 function wxEffects(x) {
   var L = [], wet = x.rain || x.snow, k = x.str * WX_K.windFire;
   if (x.s === 3) L.push('<b>겨울</b> — 눈길에 행군이 느려집니다(이동력 ×' + WX_K.snowMp + ' — 보병 ' + UNIT_TYPES.spear.mp + ' → ' + Math.round(UNIT_TYPES.spear.mp * WX_K.snowMp) + ' · 기병 ' + UNIT_TYPES.cav.mp + ' → ' + Math.round(UNIT_TYPES.cav.mp * WX_K.snowMp) + '). 3월에 풀립니다. 도착까지의 일수에는 이미 들어 있습니다.');
-  if (wet) L.push('<b>' + (x.snow ? '눈' : '비') + '</b> — 불이 빨리 꺼지고 번지지 않습니다. 화계 성공률 −' + WX_K.rainFire + '.');
+  if (wet) L.push('<b>' + (x.snow ? '눈' : '비') + '</b> — 불이 빨리 꺼지고 번지지 않습니다. 화공 성공률 −' + WX_K.rainFire + '.');
   if (x.str >= 3) L.push('<b>강풍</b> — ' + (wet ? '불이 더디게 꺼집니다.' : '불이 <b>꺼지지 않고 ' + WIND_TO[x.dir] + '쪽 칸으로 번집니다</b>(' + WX_K.galeSpread + '% · 숲은 ' + WX_K.galeForest + '%). 우리 부대와 시설이 그쪽에 있으면 조심하십시오.'));
   else if (x.str === 2 && !wet) L.push('<b>바람</b> — 불이 ' + WIND_TO[x.dir] + '쪽의 숲으로 번지기 쉽습니다(' + WX_K.windSpread + '%).');
-  if (!x.str) L.push('<b>바람 없음</b> — 불이 바람을 타고 번지지 않습니다. 화계에 바람의 덕도 탓도 없습니다.');
-  else L.push('바람을 <b>등지고</b> 지르는 화계(' + WIND_TO[x.dir] + '쪽에 선 적에게)는 성공률 +' + k + ', 바람을 안고 지르면 −' + k + '.');
+  if (!x.str) L.push('<b>바람 없음</b> — 불이 바람을 타고 번지지 않습니다. 화공에 바람의 덕도 탓도 없습니다.');
+  else L.push('바람을 <b>등지고</b> 지르는 화공(' + WIND_TO[x.dir] + '쪽에 선 적에게)는 성공률 +' + k + ', 바람을 안고 지르면 −' + k + '.');
   return L;
 }
 function showWx() {
@@ -3305,8 +3305,8 @@ function flowDevelop(b, pi) {
     on: { f: function (el) {
       var t = el.getAttribute('data-v'), F = FAC[t], pi = dev.pi;
       if (b.gold < F.cost) return toast('금이 부족합니다 (' + F.cost + ' 필요)');
-      pickOfficers({ push: true, title: F.name + ' 건설 ' + lotMark(lotNo(b, pi)) + ' — 담당 무장', list: idleOfficers(b), max: 3, hi: 'pol', key: function (o) { return o.pol + (o.sk === '축성' ? 60 : 0); }, auto: function (n) { return autoPick('develop', b, null, n); },
-        preview: function (os) { var rate = 60 + Math.round((bestOf(os, 'pol') + sumOthers(os, 'pol') * 0.5) * 0.6); if (anyHas(os, '축성')) rate *= 2; return '완공까지 <b>' + days(Math.ceil(F.build / rate)) + '</b> · 금 ' + F.cost + '<br><span class="warn">담당 무장은 완공까지 묶입니다</span>'; } },
+      pickOfficers({ push: true, title: F.name + ' 건설 ' + lotMark(lotNo(b, pi)) + ' — 담당 무장', list: idleOfficers(b), max: 3, hi: 'pol', key: function (o) { return o.pol + (o.sk === '토목' ? 60 : 0); }, auto: function (n) { return autoPick('develop', b, null, n); },
+        preview: function (os) { var rate = 60 + Math.round((bestOf(os, 'pol') + sumOthers(os, 'pol') * 0.5) * 0.6); if (anyHas(os, '토목')) rate *= 2; return '완공까지 <b>' + days(Math.ceil(F.build / rate)) + '</b> · 금 ' + F.cost + '<br><span class="warn">담당 무장은 완공까지 묶입니다</span>'; } },
         function (os) { var r = cmdDevelop(b, pi, t, ids(os)); if (r.ok) { flashHex(b.plots[pi].c, b.plots[pi].r, SEAL); floatText(b.plots[pi].c, b.plots[pi].r, F.name + ' 착공', SEAL); } return done(r, r.ok ? F.name + ' 착공 — ' + days(r.turns) + ' 뒤 완공' : '', 'hammer', os[0], 'develop', F.name); });
     } }
   });
@@ -3477,7 +3477,7 @@ function flowDeploy(b) {
   }
   /* v0.22 병량: 도시 병량이 모자라면 모자란다고 말한다 — 말없이 덜 싣지 않는다.
      st.turns = 고른 날수(턴) · 0 = 고르지 못함(어느 것도 댈 수 없다) · -1 = '있는 만큼'. st.low = 낮춰 골랐을 때 처음 바란 날수(말로 알린다) */
-  function per() { return Math.max(1, foodPer({ off: st.ids }, st.troops)); }       // 열흘에 먹는 병량(v0.41: 고른 무장 가운데 둔전이 있으면 절반)
+  function per() { return Math.max(1, foodPer({ off: st.ids }, st.troops)); }       // 열흘에 먹는 병량(v0.41: 고른 무장 가운데 절량이 있으면 절반)
   function needOf(n) { return per() * n; }
   function canT() { return Math.floor(b.food / per()); }                            // 지금 병력으로 도시 병량이 대는 턴 수
   function okT(n) { return needOf(n) <= b.food; }
@@ -4797,7 +4797,7 @@ function presentEvent(e, cb) {
           return;
         }
         if (replay) { setCaption(e.f, resultMsg(e.name, e.res), capCls); duelLossFx(e.res, 0); }      // 연출 사이에 건너뛰기를 눌렀다 — 화면 없이 결과만
-        if (!e.res.fell && e.dead && warShow(warOfDead(e.dead, e.res.ploy === '화계' || e.res.tac === '화선'), pg(function () { pwait(300 * k, cb); }))) return;      // v0.46
+        if (!e.res.fell && e.dead && warShow(warOfDead(e.dead, e.res.ploy === '화공' || e.res.tac === '화선'), pg(function () { pwait(300 * k, cb); }))) return;      // v0.46
         pwait((e.res.fell ? 200 : 700) * k, cb);
       }), function () { resultFx(e.res, replay); });   // 함락이면 바로 뒤에 함락 장면이 따로 나온다
       P.ans = UI.anims.slice(n0);
@@ -4867,9 +4867,9 @@ function presentEvent(e, cb) {
       workFree(e.id); syncScene(); flashHex(e.c, e.r, '#8a5a12'); sfx('hammer');
       pwait(900, cb);
     }));
-  } else if (e.t === 'stat') {                                       // v0.35(41): 혼란 · 위보에 걸린 부대가 제 차례에 하는 일
+  } else if (e.t === 'stat') {                                       // v0.35(41): 혼란 · 허보에 걸린 부대가 제 차례에 하는 일
     focusNear(e.c, e.r, pg(function () {
-      setCaption(e.f, '<b>' + e.n + '</b> — ' + (e.st === 'rumor' ? '위보에 속아 명령을 듣지 않고 물러납니다' : '혼란에 빠져 움직이지 못합니다') + (e.left > 0 ? ' (' + days(e.left) + ' 더)' : ' (다음에는 풀립니다)'), e.f === G.player ? 'hit' : '');
+      setCaption(e.f, '<b>' + e.n + '</b> — ' + (e.st === 'rumor' ? '허보에 속아 명령을 듣지 않고 물러납니다' : '혼란에 빠져 움직이지 못합니다') + (e.left > 0 ? ' (' + days(e.left) + ' 더)' : ' (다음에는 풀립니다)'), e.f === G.player ? 'hit' : '');
       fxDaze(e); floatText(e.c, e.r, e.st === 'rumor' ? '“뒤가 뚫렸다 한다 — 물러나라!”' : '“어디가 앞이냐!”', '#2f4f6f', 0, true, -30); sfx('wind');
       pwait(1100, cb);
     }));

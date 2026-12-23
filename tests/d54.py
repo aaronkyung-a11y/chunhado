@@ -187,10 +187,10 @@ def custom(pg):
     for i in range(2): dtap(pg, '#modal .cu-apt button', 3); pg.wait_for_timeout(150)      # 기: B → A → S
     dtap(pg, '#modal [data-a=sk]'); pg.wait_for_timeout(350)
     ok(head(pg) == '특기 고르기' and pg.evaluate('document.querySelectorAll("#modal .row[data-a=s]").length') > 40, '특기 고르는 창')
-    dtap(pg, '#modal .row[data-a=s][data-v="기장"]'); pg.wait_for_timeout(350)
+    dtap(pg, '#modal .row[data-a=s][data-v="기마"]'); pg.wait_for_timeout(350)
     E1 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, nm: document.querySelector('#modal .cu-nm').value, on: document.querySelector('#modal .cu-pors button.on').getAttribute('data-v'), apt: [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join(''), sk: document.querySelector('#modal .cu-sk .nm').textContent, war: document.querySelector('#cuV_war').textContent })''')
     print('    ', E1); B.shot(pg, '14_edit_filled', 150)
-    ok(E1['head'] == '신무장 만들기' and E1['nm'] == '홍길동' and E1['on'] == 'n37m05' and E1['apt'] == 'BBBSB' and E1['sk'] == '기장' and E1['war'] == '100', '초상 · 적성 · 특기를 골라도 적어 둔 이름과 능력이 남는다')
+    ok(E1['head'] == '신무장 만들기' and E1['nm'] == '홍길동' and E1['on'] == 'n37m05' and E1['apt'] == 'BBBSB' and E1['sk'] == '기마' and E1['war'] == '100', '초상 · 적성 · 특기를 골라도 적어 둔 이름과 능력이 남는다')
     # 적성 점수의 위
     for i in range(2): dtap(pg, '#modal .cu-apt button', 0); pg.wait_for_timeout(130)      # 창: B → A → S   (S S = 6 + B 셋 3 = 9)
     dtap(pg, '#modal .cu-apt button', 1); pg.wait_for_timeout(130)                         # 극: B → A (10)
@@ -200,7 +200,7 @@ def custom(pg):
     dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     L1 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, rows: [].map.call(document.querySelectorAll('#modal .row.cur'), function (r) { return r.textContent; }), ls: JSON.parse(localStorage.getItem('chunhado_custom') || '[]') })''')
     print('    ', L1['head'], L1['rows'], L1['ls']); B.shot(pg, '14_list', 150)
-    ok('신무장 — 1 / 30명' in L1['head'] and len(L1['rows']) == 1 and '홍길동' in L1['rows'][0] and '기장' in L1['rows'][0] and len(L1['ls']) == 1 and L1['ls'][0]['n'] == '홍길동' and L1['ls'][0]['war'] == 100 and L1['ls'][0]['ldr'] == 90 and L1['ls'][0]['apt'] == 'SACSB' and L1['ls'][0]['por'] == 'n37m05' and L1['ls'][0]['on'] is True, '저장하면 목록에 뜨고 이 기기에 적힌다')
+    ok('신무장 — 1 / 30명' in L1['head'] and len(L1['rows']) == 1 and '홍길동' in L1['rows'][0] and '기마' in L1['rows'][0] and len(L1['ls']) == 1 and L1['ls'][0]['n'] == '홍길동' and L1['ls'][0]['war'] == 100 and L1['ls'][0]['ldr'] == 90 and L1['ls'][0]['apt'] == 'SACSB' and L1['ls'][0]['por'] == 'n37m05' and L1['ls'][0]['on'] is True, '저장하면 목록에 뜨고 이 기기에 적힌다')
     scan3(pg, '#modal .dlg', '신무장 목록')
     # 여자 초상으로 한 사람 더 → 꺼 둔다
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(350)
@@ -217,7 +217,7 @@ def custom(pg):
     tapsel(pg, '#modal .row', 0); tapsel(pg, '#modal [data-a=go]'); pg.wait_for_timeout(700); tapsel(pg, '#modal [data-a=close]'); pg.wait_for_timeout(700)
     Gm = pg.evaluate('''() => { var cs = G.officers.filter(function (o) { return o.cust; }), L = off(G.factions[G.player].lord), a = cs[0] || {}; return { n: cs.map(function (o) { return o.n; }), f: cs.every(function (o) { return o.f === G.player && o.st === 'active' && o.loc === L.loc; }), a: [a.war, a.ldr, a.int, a.apt, a.sk, a.por, ageOf(a), a.loy], woman: cs[1] ? isWoman(cs[1]) : null, por: cs.every(function (o) { return !!POR_URL[o.por]; }), log: G.log.some(function (l) { return /직접 만든 무장 2명/.test(l.t); }) }; }''')
     print('    ', Gm)
-    ok(Gm['n'] == ['홍길동', '성춘'] and Gm['f'] and Gm['a'] == [100, 90, 70, 'SACSB', '기장', 'n37m05', 25, 95] and Gm['woman'] is True and Gm['por'] and Gm['log'], '새 판: 켜 둔 두 사람이 내 군주의 성에서 우리 무장으로 시작한다(꺼 둔 춘향은 없다)')
+    ok(Gm['n'] == ['홍길동', '성춘'] and Gm['f'] and Gm['a'] == [100, 90, 70, 'SACSB', '기마', 'n37m05', 25, 95] and Gm['woman'] is True and Gm['por'] and Gm['log'], '새 판: 켜 둔 두 사람이 내 군주의 성에서 우리 무장으로 시작한다(꺼 둔 춘향은 없다)')
     cd = pg.evaluate('''() => { var o = G.officers.filter(function (x) { return x.cust; })[0]; showOfficer(o); var m = document.querySelector('#modal .dlg'); return { tag: (m.querySelector('.sec.bioh .fic') || {}).textContent || '', bio: (m.querySelector('.bio') || {}).textContent || '', name: m.querySelector('.dlg-h h2').textContent }; }''')
     B.shot(pg, '14_card', 150)
     ok(cd['tag'] == '신무장' and '이름을 떨쳤다' in cd['bio'] and '홍길동' in cd['name'], '무장 카드: "신무장" 딱지와 열전 [%s]' % cd['bio'])

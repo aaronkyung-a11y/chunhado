@@ -146,7 +146,7 @@ def steps(pg):
     ok(tacs[0]['sub'].startswith(WORDS[lv]) and tacs[0]['gauge'][1] == lv, '성공률 %d%% → "%s" · 눈금 %d칸' % (od, WORDS[lv], lv))
     eye = pg.evaluate('(() => { var e = oddsEye(); return [e.o.n, !!e.staff, e.fine, e.o.int, !!e.adv]; })()')
     ok(eye[0] == dep[0] and eye[1] and eye[2] and not eye[4], '가늠하는 이: 부장 %s(지력 %d) — 또렷이' % (eye[0], eye[3]))
-    ch = [a for a in acts if a['label'] == '일기토'][0]; pl = [a for a in acts if a['label'] in ('화계', '교란', '위보')]
+    ch = [a for a in acts if a['label'] == '일기토'][0]; pl = [a for a in acts if a['label'] in ('화공', '현혹', '허보')]
     ok('응할 확률' in ch['sub'] and '%' not in ch['sub'] and all(p['gauge'] for p in pl if not p['off']), '일기토 · 계략도 말로 [%s | %s]' % (ch['sub'], pl[0]['sub']))
     ok('적중률' not in pg.evaluate('(document.querySelector("#sheet .say.advn") || {}).textContent || ""'), '군사의 조언도 "적중률 N%" 대신 말로: ' + pg.evaluate('(document.querySelector("#sheet .say.advn small") || {}).textContent || ""'))
     # 전법 풀이
@@ -201,7 +201,7 @@ def steps(pg):
     ok(fx == '끌어당김 · 반격 없음', '끌 수 있는 자리: 단추에 "끌어당김 · 반격 없음"')
     ok(r['a'] == [f[0] - 1, f[1]] and r['d'] == [f[0], f[1]], '성공: 나는 한 칸 뒤로, 적은 내가 섰던 자리로 %s %s' % (r['a'], r['d']))
     ok(r['sa'] == r['a'] and r['sd'] == r['d'] and not r['busy'] and not r['anim'], '지도의 부대 그림도 옮긴 자리에 선다(움직임이 끝났다)')
-    ok(any(x in ('牽引 견인!', '牽引 견인 대성공!') for x in r['fl']) and '끌어당김' in r['fl'] and ('견인 성공' in r['toast'] or '견인 대성공' in r['toast']) and '끌어당김' in r['toast'],      # v0.34(35): 하후돈의 특기가 극장이 되어 극병 전법이 통하면 대성공이다
+    ok(any(x in ('牽引 견인!', '牽引 견인 대성공!') for x in r['fl']) and '끌어당김' in r['fl'] and ('견인 성공' in r['toast'] or '견인 대성공' in r['toast']) and '끌어당김' in r['toast'],      # v0.34(35): 하후돈의 특기가 극술이 되어 극병 전법이 통하면 대성공이다
        '글씨: 牽引 견인! · 끌어당김 / 알림: ' + r['toast'])
     ok(r['at'] == 6000 and r['dt'] < 6000 and r['done'], '반격을 받지 않았다(내 병력 그대로) · 적 병력 %d' % r['dt'])
     # 뒤가 막힌 자리

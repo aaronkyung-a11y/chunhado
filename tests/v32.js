@@ -2,7 +2,7 @@
 //   A 221년 이릉대전: 아홉 시대 · 세력과 땅 · 시대의 작위(황제 · 왕) · 사람의 자리 · 보물의 주인 · 저장
 //   B 날씨의 셈: 계절 · 씨앗과 턴으로 정해진다(난수 흐름을 쓰지 않는다) · 몫 · 이어지는 간격 · 저장하고 열어도 같다
 //   C 겨울의 행군: 이동력 × 0.85 · 도착까지의 턴 수는 턴마다 그 달의 이동력으로
-//   D 불과 날씨: 비 · 눈(빨리 꺼지고 번지지 않는다) · 바람(부는 쪽의 숲) · 강풍(꺼지지 않고 부는 쪽으로) · 화계의 성공률
+//   D 불과 날씨: 비 · 눈(빨리 꺼지고 번지지 않는다) · 바람(부는 쪽의 숲) · 강풍(꺼지지 않고 부는 쪽으로) · 화공의 성공률
 //   E 날씨를 끄면 0.31 과 글자 하나 다르지 않다(OLD) · 켜면 달라진다 · 날씨를 켠 채 AI 끼리 4년
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = process.env.SRC || path.join(__dirname, '..', 'src');
@@ -119,7 +119,7 @@ if (!only || only === 'C') {
     function mps(t) { return ['sword', 'spear', 'bow', 'cav', 'ram', 'trans'].map(function (ty) { return uMaxMpAt({ type: ty, off: [o.id] }, t); }).join(','); }
     o.sk = '';
     out.win = mps(G.turn); out.spr = mps(G.turn + 6); out.dec = mps(G.turn + 33); out.nov = mps(G.turn + 32);
-    o.sk = '강행'; out.rush = [uMaxMpAt(u0, G.turn), uMaxMpAt(u0, G.turn + 6)]; o.sk = '';
+    o.sk = '경장'; out.rush = [uMaxMpAt(u0, G.turn), uMaxMpAt(u0, G.turn + 6)]; o.sk = '';
     WX_K.on = 0; out.off = mps(G.turn); WX_K.on = 1;
     /* 차례가 오면 그 달의 이동력을 받는다 */
     var b = facCities(0)[0], sp = nbrs(b.c, b.r).filter(function (n) { return free(n[0], n[1]) && moveCost({ type: 'spear', off: [o.id], f: 0 }, n[0], n[1]) < 99; })[0];
@@ -135,7 +135,7 @@ if (!only || only === 'C') {
     WX_K.on = 0; G.month = 1; G.xun = 0; u.mp = 12; out.turnsOff = marchTurns(u, path); G.month = 6; out.turnsOffJun = marchTurns(u, path); WX_K.on = 1;
     return out;`);
   ok(c.win === '10,10,10,14,9,15' && c.spr === '12,12,12,16,10,18' && c.dec === '10,10,10,14,9,15' && c.nov === '12,12,12,16,10,18', `겨울(12 ~ 2월)의 이동력: 보병 12 → 10 · 기병 16 → 14 · 충차 10 → 9 · 수송대 18 → 15 (봄 ${c.spr})`);
-  ok(c.rush.join() === '13,15' && c.off === '12,12,12,16,10,18' && c.mpNow === 10, `강행(+3)은 곱하기 전에 더한다(겨울 ${c.rush[0]} · 봄 ${c.rush[1]}) · 날씨를 끄면 그대로 · 1월에 차례를 받은 창병의 이동력 ${c.mpNow}`);
+  ok(c.rush.join() === '13,15' && c.off === '12,12,12,16,10,18' && c.mpNow === 10, `경장(+3)은 곱하기 전에 더한다(겨울 ${c.rush[0]} · 봄 ${c.rush[1]}) · 날씨를 끄면 그대로 · 1월에 차례를 받은 창병의 이동력 ${c.mpNow}`);
   const T = c.turns;
   ok(c.len > 20 && Object.keys(T).every(k => T[k][0] === T[k][1]) && T['1.0'][0] > T['6.0'][0] && T['11.2'][0] >= T['6.0'][0] && c.turnsOff === c.turnsOffJun && c.turnsOff === T['6.0'][0],
     `도착까지의 턴 수(길 ${c.len}칸): 1월 상순 ${T['1.0'][0]}턴 · 2월 하순 ${T['2.2'][0]}턴 · 6월 ${T['6.0'][0]}턴 · 11월 상순 ${T['11.0'][0]}턴 · 11월 하순 ${T['11.2'][0]}턴 — 턴마다 그 달의 이동력으로 센 값과 같다 · 날씨를 끄면 달과 상관없이 ${c.turnsOff}턴`);
@@ -169,7 +169,7 @@ if (!only || only === 'D') {
     setWx({ dir: dir, str: 3, rain: true }); out.g3r = trial(pp, 3, 100);
     /* 6) 날씨를 끄면 0.31 */
     WX_K.on = 0; setWx({ dir: dir, str: 3 }); out.off = trial(pp, 3, 100); WX_K.on = 1;
-    /* 7) 화계의 성공률 */
+    /* 7) 화공의 성공률 */
     newGame(0, 42, '194', false); G.aiOnly = false; WX_K.on = 1;
     P = 'p'; var sp2 = null; for (var r = 10; r < H - 10 && !sp2; r++) for (var c = 10; c < W - 10 && !sp2; c++) { if (terr(c, r) === P && free(c, r)) { var e = wxDown(c, r, 0); if (e && terr(e[0], e[1]) === P && free(e[0], e[1])) sp2 = [[c, r], e]; } }
     var A = lead(0, 0), B2 = G.officers.filter(function (o) { return o.f === 1 && o.st === 'active' && !isLord(o) && o.unit === null; })[0];
@@ -180,7 +180,7 @@ if (!only || only === 'D') {
     out.p = { base: pc({ dir: 2, str: 3 }), rain: pc({ dir: 2, str: 1, rain: true }), snow: pc({ dir: 2, str: 1, snow: true }), tail: [1, 2, 3].map(function (s) { return pc({ dir: 0, str: s }); }), head: [1, 2, 3].map(function (s) { return pc({ dir: 1, str: s }); }),
       rainTail: pc({ dir: 0, str: 3, rain: true }), empty: pc({ dir: 0, str: 3 }, fire, null), emptyRain: pc({ dir: 0, str: 3, rain: true }, fire, null), conf: [pc({ dir: 2, str: 1 }, conf), pc({ dir: 0, str: 3, rain: true }, conf)] };
     setWx({ dir: 0, str: 2, snow: true }); out.terms = wxFireTerms(ua, ub); out.terms0 = wxFireTerms(ua, null);
-    A.sk = '화신'; out.god = pc({ dir: 1, str: 3, rain: true }); A.sk = '';
+    A.sk = '염제'; out.god = pc({ dir: 1, str: 3, rain: true }); A.sk = '';
     A.int = 100; B2.int = 30; out.hi = pc({ dir: 0, str: 3 }); A.int = 30; B2.int = 100; out.lo = pc({ dir: 1, str: 3, rain: true }); A.int = 70; B2.int = 70;
     WX_K.on = 0; out.pOff = [pc({ dir: 0, str: 3, rain: true }), pc({ dir: 0, str: 3, rain: true }, fire, null)]; WX_K.on = 1;
     return out;`);
@@ -193,9 +193,9 @@ if (!only || only === 'D') {
   ok(/강풍에 불이 남동쪽으로 번졌다 \(1칸\)/.test(d.log) && d.g3opp.hit === 0, `기록: "${d.log}" · 반대쪽으로 부는 강풍은 그 칸으로 번지지 않는다`);
   ok(d.g3r.left['2'] === 100 && d.g3r.hit === 0 && d.off.left['2'] === 100 && d.off.hit === 0, '강풍 + 비: 1씩 줄고 번지지 않는다 · 날씨를 끄면 강풍이어도 0.31 과 같다');
   const p = d.p;
-  ok(d.d0 === 0 && p.base === 55 && p.rain === 35 && p.snow === 35 && p.tail.join() === '60,65,70' && p.head.join() === '50,45,40' && p.rainTail === 50, `화계(지력이 같을 때 55): 비 · 눈 ${p.rain} · 바람을 등지면 ${p.tail.join(' / ')} · 안으면 ${p.head.join(' / ')} · 비 속의 순풍(강풍) ${p.rainTail}`);
-  ok(p.empty === 92 && p.emptyRain === 72 && p.conf[0] === p.conf[1] && d.terms.rain === -20 && d.terms.wind === 10 && d.terms.sum === -10 && d.terms0.wind === 0 && d.terms0.sum === -20, `빈 칸에 지르는 불 ${p.empty} → 비 ${p.emptyRain} · 교란은 날씨와 상관없다(${p.conf[0]}) · 날씨의 몫 { 눈 ${d.terms.rain}, 순풍 +${d.terms.wind} }`);
-  ok(d.god === 100 && d.hi === 95 && d.lo === 5 && d.pOff.join() === '55,92', `화신은 날씨와 상관없이 100 · 위아래는 5 ~ 95 에서 멈춘다(${d.lo} · ${d.hi}) · 날씨를 끄면 그대로(${d.pOff.join(' · ')})`);
+  ok(d.d0 === 0 && p.base === 55 && p.rain === 35 && p.snow === 35 && p.tail.join() === '60,65,70' && p.head.join() === '50,45,40' && p.rainTail === 50, `화공(지력이 같을 때 55): 비 · 눈 ${p.rain} · 바람을 등지면 ${p.tail.join(' / ')} · 안으면 ${p.head.join(' / ')} · 비 속의 순풍(강풍) ${p.rainTail}`);
+  ok(p.empty === 92 && p.emptyRain === 72 && p.conf[0] === p.conf[1] && d.terms.rain === -20 && d.terms.wind === 10 && d.terms.sum === -10 && d.terms0.wind === 0 && d.terms0.sum === -20, `빈 칸에 지르는 불 ${p.empty} → 비 ${p.emptyRain} · 현혹은 날씨와 상관없다(${p.conf[0]}) · 날씨의 몫 { 눈 ${d.terms.rain}, 순풍 +${d.terms.wind} }`);
+  ok(d.god === 100 && d.hi === 95 && d.lo === 5 && d.pOff.join() === '55,92', `염제은 날씨와 상관없이 100 · 위아래는 5 ~ 95 에서 멈춘다(${d.lo} · ${d.hi}) · 날씨를 끄면 그대로(${d.pOff.join(' · ')})`);
 }
 
 if (!only || only === 'E') {
@@ -205,8 +205,8 @@ if (!only || only === 'E') {
   const SIM_OLD = (seed, n) => `newGame(0, ${seed}); G.aiOnly = true; for (var t = 0; t < ${n} && !G.over; t++) endTurn(); var s = serialize(); return { len: s.length, h: strHash(s), turn: G.turn, log: G.log.length };`;
   if (process.env.OLD) {
     for (const seed of [5, 9]) {
-      // v0.34(35): 하후돈 · 관색의 특기를 적성에 맞춰 고쳤다(극장) — 0.31 과 견줄 때에는 그 둘만 예전 특기로 돌려 놓는다(날씨를 끈 규칙이 같은지를 보는 시험이다)
-      const a = run(mk(), SIM(0, seed, 60).replace('G.aiOnly = true;', "G.aiOnly = true; G.officers.forEach(function (o) { if (o.n === '하후돈' && o.sk === '극장') o.sk = '기장'; if (o.n === '관색' && o.sk === '극장') o.sk = '창장'; });")), o = run(mk(process.env.OLD), SIM_OLD(seed, 60));
+      // v0.34(35): 하후돈 · 관색의 특기를 적성에 맞춰 고쳤다(극술) — 0.31 과 견줄 때에는 그 둘만 예전 특기로 돌려 놓는다(날씨를 끈 규칙이 같은지를 보는 시험이다)
+      const a = run(mk(), SIM(0, seed, 60).replace('G.aiOnly = true;', "G.aiOnly = true; G.officers.forEach(function (o) { if (o.n === '하후돈' && o.sk === '극술') o.sk = '기마'; if (o.n === '관색' && o.sk === '극술') o.sk = '창술'; });")), o = run(mk(process.env.OLD), SIM_OLD(seed, 60));
       // v0.35: 싸움의 규칙이 바뀌어(불길을 지나는 피해 · 충차 · 큰 산 · 망루 · 시설 파괴 없음) 0.31 과 글자 하나 다르지 않을 수는 없다 — 그 대조는 0.34 까지 지켜졌다. 이제는 오류 없이 같은 턴까지 도는지만 본다
       ok(!a.err && a.turn === o.turn && a.len > 0, `날씨를 끄고 AI 끼리 60턴을 오류 없이 돈다(씨앗 ${seed} — 0.31 과의 글자 대조는 0.34 까지: 0.35 에서 싸움의 규칙이 바뀌었다) ${a.err}`);
     }

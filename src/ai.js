@@ -56,7 +56,7 @@ function aiDeploy(b, leader, subs, troops, turns, ai, toward, forceType) {
   if (wp && wp !== 'ram') troops = Math.min(troops, b.w[wp]);
   troops = Math.floor(troops / 100) * 100;
   if (troops < 500) return null;
-  var food = Math.min(foodPer({ off: [leader.id].concat(subs.map(function (o) { return o.id; })) }, troops) * turns, Math.floor(b.food * 0.6));      // v0.41: 둔전이면 절반만 싣는다
+  var food = Math.min(foodPer({ off: [leader.id].concat(subs.map(function (o) { return o.id; })) }, troops) * turns, Math.floor(b.food * 0.6));      // v0.41: 절량이면 절반만 싣는다
   var wg = 0;                                                        // v0.38(54): 싸우러 나가는 AI 부대는 군자금을 싣는다(내 군단 · 수송대는 아니다) — 성의 금이 넉넉할 때만
   if (!AISCOPE && type !== 'trans' && ai && (ai.mode === 'attack' || ai.mode === 'defend')) for (var gi = 0; gi < AI_WAR.gold.length; gi++) if (b.gold - AI_WAR.gold[gi][1] >= AI_WAR.gold[gi][0]) { wg = AI_WAR.gold[gi][1]; break; }
   var res = cmdDeploy(b, { type: type, ids: [leader.id].concat(subs.map(function (o) { return o.id; })), troops: troops, food: food, gold: wg, toward: toward, ship: type === 'trans' ? undefined : aiShip(b, type, leader, toward) });
@@ -111,9 +111,9 @@ function aiWorksTidy(f) {
     if (w.idle >= (w.t === 'camp' ? AI_WAR.tidyCamp : AI_WAR.tidyTower)) workRemove(w);
   });
 }
-/* v0.29(42) 불난 칸에 선 부대: 불 밖의 가장 가까운 칸으로 비키고, 비킬 데가 없으면 불을 끈다(소화 — 기력 10). 한 일이 있으면 true */
+/* v0.29(42) 불난 칸에 선 부대: 불 밖의 가장 가까운 칸으로 비키고, 비킬 데가 없으면 불을 끈다(불 끄기 — 기력 10). 한 일이 있으면 true */
 function aiOutOfFire(u, rc) {
-  if (!alive(u) || u.done || u.status || !G.fires[K(u.c, u.r)] || uHas(u, '화신')) return false;
+  if (!alive(u) || u.done || u.status || !G.fires[K(u.c, u.r)] || uHas(u, '염제')) return false;
   var eb = -1, ec = 1e9, k;
   for (k in rc.stop) { k = +k; if (BAT[k] !== undefined || G.fires[k]) continue; if (rc.cost[k] < ec) { ec = rc.cost[k]; eb = k; } }
   if (eb >= 0) { var c = eb % W, mv = unitMove(u, c, (eb - c) / W, rc); if (mv && mv.ok) { if (alive(u) && !u.done) unitWait(u); return true; } }
@@ -138,7 +138,7 @@ function aiUnitAct(u) {
   var rc = unitReach(u), k, c, r, i;
   var stops = [K(u.c, u.r)];
   for (k in rc.stop) { k = +k; if (BAT[k] === undefined && !G.fires[k]) stops.push(k); }
-  var onFire = !!G.fires[K(u.c, u.r)] && !uHas(u, '화신');      // v0.29(42): 지금 불 속에 서 있다
+  var onFire = !!G.fires[K(u.c, u.r)] && !uHas(u, '염제');      // v0.29(42): 지금 불 속에 서 있다
 
   // 1) 공격 기회
   var best = null, bv = 0, rg = uRange(u), uc0 = u.c, ur0 = u.r, wet0 = afloat(u);
@@ -200,7 +200,7 @@ function aiUnitAct(u) {
     // v0.16: 일기토를 건다(주장의 무력이 높고 상대와 겨룰 만할 때)
     if (DUEL_K.aiAsk > 0 && aiWantsDuel(u, tg) && chance(DUEL_K.aiAsk) && aiChallenge(u, tg)) return;
     if (TALK_K.aiAsk > 0 && aiWantsTalk(u, tg) && chance(TALK_K.aiAsk) && aiDebate(u, tg)) return;      // v0.31: 설전을 건다(지력이 높고 상대보다 나을 때)
-    // v0.30 새 계략: 곁의 아군이 혼란 · 위보에 걸렸으면 진정 / 숲 · 구릉에 서 있고 대상이 곁이면 복병 / 대상 곁에 제 편이 있으면 이간
+    // v0.30 새 계략: 곁의 아군이 혼란 · 허보에 걸렸으면 수습 / 숲 · 구릉에 서 있고 대상이 곁이면 매복 / 대상 곁에 제 편이 있으면 이간
     if (uInt(u) >= PLOY_K.aiInt && u.morale >= 30) {
       var nw = [[PLOYS[4], PLOY_K.aiCalm, { c: u.c, r: u.r }], [PLOYS[5], PLOY_K.aiAmbush, null], [PLOYS[6], PLOY_K.aiDiscord, null]];
       for (var ni = 0; ni < nw.length; ni++) {
@@ -387,7 +387,7 @@ function aiTech(f) {
   }
   return 0;
 }
-function aiPoachScore(o) { return o.cha * POACH.cha + o.pol * POACH.pol + (o.sk === '논객' ? POACH.talker : 0); }
+function aiPoachScore(o) { return o.cha * POACH.cha + o.pol * POACH.pol + (o.sk === '언변' ? POACH.talker : 0); }
 function aiPoach(f) {
   var F = G.factions[f];
   if (F.ap < AP.recruit + 20 || !chance(POACH_AI.tryPct)) return;

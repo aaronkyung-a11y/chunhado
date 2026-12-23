@@ -46,9 +46,9 @@ def steps(pg):
         d = pg.evaluate('''(() => { var m = $('modal'), im = m.querySelector('.card img, .card .scene, .card [style*="background-image"]'), b = m.querySelector('.dlg-b');
           var r = m.querySelector('.dlg').getBoundingClientRect(); return { head: m.querySelector('.dlg-h h2').textContent, text: b.innerText, img: !!im, fit: [Math.round(r.left) >= 0, Math.round(r.right) <= innerWidth] }; })()''')
         ok(d['head'].startswith(nm) and d['img'] and all(d['fit']), '%s: 무장 창에 큰 그림 — %s' % (nm, d['head'].strip()))
-        if nm == '오국태': ok('혈연' in d['text'] and '명성' in d['text'], '오국태: 손책과의 인연(혈연) · 특기 명성')
-        if nm == '마운록': ok('기장' in d['text'], '마운록: 특기 기장')
-        if nm == '황월영': ok('발명' in d['text'], '황월영: 특기 발명')
+        if nm == '오국태': ok('혈연' in d['text'] and '모병' in d['text'], '오국태: 손책과의 인연(혈연) · 특기 모병')
+        if nm == '마운록': ok('기마' in d['text'], '마운록: 특기 기마')
+        if nm == '황월영': ok('장인' in d['text'], '황월영: 특기 장인')
         B.shot(pg, shot, 300)
     pg.evaluate('closeDialog()')
     # 거점 창의 무장 표

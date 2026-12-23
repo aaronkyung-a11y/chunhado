@@ -116,7 +116,7 @@ def steps(pg):
     print('54-1. 가까이에서 AI 가 망루를 세운다')
     close_all(pg)
     w1 = pg.evaluate('''async () => { G.units.slice().forEach(function (u) { u.off.forEach(function (k) { off(k).unit = null; off(k).acted = false; }); removeUnit(u); }); (G.works || []).slice().forEach(function (w) { workRemove(w); }); EVQ.length = 0;
-      var F = X.field(5); X.F = F; X.me = X.mkU(X.A, 'spear', 5000, F[0] + 3, F[1]); X.foe = X.mkU(X.E, 'spear', 5000, F[0], F[1], 700); var u = UMAP[X.foe]; u.ai = { mode: 'attack', target: X.A.id }; off(u.off[0]).sk = '축성';
+      var F = X.field(5); X.F = F; X.me = X.mkU(X.A, 'spear', 5000, F[0] + 3, F[1]); X.foe = X.mkU(X.E, 'spear', 5000, F[0], F[1], 700); var u = UMAP[X.foe]; u.ai = { mode: 'attack', target: X.A.id }; off(u.off[0]).sk = '토목';
       AI_WAR.towerP = 100; var n0 = G.log.length, r = aiFieldWork(u, 'attack'), ev = EVQ.filter(function (q) { return q.t === 'work'; })[0], w = worksOf(X.E.owner, 'tower')[0];
       var out = { r: r, ev: ev ? [ev.kind, ev.n, evClass(ev)] : null, log: G.log.slice(n0).map(function (l) { return l.t; }), gold: u.gold, done: u.done, at: w ? [w.c, w.r] : null, d: w ? hdist(w.c, w.r, UMAP[X.me].c, UMAP[X.me].r) : -1 };
       jumpTo(F[0], F[1], 1.5); window._pe = []; _cap.length = 0; _sx.length = 0; clearSel(); hideSheet(); UI.play = { skip: false, rest: [], ans: [], cp: 0 }; $('app').classList.add('playing');

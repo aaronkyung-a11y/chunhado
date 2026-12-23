@@ -384,7 +384,7 @@ p { margin: 6px 0; }
 .row .ds.fs-st b { font-weight: 800; }
 .dlg-f .pv small { color: var(--dim); font-size: 12px; }
 
-/* v0.8.1 상태 이상: 딱지(.stc)와 풀이 띠(.stb). 지도 위 딱지와 같은 빛 — 혼란 쪽빛 · 위보 황토 · 불길 인주 */
+/* v0.8.1 상태 이상: 딱지(.stc)와 풀이 띠(.stb). 지도 위 딱지와 같은 빛 — 혼란 쪽빛 · 허보 황토 · 불길 인주 */
 .stc { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fbf6ea; font: 800 12px var(--font-body); white-space: nowrap; vertical-align: 1px; margin-left: 2px; }
 .stc.st-confuse, .stb.st-confuse b { background: var(--indigo); }
 .stc.st-rumor, .stb.st-rumor b { background: var(--ochre); }

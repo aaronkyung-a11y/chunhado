@@ -1,6 +1,6 @@
 # v0.32 — 시대와 날씨(묶음 4A)를 화면으로 확인한다.          python3 tests/d49.py      찍은 그림은 tests/shots49/
 #   시대 고르기 화면(6 — 큰 제목 · 판도 지도 · 지도에서 군주 고르기) · 221년 이릉대전(7) ·
-#   계절 · 날씨 · 바람(19 — 지도 왼쪽 위의 표 · 창 · 비와 눈 · 화계 단추의 날씨 몫 · 겨울의 이동력) · 구름 전환(51 — 판에 들어갈 때 · 계절이 바뀔 때 · 멸망 화면 · 누르면 걷힌다) · 360 × 640
+#   계절 · 날씨 · 바람(19 — 지도 왼쪽 위의 표 · 창 · 비와 눈 · 화공 단추의 날씨 몫 · 겨울의 이동력) · 구름 전환(51 — 판에 들어갈 때 · 계절이 바뀔 때 · 멸망 화면 · 누르면 걷힌다) · 360 × 640
 import sys, os, re, io, json
 os.environ.setdefault('WX', '1'); os.environ.setdefault('WIPE', '1')      # 이 시험은 날씨와 구름 전환을 켜고 돈다(시험 도구는 꺼 둔 채로 연다)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +112,7 @@ def steps(pg):
     dl = pg.evaluate('''() => { var b = document.querySelector('#modal .dlg-b'); return { h: document.querySelector('#modal h2').textContent, t: b.innerText.replace(/\\n+/g, ' / '), big: document.querySelectorAll('#modal .wx-big').length, wide: b.scrollWidth > b.clientWidth + 1 }; }''')
     print('    ', dl['t'][:330])
     B.shot(pg, '3_dialog', 200)
-    ok(dl['h'] == '계절과 날씨' and '눈길에 행군이 느려집니다(이동력 ×0.85 — 보병 12 → 10 · 기병 16 → 14)' in dl['t'] and '열흘 뒤' in dl['t'] and ('바람을 등지고' in dl['t'] or '바람 없음 — 불이 바람을 타고 번지지 않습니다' in dl['t']) and dl['big'] == 2 and not dl['wide'], '표를 누르면 창: 지금의 효과(겨울의 이동력 · 바람과 화계) · 열흘 뒤의 날씨')
+    ok(dl['h'] == '계절과 날씨' and '눈길에 행군이 느려집니다(이동력 ×0.85 — 보병 12 → 10 · 기병 16 → 14)' in dl['t'] and '열흘 뒤' in dl['t'] and ('바람을 등지고' in dl['t'] or '바람 없음 — 불이 바람을 타고 번지지 않습니다' in dl['t']) and dl['big'] == 2 and not dl['wide'], '표를 누르면 창: 지금의 효과(겨울의 이동력 · 바람과 화공) · 열흘 뒤의 날씨')
     dtap(pg, '#modal [data-a=close]'); pg.wait_for_timeout(300)
     pg.evaluate(FORCE, {'rain': True, 'dir': 0, 'str': 3}); pg.wait_for_timeout(500); r1 = pg.evaluate(WXQ)
     B.shot(pg, '3_rain_gale', 600)
@@ -122,23 +122,23 @@ def steps(pg):
     tapsel(pg, '#wx'); pg.wait_for_timeout(400); t3 = pg.evaluate('''() => document.querySelector('#modal .dlg-b').innerText.replace(/\\n+/g, ' / ')'''); B.shot(pg, '3_dialog_gale', 200); dtap(pg, '#modal [data-a=close]'); pg.wait_for_timeout(250)
     print('    ', r1['txt'], r1['fx'], r1['anim'], r1['lean'], '|', r2['txt'], r2['fx'], r2['lean'], '|', r3['txt'], r3['fx'], r3['fxShown'])
     ok(r1['txt'] == '겨울 비 강풍' and r1['fx'] == 'rain' and r1['fxShown'] and r1['anim'] == 'wxfall' and r1['lean'] == '-24.0deg' and 'gale' in r1['cls'] and 'wet' in r1['cls'] and 'rotate(0deg)' in r1['rot'], '비 · 강풍(동쪽으로): 비가 바람 부는 쪽으로 기울어 내린다(%s) · 표의 화살표와 "강풍"이 붉다' % r1['lean'])
-    ok('비 — 불이 빨리 꺼지고 번지지 않습니다. 화계 성공률 −20' in t1 and '강풍 — 불이 더디게 꺼집니다' in t1, '창(비 · 강풍): 불이 빨리 꺼지고 번지지 않는다 · 화계 −20')
+    ok('비 — 불이 빨리 꺼지고 번지지 않습니다. 화공 성공률 −20' in t1 and '강풍 — 불이 더디게 꺼집니다' in t1, '창(비 · 강풍): 불이 빨리 꺼지고 번지지 않는다 · 화공 −20')
     ok(r2['txt'] == '겨울 눈 미풍' and r2['fx'] == 'snow' and r2['fxShown'] and r2['lean'] == '6.0deg' and 'rotate(120deg)' in r2['rot'], '눈 · 미풍(남서쪽으로): 눈이 내린다(%s)' % r2['lean'])
     ok(r3['txt'] == '겨울 맑음 강풍' and r3['fx'] == '' and not r3['fxShown'] and '불이 꺼지지 않고 북서쪽 칸으로 번집니다(60% · 숲은 90%)' in t3 and '남동풍' in t3 and '성공률 +15' in t3, '맑음 · 강풍(북서쪽으로 = 남동풍): 비 · 눈의 그림은 없다 · 창에 "꺼지지 않고 북서쪽 칸으로 번집니다" · 등지면 +15')
     hid = pg.evaluate('''() => { $('ret').classList.add('on'); var a = getComputedStyle($('wx')).display; $('ret').classList.remove('on'); return [a, getComputedStyle($('wx')).display]; }''')
     ok(hid[0] == 'none' and hid[1] != 'none', '[돌아가기] 단추가 뜨는 동안에는 날씨의 표가 비킨다')
 
-    # 화계 단추의 날씨 몫
+    # 화공 단추의 날씨 몫
     U = pg.evaluate('() => { ' + PREP + ''' var hb = home(), E = foe(), R = ring(); drop();
       var A = idleOfficers(hb).filter(function (x) { return !isLord(x); })[0], Bo = idleOfficers(E)[0]; A.int = 70; Bo.int = 70; A.sk = ""; Bo.sk = "";
       var a = mk(hb, 'spear', 6000, R.d[0], R.d[1], A), e = mk(E, 'spear', 6000, R.ns[0][0], R.ns[0][1], Bo); syncScene();
-      window._acts = function () { return acts(a, e).filter(function (x) { return x[0] === '화계'; })[0]; };
+      window._acts = function () { return acts(a, e).filter(function (x) { return x[0] === '화공'; })[0]; };
       return { a: a, e: e, dir: hexDir(UMAP[a].c, UMAP[a].r, UMAP[e].c, UMAP[e].r), at: R.d }; }''')
     F1 = {}
     for nm, o in (('side', {'dir': 2, 'str': 3}), ('rainTail', {'rain': True, 'dir': 0, 'str': 3}), ('head', {'dir': 1, 'str': 2}), ('snow', {'snow': True, 'dir': 4, 'str': 1})):
         pg.evaluate(FORCE, o); F1[nm] = pg.evaluate('() => _acts()')
     print('    ', U, F1)
-    ok(U['dir'] == 0 and F1['side'][2].startswith('55%') and '순풍' not in F1['side'][2] and '비' not in F1['side'][2], '화계 단추(지력이 같을 때): 옆바람이면 55%% 그대로 — "%s"' % F1['side'][2])
+    ok(U['dir'] == 0 and F1['side'][2].startswith('55%') and '순풍' not in F1['side'][2] and '비' not in F1['side'][2], '화공 단추(지력이 같을 때): 옆바람이면 55%% 그대로 — "%s"' % F1['side'][2])
     ok(F1['rainTail'][2].startswith('50%') and '비 −20' in F1['rainTail'][2] and '순풍 +15' in F1['rainTail'][2] and F1['head'][2].startswith('45%') and '맞바람 −10' in F1['head'][2] and F1['snow'][2].startswith('35%') and '눈 −20' in F1['snow'][2], '날씨의 몫이 단추에 적힌다: "%s" / "%s" / "%s"' % (F1['rainTail'][2], F1['head'][2], F1['snow'][2]))
     pg.evaluate(UNFORCE); pg.evaluate('() => { ' + PREP + ' drop(); }')
 

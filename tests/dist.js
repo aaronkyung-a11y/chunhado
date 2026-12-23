@@ -33,7 +33,7 @@ function uMaxMpOrig(u) { return UNIT_TYPES[u.type].mp; }
 var cities = G.bases.filter(function (b) { return b.kind === 'city'; });
 var res = { }, mins = {}, rows = [];
 var TYPES = [['spear', 0], ['cav', 0], ['ram', 0], ['trans', 0], ['spear', 3], ['cav', 3]];
-// 강행(+3)은 uMaxMp 가 특기로 주므로 여기서는 이동력을 직접 올려서 잰다
+// 경장(+3)은 uMaxMp 가 특기로 주므로 여기서는 이동력을 직접 올려서 잰다
 var _uMaxMp = uMaxMp;
 MAPDATA.edges.forEach(function (e) {
   var a = G.bases[e[0]], b = G.bases[e[1]];
@@ -54,7 +54,7 @@ console.log('zone rule:', HASZ, '| city-city edges', cc.length, '(both direction
 console.log('edges with a gate', cg.length); ['spear', 'cav'].forEach(function (k) { console.log('  ' + k + ' turns', hist(cg, k)); });
 cc.sort(function (x, y) { return x.hd - y.hd; });
 cc.forEach(function (x, i) { if (VERB || i < 12) console.log(x.a + '-' + x.b, 'hd', x.hd, JSON.stringify(x.t)); });
-// 간선이 없는 가까운 성 쌍도 확인(기병+강행)
+// 간선이 없는 가까운 성 쌍도 확인(기병+경장)
 var extraMin = 99, ex = '';
 uMaxMp = function (u) { return UNIT_TYPES[u.type].mp + 3; };
 for (var i = 0; i < cities.length; i++) for (var j = 0; j < cities.length; j++) {

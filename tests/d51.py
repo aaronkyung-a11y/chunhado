@@ -247,7 +247,7 @@ def steps(pg):
       out.sk = G.officers.filter(function (o) { return o.n === '하후돈' || o.n === '관색'; }).map(function (o) { return [o.n, o.sk, o.apt]; }); return out; }''')
     print('   ', rm)
     ok('충차 2' in rm['before'][0] and '충차' in rm['before'][1] and '벽력거 2' in rm['after'][0] and '벽력거' in rm['after'][1] and '충차' not in rm['after'][0] and '충차' not in rm['after'][1], "벽력거를 연구한 뒤에는 거점 창과 생산 창에 '벽력거'(전에는 '충차')")
-    ok(all(s[1] == '극장' for s in rm['sk']) and len(rm['sk']) >= 1, '하후돈 · 관색의 특기는 극장 %s' % rm['sk'])
+    ok(all(s[1] == '극술' for s in rm['sk']) and len(rm['sk']) >= 1, '하후돈 · 관색의 특기는 극술 %s' % rm['sk'])
 
     print('32. 밀려나는 부대')
     pushed = None

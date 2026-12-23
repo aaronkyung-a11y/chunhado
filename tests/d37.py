@@ -1,7 +1,7 @@
 # v0.22 — 화면: 밀어내는 · 끄는 전법과 불도 '친 다음에' 바뀐다 (요청 10: "특기 공격을 하면 결과자리에 먼저 부대가 가 있거나 …")
 #   규칙 쪽 자리는 명령을 내린 순간 이미 옮겨져 있다. 싸움터를 당겨 보이는 0.3초 동안 지도의 그림은 치기 전 자리 · 치기 전 병력에 머물러야 하고,
 #   연출이 끝나면 규칙의 자리에 서며, 붙잡아 둔 것(o.keep · R3.bhold · R3.fhold)이 남지 않아야 한다.
-#     격퇴(창병 — 밀어냄) · 축출(기병 — 밀어내고 따라 들어감) · 견인(극병 — 끌어당김) · 화전(노병 — 불) · 화계(계략 — 불)
+#     격퇴(창병 — 밀어냄) · 축출(기병 — 밀어내고 따라 들어감) · 견인(극병 — 끌어당김) · 화전(노병 — 불) · 화공(계략 — 불)
 #   전법은 성공해야 자리가 바뀌므로, 바라는 결과가 나올 때까지 되돌려 놓고 다시 건다(여덟 번까지).
 #   python3 tests/d37.py          시계를 늦춰서 본다(d2 의 SLOWJS). 찍은 그림은 tests/shots38/
 import sys, os, json
@@ -84,8 +84,8 @@ def steps(pg):
     print('⑩ 불 — 노병의 첫 전법')
     flame('hwasi', pg.evaluate('TACTICS.bow[0].name'), case('hwasi', 2, 0, "doAct({ kind: 'tactic', tac: TACTICS.bow[0] })", fire))
     print('⑩ 불 — 계략')
-    # 계략의 성패는 '턴 · 대상 · 계략'으로 미리 정해져 있어(omenRoll) 되돌리고 다시 걸어도 같다 → 화신(화계가 반드시 통한다)을 주고 건다. v0.22 의 이 시험은 세 번에 한 번꼴로 떨어질 수 있었다(성공률 67%)
-    flame('ploy', pg.evaluate('PLOYS[0].name'), case('ploy', 0, 0, "uLeader(u).sk = '화신'; doAct({ kind: 'ploy', ploy: PLOYS[0] })", fire, tries=2))
+    # 계략의 성패는 '턴 · 대상 · 계략'으로 미리 정해져 있어(omenRoll) 되돌리고 다시 걸어도 같다 → 염제(화공이 반드시 통한다)을 주고 건다. v0.22 의 이 시험은 세 번에 한 번꼴로 떨어질 수 있었다(성공률 67%)
+    flame('ploy', pg.evaluate('PLOYS[0].name'), case('ploy', 0, 0, "uLeader(u).sk = '염제'; doAct({ kind: 'ploy', ploy: PLOYS[0] })", fire, tries=2))
 B.run(steps, 393, 852, 2)
 errs = [e for e in B.errors if 'ReadPixels' not in e and 'ERR_FILE' not in e and 'GPU stall' not in e]
 print('오류 기록:', errs[:6])

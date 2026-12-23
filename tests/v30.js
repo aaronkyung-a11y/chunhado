@@ -1,7 +1,7 @@
-// v0.30 — 41 지형(기병 전법) · 13 난이도 · 18 계략(진정 · 복병 · 이간) · 17 관직 · 태수.   node tests/v30.js
+// v0.30 — 41 지형(기병 전법) · 13 난이도 · 18 계략(수습 · 매복 · 이간) · 17 관직 · 태수.   node tests/v30.js
 //   A 기병 전법: 숲에서도 쓸 수 있되 덜 통한다(−10) · 강 위에서, 강 위의 적에게는 못 쓴다 · 평지끼리는 +5, 피해 ×1.10 · 다른 병과는 그대로
 //   B 난이도: 플레이어가 있는 판의 AI 세력에만 수입 · 징병 · 나설 병력이 달라진다 · 쉬움에서만 내 등용 · 계략 +5 · 옛 저장과 AI 대전은 보통
-//   C 계략: 진정(곁의 아군의 혼란 · 위보를 푼다) · 복병(숲 · 구릉에서 곁의 적을 기습) · 이간(적이 곁의 제 편을 친다)
+//   C 계략: 수습(곁의 아군의 혼란 · 허보를 푼다) · 매복(숲 · 구릉에서 곁의 적을 기습) · 이간(적이 곁의 제 편을 친다)
 //   D 관직 · 작위 · 태수 · 군단장: 지휘 한도는 0.29 와 같은 값 · 태수는 임명하거나 자동 · 태수의 정치 → 수입, 통솔 → 방어, 매력 → 징병 때 치안 · 군단장의 지력 → 행동력, 통솔 → 기력
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = process.env.SRC || path.join(__dirname, '..', 'src');
@@ -82,7 +82,7 @@ const C_PRE = PRE + `var ROLL = 0; ployRoll = function () { return ROLL; };
 `;
 const c = run(mk(), C_PRE + `
   var out = { ids: PLOYS.map(function (p) { return p.id; }), foe: PLOY_FOE };
-  /* 진정 */
+  /* 수습 */
   var P = pair('p', 'p'), u = mkU(me, 'spear', P[0][0], P[0][1], 5000), al = mkU(me, 'sword', P[1][0], P[1][1], 5000);
   out.calm0 = ployTargets(u, PLOYS[4]).length;
   setStatus(al, 'confuse', 2); out.calm1 = ployTargets(u, PLOYS[4]).length; out.calmP = ployChance(u, PLOYS[4], null); out.calmInt = uInt(u);
@@ -92,7 +92,7 @@ const c = run(mk(), C_PRE + `
   return out;`);
 const c2 = run(mk(), C_PRE + `
   var out = {};
-  /* 복병: 숲에 선 부대가 곁의 평지의 적을 */
+  /* 매복: 숲에 선 부대가 곁의 평지의 적을 */
   var P = pair('f', 'p'), u = mkU(me, 'spear', P[0][0], P[0][1], 6000), d = mkU(en, 'sword', P[1][0], P[1][1], 6000);
   out.can = ployTargets(u, PLOYS[5]).some(function (x) { return x.u === d; }); out.p = ployChance(u, PLOYS[5], d); out.want = clamp(Math.round(50 + (uInt(u) - uInt(d)) * 1.5), 5, 95);
   var base = dmgBase(u, d, PLOY_K.ambush, false), t0 = d.troops, ut0 = u.troops, m0 = u.morale;
@@ -106,8 +106,8 @@ const c2 = run(mk(), C_PRE + `
   out.hill = ployTargets(u3, PLOYS[5]).length;
   dipOf().pact[dipKey(me, en)] = { t: 'truce', until: G.turn + 9 }; out.pact = ployTargets(u3, PLOYS[5]).length; delete dipOf().pact[dipKey(me, en)];
   ROLL = 99; var t3 = d3.troops, rf = unitPloy(u3, PLOYS[5], { c: d3.c, r: d3.r, u: d3, kind: 'unit' }); out.miss = [rf.success, t3 - d3.troops, u3.done];
-  /* 반계: 실패하면 내가 혼란 */
-  u3.done = false; u3.morale = 80; off(d3.off[0]).sk = '반계'; var rr = unitPloy(u3, PLOYS[5], { c: d3.c, r: d3.r, u: d3, kind: 'unit' }); out.refl = [rr.reflected, rr.selfSt, u3.status];
+  /* 응수: 실패하면 내가 혼란 */
+  u3.done = false; u3.morale = 80; off(d3.off[0]).sk = '응수'; var rr = unitPloy(u3, PLOYS[5], { c: d3.c, r: d3.r, u: d3, kind: 'unit' }); out.refl = [rr.reflected, rr.selfSt, u3.status];
   return out;`);
 const c3 = run(mk(), C_PRE + `
   var out = {};
@@ -123,14 +123,14 @@ const c3 = run(mk(), C_PRE + `
   setStatus(T, 'confuse', 2); u.done = false; u.morale = 80; out.statused = ployTargets(u, PLOYS[6]).some(function (x) { return x.u === T; });
   return out;`);
 dump.c = c; dump.c2 = c2; dump.c3 = c3;
-ok(c.ids.join() === 'fire,confuse,rumor,douse,calm,ambush,discord' && c.foe.join() === '0,1,2,5,6', '계략 일곱 가지 — 앞의 넷은 제자리(화계 · 교란 · 위보 · 소화), 뒤에 진정 · 복병 · 이간');
-ok(c.calm0 === 0 && c.calm1 === 1 && c.calmP === Math.max(20, Math.min(95, Math.round(50 + (c.calmInt - 60) * 1.5))), '진정: 곁에 혼란 · 위보에 걸린 아군이 있을 때만 쓴다 · 성공률 ' + c.calmP + '(지력 ' + c.calmInt + ')');
-ok(c.calmFail[0] && c.calmFail[1] === false && c.calmFail[2] === 'confuse' && c.calmFail[3] === 10 && c.calmFail[4], '진정이 실패하면 기력 10만 쓰고 혼란은 그대로');
-ok(c.calmOk[1] === true && c.calmOk[2] === null && c.calmOk[3].length === 1 && c.calmOk[4], '진정이 통하면 곁의 아군이 혼란에서 벗어난다(' + c.calmOk[3] + ')');
-ok(c2.can && c2.p === c2.want && c2.plain === 0 && c2.hill === 1 && c2.pact === 0, '복병: 숲 · 구릉에 선 부대만 곁의 적에게 쓴다(평지에서는 못 쓴다 · 협정 세력에게는 못 쓴다) · 성공률 ' + c2.p);
-ok(c2.hit.success && c2.hit.lost === c2.hit.dmg && c2.hit.dmg > c2.hit.base * 0.9 && c2.hit.dmg < c2.hit.base * 1.1 && c2.hit.mine === 0 && c2.hit.mor === 15 && (c2.hit.st === '' || (c2.hit.st === 'confuse' && c2.hit.dst === 'confuse' && c2.hit.stT === 1)), '복병이 통하면 통상 공격의 1.2배(' + c2.hit.dmg + ' — 셈 ' + c2.hit.base + ')를 반격 없이 준다(내 피해 ' + c2.hit.mine + ' · 기력 −15)');
-ok(c2.miss[0] === false && c2.miss[1] === 0 && c2.miss[2] && c2.refl[0] === true && c2.refl[1] === 'confuse' && c2.refl[2] === 'confuse', '복병이 실패하면 피해가 없다 · 반계에 걸리면 내가 혼란에 빠진다');
-ok(c3.alone === 0 && c3.can && c3.victim && c3.p === c3.want && !c3.statused, '이간: 곁에 제 편이 선 적 부대에게만 쓴다(혼란 · 위보 중인 부대에는 못 쓴다) · 성공률 ' + c3.p);
+ok(c.ids.join() === 'fire,confuse,rumor,douse,calm,ambush,discord' && c.foe.join() === '0,1,2,5,6', '계략 일곱 가지 — 앞의 넷은 제자리(화공 · 현혹 · 허보 · 소화), 뒤에 수습 · 매복 · 이간');
+ok(c.calm0 === 0 && c.calm1 === 1 && c.calmP === Math.max(20, Math.min(95, Math.round(50 + (c.calmInt - 60) * 1.5))), '수습: 곁에 혼란 · 허보에 걸린 아군이 있을 때만 쓴다 · 성공률 ' + c.calmP + '(지력 ' + c.calmInt + ')');
+ok(c.calmFail[0] && c.calmFail[1] === false && c.calmFail[2] === 'confuse' && c.calmFail[3] === 10 && c.calmFail[4], '수습이 실패하면 기력 10만 쓰고 혼란은 그대로');
+ok(c.calmOk[1] === true && c.calmOk[2] === null && c.calmOk[3].length === 1 && c.calmOk[4], '수습이 통하면 곁의 아군이 혼란에서 벗어난다(' + c.calmOk[3] + ')');
+ok(c2.can && c2.p === c2.want && c2.plain === 0 && c2.hill === 1 && c2.pact === 0, '매복: 숲 · 구릉에 선 부대만 곁의 적에게 쓴다(평지에서는 못 쓴다 · 협정 세력에게는 못 쓴다) · 성공률 ' + c2.p);
+ok(c2.hit.success && c2.hit.lost === c2.hit.dmg && c2.hit.dmg > c2.hit.base * 0.9 && c2.hit.dmg < c2.hit.base * 1.1 && c2.hit.mine === 0 && c2.hit.mor === 15 && (c2.hit.st === '' || (c2.hit.st === 'confuse' && c2.hit.dst === 'confuse' && c2.hit.stT === 1)), '매복이 통하면 통상 공격의 1.2배(' + c2.hit.dmg + ' — 셈 ' + c2.hit.base + ')를 반격 없이 준다(내 피해 ' + c2.hit.mine + ' · 기력 −15)');
+ok(c2.miss[0] === false && c2.miss[1] === 0 && c2.miss[2] && c2.refl[0] === true && c2.refl[1] === 'confuse' && c2.refl[2] === 'confuse', '매복이 실패하면 피해가 없다 · 응수에 걸리면 내가 혼란에 빠진다');
+ok(c3.alone === 0 && c3.can && c3.victim && c3.p === c3.want && !c3.statused, '이간: 곁에 제 편이 선 적 부대에게만 쓴다(혼란 · 허보 중인 부대에는 못 쓴다) · 성공률 ' + c3.p);
 ok(c3.hit.success && c3.hit.victim && c3.hit.lostQ === c3.hit.dmg && c3.hit.dmg > c3.hit.base * 0.9 && c3.hit.dmg < c3.hit.base * 1.1 && c3.hit.lostT === 0 && c3.hit.mine === 0 && c3.hit.mor[0] === 8 && c3.hit.mor[1] === 8 && c3.hit.vc[0] === c3.hit.vc[2], '이간이 통하면 속은 부대가 곁의 제 편을 친다(' + c3.hit.dmg + ' — 통상 공격의 0.8배 ' + c3.hit.base + ') · 두 부대 기력 −8 · 나는 다치지 않는다');
 
 console.log('D 관직 · 태수 · 군단장(18)');
@@ -177,7 +177,7 @@ const d = run(mk(), PRE + `
   out.autoAgain = [cmdGov(bm, -1).ok, bm.gov === undefined, baseGov(bm) === govAuto(bm)];
   out.notMine = [cmdGov(b, baseOfficers(b)[0].id).ok, cmdGov(bm, baseOfficers(b)[0].id).ok];
   /* 징병 때의 치안: 태수의 매력 */
-  function draftOrder(cha) { var g = os2.filter(function (o) { return !isLord(o); })[0], keep = g.cha; g.cha = cha; cmdGov(bm, g.id); bm.plots[0].fac = { t: 'barracks', lv: 1, done: true, hp: 1000 }; bm.gold = 9000; bm.order = 80; G.factions[me].ap = 200; var w = os2.filter(function (o) { return o !== g; })[0]; w.acted = false; var r = cmdDraft(bm, [w.id]); g.cha = keep; return [r.ok, 80 - bm.order, anyHas([w], '인덕')]; }
+  function draftOrder(cha) { var g = os2.filter(function (o) { return !isLord(o); })[0], keep = g.cha; g.cha = cha; cmdGov(bm, g.id); bm.plots[0].fac = { t: 'barracks', lv: 1, done: true, hp: 1000 }; bm.gold = 9000; bm.order = 80; G.factions[me].ap = 200; var w = os2.filter(function (o) { return o !== g; })[0]; w.acted = false; var r = cmdDraft(bm, [w.id]); g.cha = keep; return [r.ok, 80 - bm.order, anyHas([w], '덕치')]; }
   out.ord = [draftOrder(79), draftOrder(80)];
   L.unit = null;
   /* 옛 저장: b.gov 가 없어도 돈다 */

@@ -1230,7 +1230,7 @@ function keepAct(res, all) {                                 // 행동 하나(�
   keepUnit(res.aid); if (res.tid >= 0) keepUnit(res.tid);
   if (res.extra) for (var i = 0; i < res.extra.length; i++) if (res.extra[i].id !== undefined) keepUnit(res.extra[i].id);
   if (res.tbase >= 0 && (res.tk === 'base' || res.tk === 'fac')) keepBase(res.tbase, res.tf);
-  if (res.c !== undefined && (res.fire || (res.kind === 'ploy' && res.success && res.ploy === '화계'))) R3.fhold[K(res.c, res.r)] = 1;
+  if (res.c !== undefined && (res.fire || (res.kind === 'ploy' && res.success && res.ploy === '화공'))) R3.fhold[K(res.c, res.r)] = 1;
 }
 function freeAct(res) {                                      // 그 행동의 연출이 끝났다(함락한 거점은 함락 장면이 푼다)
   if (!R3 || !res) return;
@@ -1355,7 +1355,7 @@ function syncScene() {
   }
   // 불
   for (var fk2 in G.fires) {
-    if (R3.fires[fk2] || R3.fhold[fk2]) continue;                           // v0.22: 불화살 · 화계가 닿기 전에는 불길을 세우지 않는다
+    if (R3.fires[fk2] || R3.fhold[fk2]) continue;                           // v0.22: 불화살 · 화공이 닿기 전에는 불길을 세우지 않는다
     var kk = +fk2, fc2 = kk % W; p = hexPos(fc2, (kk - fc2) / W);
     var fg = new THREE.Group(); fg.position.set(p[0], p[1], p[2]);
     for (j = 0; j < 5; j++) { var fsprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: R3.flame, transparent: true, depthTest: false, depthWrite: false })); fsprite.center.set(0.5, 0.08); fsprite.position.set((j - 2) * 0.33, 0, (j % 2) * 0.24 - 0.1); fsprite.renderOrder = 4; fsprite.userData.k = j === 2 ? 1.25 : (j % 2 ? 1 : 0.8); fg.add(fsprite); }      // v0.20: 불꽃 다섯(가운데가 크다)
@@ -1578,7 +1578,7 @@ function animMove(vis, from, path, done, slow) {
   var mtype = vis.type;
   if (!vis.type) { var uu = UMAP[vis.id]; if (uu) { mtype = uu.type; hop = uu.type === 'cav' ? 0.16 : (uu.type === 'ram' || uu.type === 'trans' ? 0.04 : 0.10); } }
   sfxMove(mtype, dur);
-  /* v0.27: 떠나는 순간 상태 표시를 먼저 고친다 — '불길' 딱지는 칸의 것이라 따라가지 않고, 혼란은 풀려야 움직일 수 있으므로 걷는다(위보로 물러나는 부대만 딱지를 단 채 간다).
+  /* v0.27: 떠나는 순간 상태 표시를 먼저 고친다 — '불길' 딱지는 칸의 것이라 따라가지 않고, 혼란은 풀려야 움직일 수 있으므로 걷는다(허보로 물러나는 부대만 딱지를 단 채 간다).
      0.26 까지는 연출이 끝날 때까지 떠나기 전의 딱지 · 소용돌이 · 비틀거림을 단 채로 움직였다 */
   if (o.stOn || o.stK) {
     var uSt = UMAP[vis.id], wasK = o.stK, rum = !!(uSt && uSt.status === 'rumor');

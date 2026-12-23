@@ -64,7 +64,7 @@ function fxTex(name) {
   } else if (name === 'spark') {                             // 부딪힌 자리의 짧은 획들
     c = fxCanvas(128, 128); x = c.getContext('2d'); x.translate(64, 64); x.strokeStyle = '#fff'; x.lineCap = 'round';
     for (i = 0; i < 11; i++) { var a3 = i / 11 * 6.2832 + R() * 0.4, r0 = 12 + R() * 10, r1 = 34 + R() * 26; x.lineWidth = 1.6 + R() * 3.4; x.globalAlpha = 0.55 + 0.45 * R(); x.beginPath(); x.moveTo(Math.cos(a3) * r0, Math.sin(a3) * r0); x.lineTo(Math.cos(a3) * r1, Math.sin(a3) * r1); x.stroke(); }
-  } else if (name === 'swirl') {                             // 소용돌이(혼란·위보)
+  } else if (name === 'swirl') {                             // 소용돌이(혼란·허보)
     c = fxCanvas(256, 256); x = c.getContext('2d'); x.translate(128, 128); x.fillStyle = '#fff';
     for (j = 0; j < 2; j++) for (i = 0; i < 240; i++) { var tt = i / 239, a4 = j * Math.PI + tt * 7.6, r4 = 14 + tt * 100; x.globalAlpha = (0.25 + 0.6 * (1 - tt)) * (0.6 + 0.4 * R()); x.beginPath(); x.arc(Math.cos(a4) * r4, Math.sin(a4) * r4, 1.6 + 5.2 * Math.sin(Math.PI * tt), 0, 6.3); x.fill(); }
   } else return null;
@@ -242,15 +242,15 @@ function animAct(res, done, onImpact) {
     fxMark(tracks, 0, 520, 'enso', FX_INDIGO, pa, 0.8, 2.6, Math.random() * 6.28, { dy: 0.35, fade: 1.1, spin: 1.2 });
     tracks.push({ a: 0, b: 0, on: function () { sfx('page'); } });
     hit = 300;
-    if (res.ploy === '소화') { fxMark(tracks, 120, 700, 'puff', FX_INDIGO, pa, 1.2, 4.2, 0, { dy: 0.3, alpha: 0.9 }); }
-    else if (res.ploy === '진정') { if (res.success) fxMark(tracks, 120, 760, 'enso', FX_INDIGO, pa, 1.6, 4.4, 0, { dy: 0.3, fade: 1.2, alpha: 0.8 }); else fxMark(tracks, hit, 520, 'puff', FX_WASH, pa, 0.8, 1.7, 0, { dy: 0.7, rise: 0.4 }); }      // v0.30
+    if (res.ploy === '불 끄기') { fxMark(tracks, 120, 700, 'puff', FX_INDIGO, pa, 1.2, 4.2, 0, { dy: 0.3, alpha: 0.9 }); }
+    else if (res.ploy === '수습') { if (res.success) fxMark(tracks, 120, 760, 'enso', FX_INDIGO, pa, 1.6, 4.4, 0, { dy: 0.3, fade: 1.2, alpha: 0.8 }); else fxMark(tracks, hit, 520, 'puff', FX_WASH, pa, 0.8, 1.7, 0, { dy: 0.7, rise: 0.4 }); }      // v0.30
     else if (res.success) {
-      if (res.ploy === '화계') {
+      if (res.ploy === '화공') {
         fxMark(tracks, 160, hit - 100, 'trail', 0xf2a03c, fxLerp(pa, pt, 0.5), 2.2, 3.4, ang, { dy: 0.9, aspect: 0.16, fade: 1.2, alpha: 0.8 });      // v0.20: 불씨가 날아간다
         var blazeEnd = fxBlaze(tracks, hit, pt, 1.15, 7);
         tracks.push({ a: hit, b: hit, on: function () { sfx('fire'); } });
         fxHurt(tracks, hit + 60, T, pt, 0.14);
-      } else if (res.ploy === '복병') {                               // v0.30: 덤불에서 뛰쳐나와 친다
+      } else if (res.ploy === '매복') {                               // v0.30: 덤불에서 뛰쳐나와 친다
         fxMark(tracks, hit - 90, 420, 'puff', FX_WASH, pa, 0.9, 2.0, 0, { dy: 0.5, rise: 0.3, alpha: 0.8 });
         fxMark(tracks, hit - 20, 380, 'spark', FX_INK, pt, 0.8, 2.4, 0, { order: 9.3 });
         fxHurt(tracks, hit + 40, T, pt, 0.16);
@@ -270,7 +270,7 @@ function animAct(res, done, onImpact) {
       }
     } else {
       fxMark(tracks, hit, 520, 'puff', FX_WASH, pt, 0.8, 1.7, 0, { dy: 0.7, rise: 0.4 });
-      if (res.reflected) { fxMark(tracks, hit + 260, 800, res.ploy === '화계' ? 'flame' : 'swirl', res.ploy === '화계' ? 0xffffff : FX_INDIGO, pa, 1.0, 1.9, 0, { dy: 0.7, spin: res.ploy === '화계' ? 0 : -4 }); fxHurt(tracks, hit + 300, A, pa, 0.12); }
+      if (res.reflected) { fxMark(tracks, hit + 260, 800, res.ploy === '화공' ? 'flame' : 'swirl', res.ploy === '화공' ? 0xffffff : FX_INDIGO, pa, 1.0, 1.9, 0, { dy: 0.7, spin: res.ploy === '화공' ? 0 : -4 }); fxHurt(tracks, hit + 300, A, pa, 0.12); }
     }
     tracks.push({ a: hit, b: hit, on: impact });
     end = Math.max(hit + 720, typeof blazeEnd === 'number' ? blazeEnd - 260 : 0);
@@ -362,7 +362,7 @@ function animAct(res, done, onImpact) {
       end = Math.max(end, mv1 + 40);
     }
     if (res.slam) fxMark(tracks, hit + 120, 420, 'spark', FX_SEAL, pt1, 0.8, 1.9, 0.5, {});
-    // 연전
+    // 연격
     if (res.dmg2) { slashAt(hit + 300, pt1, FX_INK, 1.7, ang + 1.3); fxHurt(tracks, hit + 320, T, pt1, 0.12); end = Math.max(end, hit + 700); }
     // 혼란
     if (res.confused) { fxMark(tracks, hit + 260, 800, 'swirl', FX_INDIGO, pt1, 2.0, 1.0, 0, { dy: 1.0, spin: -5, fade: 0.9 }); end = Math.max(end, hit + 900); }
@@ -437,7 +437,7 @@ function fxStone(tracks, a, from, to) {
     off: function () { if (sp) fxKill(sp); } });
   return a + fly;
 }
-/* v0.35(41) 혼란 · 위보에 걸린 부대: 제자리에서 비틀거리고 머리 위에 소용돌이 */
+/* v0.35(41) 혼란 · 허보에 걸린 부대: 제자리에서 비틀거리고 머리 위에 소용돌이 */
 function fxDaze(e) {
   var o = (R3 && R3.ready && R3.units) ? R3.units[e.id] : null; if (!o || o.anim) return 0;
   var p = [o.g.position.x, o.g.position.y, o.g.position.z], tracks = []; o.anim = true;

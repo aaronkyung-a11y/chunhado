@@ -155,10 +155,10 @@ def steps(pg):
     acts = pg.evaluate(ACTS)
     if not acts:      # v0.40: 드물게(새 판의 씨앗에 따라) 첫 누름이 먹지 않는다 — 앞의 대화창이 아직 떠 있거나 화면이 움직이는 중. 대화창을 닫고 부대를 다시 고른 뒤 한 번 더 누른다
         pg.evaluate('() => { talkHide(); gotoUnit(UMAP[%d]); }' % s3['u']); pg.wait_for_timeout(900); taphex(pg, *s3['p']); pg.wait_for_timeout(600); acts = pg.evaluate(ACTS)
-    pl = [a for a in acts if a['t'].startswith(('화계', '교란', '위보'))]
+    pl = [a for a in acts if a['t'].startswith(('화공', '현혹', '허보'))]
     print('  계략 단추', pl, '적중률', s3['acc'])
     ok(len(pl) == 3 and all(a['m'] in ('adv y', 'adv n') for a in pl), '계략 단추마다 군사의 ○·×')
-    ok(not any(a['m'] for a in acts if not a['t'].startswith(('화계', '교란', '위보'))), '공격·전법 단추에는 없다(조언은 등용과 계략에만)')
+    ok(not any(a['m'] for a in acts if not a['t'].startswith(('화공', '현혹', '허보'))), '공격·전법 단추에는 없다(조언은 등용과 계략에만)')
     note = txt(pg, '#sheet .advn'); advn = s3['staff']
     ok(note.startswith(('주장' if s3['lead'] else '부장') + advn) and ('통하겠' in note or '어렵겠습니다' in note) and ('적중률 %d%%' % s3['acc']) in note and len(note) <= 60 and pg.evaluate('!!document.querySelector("#sheet .advn .por")'), '대상 줄 아래에 군사의 말 한 줄(초상 · 무엇이 통할지 · 적중률) [%s]' % note)
     ys = [a['t'][:2] for a in pl if a['m'] == 'adv y']; ns = [a['t'][:2] for a in pl if a['m'] == 'adv n']

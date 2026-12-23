@@ -62,7 +62,8 @@ src/guide.js build/v047/_p.py build/v047/guide.js build/v047/s1_guide.py build/v
 src/chron.js build/v048/_p.py build/v048/chron.js build/v048/s1_chron.py build/v048/apply.sh tests/d66.py
 src/rel.js build/v049/_p.py build/v049/rel.js build/v049/histart.js build/v049/s1_rel.py build/v049/apply.sh tools/affair49_prompt.py tools/affair49_make.py art/affair49/prompts.json tests/v49.js tests/d67.py
 src/grand.js build/v050/_p.py build/v050/grand.js build/v050/histart.js build/v050/s1_grand.py build/v050/apply.sh tools/grand50_prompt.py tools/grand50_make.py art/grand50/prompts.json tests/v50.js tests/d68.py
-src/tribes.js build/v051/_p.py build/v051/tribes.js build/v051/histart.js build/v051/s1_tribe.py build/v051/apply.sh tools/tribe51_prompt.py tools/tribe51_make.py art/tribe51/prompts.json tests/v51.js tests/d69.py
+src/tribes.js build/v051/_p.py build/v051/tribes.js build/v051/histart.js build/v051/s1_tribe.py build/v051/help.js build/v051/s2_help.py build/v051/apply.sh tools/tribe51_prompt.py tools/tribe51_make.py art/tribe51/prompts.json tests/v51.js tests/d69.py
+build/v052/_p.py build/v052/names.json build/v052/s1_names.py build/v052/apply.sh tests/v52.js tests/d70.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py

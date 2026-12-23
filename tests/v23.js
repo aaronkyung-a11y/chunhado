@@ -5,6 +5,7 @@
 //   D 후계: 차례(정해 둔 후계 → 아들 → 형제 → 혈연 → 남), 인연이 이어지는가, 충성의 변화, 뒤를 이을 사람이 없으면 무너진다
 //   E 장성: 집안으로 · 아버지가 섬기는 세력으로      F 옛 저장      H 아이 · 수명 켬/끔      G 시대마다 AI 끼리 몇 해
 const fs = require('fs'), vm = require('vm'), path = require('path');
+const SKM = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../build/v052/names.json'), 'utf8')).sk;
 const root = process.env.SRC || path.join(__dirname, '..', 'src');
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat, Int32Array, Uint8Array, Float32Array, Uint32Array, Int16Array };
 vm.createContext(ctx);
@@ -57,7 +58,7 @@ const oldP = path.join(__dirname, '..', 'build', 'roster.v0221.js');
 if (fs.existsSync(oldP)) {
   const t = fs.readFileSync(oldP, 'utf8'), O = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)), S = J('scenarioMake("194")');
   let d = 0;
-  O.officers.forEach((o, i) => { const n = S.officers[i]; for (const k of Object.keys(o)) { if (k === 'por' && /^g[mc]\d$/.test(o.por)) { if (/^g[mc]\d$/.test(n.por)) d++; continue; } if (k === 'sk' && (o.n === '하후돈' || o.n === '관색') && n.sk === '극장') continue;      /* v0.34(35): 특기를 적성에 맞췄다 */
+  O.officers.forEach((o, i) => { const n = S.officers[i]; for (const k of Object.keys(o)) { if (k === 'sk' && o.sk && (SKM[o.sk] || [])[0] === n.sk) continue;      /* v0.52: 특기의 새 이름 */ if (k === 'por' && /^g[mc]\d$/.test(o.por)) { if (/^g[mc]\d$/.test(n.por)) d++; continue; } if (k === 'sk' && (o.n === '하후돈' || o.n === '관색') && n.sk === '극술') continue;      /* v0.34(35): 특기를 적성에 맞췄다 */
     if (JSON.stringify(o[k]) !== JSON.stringify(n[k])) d++; }      // v0.24: 공용 초상을 쓰던 사람의 초상 열쇠만 바뀌었다(0.24 능력에 맞는 공용 초상 → 0.25 제 초상)
   for (const k of ['st', 'y', 'j', 'sk']) if ((k in n) !== (k in o)) d++; });
   ok(d === 0 && O.officers.length === 425, '194년 판: 예전 명부의 425명이 글자까지 같다(능력 · 세력 · 도시 · 등장 연도)');

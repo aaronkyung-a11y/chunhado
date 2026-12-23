@@ -147,7 +147,7 @@ console.log('F 들판의 망루 · 진');
   const f = run(mk(), PRE + `
     var out = {}, F0 = field(5); AI_WAR.towerP = 100; AI_WAR.campP = 100;
     function clear() { G.units.slice().forEach(function (u) { if (hdist(u.c, u.r, F0[0], F0[1]) <= 9) { u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); } }); G.works = []; reindex(); _used = {}; }
-    function go(gold, mode, dist, fix) { clear(); var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, gold); off(u.off[0]).sk = '축성'; var x = dist ? mkU(ME, 'spear', F0[0] + dist, F0[1], 5000) : null; u.ai = { mode: mode, home: facBases(FOE)[0].id }; if (fix) fix(u);
+    function go(gold, mode, dist, fix) { clear(); var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, gold); off(u.off[0]).sk = '토목'; var x = dist ? mkU(ME, 'spear', F0[0] + dist, F0[1], 5000) : null; u.ai = { mode: mode, home: facBases(FOE)[0].id }; if (fix) fix(u);
       var r = aiFieldWork(u, mode), tw = worksOf(FOE, 'tower')[0], cp = worksOf(FOE, 'camp')[0];
       return { r: r, tower: tw ? [hdist(tw.c, tw.r, u.c, u.r), x ? hdist(tw.c, tw.r, x.c, x.r) < hdist(u.c, u.r, x.c, x.r) : null, tw.hp] : null, camp: cp ? [cp.c === u.c && cp.r === u.r] : null, gold: u.gold, done: u.done }; }
     out.a = go(700, 'attack', 3);                                      // 적이 3칸: 망루
@@ -201,7 +201,7 @@ console.log('H 가까이에서 지으면 알린다');
   const h = run(mk(), PRE + `
     var out = {}, F0 = field(5); AI_WAR.towerP = 100; G.works = []; reindex();
     G.units.slice().forEach(function (u) { if (hdist(u.c, u.r, F0[0], F0[1]) <= 12) { u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); } });
-    var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, 700), x = mkU(ME, 'spear', F0[0] + 3, F0[1], 5000); u.ai = { mode: 'attack' }; off(u.off[0]).sk = '축성';
+    var u = mkU(FOE, 'spear', F0[0], F0[1], 5000, 700), x = mkU(ME, 'spear', F0[0] + 3, F0[1], 5000); u.ai = { mode: 'attack' }; off(u.off[0]).sk = '토목';
     EVQ.length = 0; var n0 = G.log.length; aiFieldWork(u, 'attack'); var e = EVQ.filter(function (q) { return q.t === 'work'; })[0];
     out.ev = e ? [e.f === FOE, e.kind, typeof e.c, e.n] : null; out.log = G.log.slice(n0).map(function (l) { return l.t; });
     // 지켜보기만 하는 판(AI 끼리)에서는 알리지 않는다

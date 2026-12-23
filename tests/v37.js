@@ -111,7 +111,7 @@ console.log('D 아이 · 신무장의 열전(51 · 14)');
     out.bio = bioOf(k); out.same = bioOf(k) === bioOf(k); out.par = [P[0].n, W.n, k.by, G.bases[k.bp].n, k.sex === 'f'];
     /* 능력마다의 이야기 */
     var ks = ['war', 'ldr', 'int', 'pol', 'cha']; out.tops = ks.map(function (q) { var x = JSON.parse(JSON.stringify(k)); ks.forEach(function (z) { x[z] = 60; }); x[q] = 90; x.apt = 'BBBBB'; x.sk = ''; return bioOf(x); });
-    var x2 = JSON.parse(JSON.stringify(k)); x2.apt = 'BBBSB'; out.apt = bioOf(x2); x2.apt = 'BBBBB'; x2.sk = '논객'; out.sk = bioOf(x2);
+    var x2 = JSON.parse(JSON.stringify(k)); x2.apt = 'BBBSB'; out.apt = bioOf(x2); x2.apt = 'BBBBB'; x2.sk = '언변'; out.sk = bioOf(x2);
     var flaw = 0, N = 0; for (var i = 0; i < 40; i++) { var x3 = JSON.parse(JSON.stringify(k)); x3.n = k.n + i; ks.forEach(function (z) { x3[z] = 70; }); x3.war = 30; x3.int = 90; N++; if (/다만 몸이 약해/.test(bioOf(x3))) flaw++; } out.flaw = [flaw, N];
     var x4 = JSON.parse(JSON.stringify(k)); delete x4.bp; delete x4.mom; out.old = bioOf(x4);                              /* 옛 저장의 아이: 태어난 곳 · 어머니가 없다 */
     out.hist = bioOf(offByName('조조')).length > 10 && bioOf(offByName('조조')).indexOf('태어났다. ') < 0;
@@ -120,7 +120,7 @@ console.log('D 아이 · 신무장의 열전(51 · 14)');
   ok(d.bio.indexOf(d.par[2] + '년 ' + d.par[3] + '에서 ') === 0 && d.bio.indexOf(d.par[0]) > 0 && d.bio.indexOf(d.par[1]) > 0 && d.bio.indexOf(d.par[4] ? '딸로 태어났다' : '아들로 태어났다') > 0 && d.same, `태어난 해 · 곳 · 부모로 시작한다: ${d.bio}`);
   ok(!/이 판에서|가상의 인물|사서에 없는/.test(d.bio), "'이 판에서 · 가상의 인물' 이라는 말이 없다");
   ok(new Set(d.tops).size === 5 && /무예|창|말타기/.test(d.tops[0]) && /진을 치고|병서|몰이꾼/.test(d.tops[1]) && /글재주|바둑|꾀/.test(d.tops[2]) && /셈|다툼|글씨/.test(d.tops[3]) && /벗|웃는 낯|도량/.test(d.tops[4]), '가장 뛰어난 능력마다 다른 이야기를 한다');
-  ok(/말을 다루는 솜씨는 타고났다/.test(d.apt) && /논객의 재주/.test(d.sk), '적성 S · 특기가 있으면 한 구절이 붙는다');
+  ok(/말을 다루는 솜씨는 타고났다/.test(d.apt) && /언변의 재주/.test(d.sk), '적성 S · 특기가 있으면 한 구절이 붙는다');
   ok(d.flaw[0] > 5 && d.flaw[0] < 35, `가장 모자란 능력이 45 아래면 흠 한 구절이 가끔 붙는다(${d.flaw[0]} / ${d.flaw[1]})`);
   ok(/^\d+년 .+의 (아들|딸)로 태어났다\. /.test(d.old) && d.old.indexOf('에서 ') < 0 || /^\d+년 [^ ]+의 (아들|딸)로/.test(d.old), `옛 저장의 아이(태어난 곳이 없다)도 글이 된다: ${d.old}`);
   ok(d.hist, '사서의 사람은 전의 열전 그대로다');
@@ -131,11 +131,11 @@ console.log('E 신무장(14)');
 {
   const e = run(mk(), PRE + `
     var out = { K: CUSTOM_K, pors: CUSTOM_POR.length, p0: CUSTOM_POR[0], p29: CUSTOM_POR[29] };
-    out.c1 = customClean({ n: ' 홍 길동 ', ldr: 100, war: 100, int: 100, pol: 100, cha: 100, apt: 'SSSSS', sk: '비장', por: 'n37m03' });
+    out.c1 = customClean({ n: ' 홍 길동 ', ldr: 100, war: 100, int: 100, pol: 100, cha: 100, apt: 'SSSSS', sk: '돌관', por: 'n37m03' });
     out.c2 = customClean({ n: '춘향', ldr: 1, war: 20, int: 90, pol: 90, cha: 999, apt: 'XYZ', sk: '없는특기', por: 'caocao' });
     out.bad = [customClean({ n: '' }), customClean({ n: '다섯글자임' }), customClean({ n: '<b>' }), customClean(null), customClean({ ldr: 50 })];
     out.sks = customSkills().length;
-    var n0 = G.officers.length, defs = [{ n: '홍길동', ldr: 90, war: 90, int: 70, pol: 60, cha: 60, apt: 'SABBC', sk: '비장', por: 'n37m03' }, { n: L0.n, ldr: 50, war: 50, int: 50, pol: 50, cha: 50 }, { n: '춘향', ldr: 40, war: 40, int: 90, pol: 90, cha: 99, apt: 'CCBAS', por: 'n37f02' }, { n: '홍길동', ldr: 50, war: 50, int: 50, pol: 50, cha: 50 }];
+    var n0 = G.officers.length, defs = [{ n: '홍길동', ldr: 90, war: 90, int: 70, pol: 60, cha: 60, apt: 'SABBC', sk: '돌관', por: 'n37m03' }, { n: L0.n, ldr: 50, war: 50, int: 50, pol: 50, cha: 50 }, { n: '춘향', ldr: 40, war: 40, int: 90, pol: 90, cha: 99, apt: 'CCBAS', por: 'n37f02' }, { n: '홍길동', ldr: 50, war: 50, int: 50, pol: 50, cha: 50 }];
     out.n = customAdd(defs); var a = G.officers[n0], b = G.officers[n0 + 1];
     out.a = { n: a.n, f: a.f === ME, st: a.st, loc: a.loc === HB.id, loy: a.loy, age: ageOf(a), life: a.dy - a.by, cust: a.cust, id: a.id === n0, merit: a.merit, por: a.por, woman: isWoman(a), sk: a.sk, idle: idleOfficers(HB).indexOf(a) >= 0, cap: cmdCap(a) };
     out.b = { n: b.n, woman: isWoman(b), por: b.por };
@@ -150,10 +150,10 @@ console.log('E 신무장(14)');
     newGame(0, 11); G.aiOnly = true; out.watch = customAdd(defs); G.aiOnly = false; out.none = [customAdd([]), customAdd(null)];
     return out;`);
   ok(e.K.sum === 400 && e.K.n === 30 && e.pors === 30 && e.p0 === 'n37m01' && e.p29 === 'n37f10' && e.sks > 40, `신무장의 틀: 능력의 합 ${e.K.sum} · ${e.K.lo} ~ ${e.K.hi} · 적성 점수 ${e.K.apt} · 초상 ${e.pors}장 · 특기 ${e.sks}가지`);
-  ok(e.c1.n === '홍길동' && e.c1.ldr + e.c1.war + e.c1.int + e.c1.pol + e.c1.cha === 400 && e.c1.ldr === 100 && e.c1.cha === 30 && e.c1.apt === 'SSSBC' && e.c1.sk === '비장' && e.c1.sex === 'm', `넘치는 값은 깎는다: 능력 ${[e.c1.ldr, e.c1.war, e.c1.int, e.c1.pol, e.c1.cha]} · 적성 ${e.c1.apt}`);
+  ok(e.c1.n === '홍길동' && e.c1.ldr + e.c1.war + e.c1.int + e.c1.pol + e.c1.cha === 400 && e.c1.ldr === 100 && e.c1.cha === 30 && e.c1.apt === 'SSSBC' && e.c1.sk === '돌관' && e.c1.sex === 'm', `넘치는 값은 깎는다: 능력 ${[e.c1.ldr, e.c1.war, e.c1.int, e.c1.pol, e.c1.cha]} · 적성 ${e.c1.apt}`);
   ok(e.c2.ldr === 30 && e.c2.war === 30 && e.c2.cha === 100 && e.c2.apt === 'BBBBB' && e.c2.sk === '' && e.c2.por === 'n37m01', '모자라거나 틀린 값은 기본으로 돌린다(능력 30 · 적성 B · 특기 없음 · 첫 초상)');
   ok(e.bad.every(x => x === null), '이름이 없거나 네 글자가 넘거나 못 쓰는 글자가 있으면 받지 않는다');
-  ok(e.n === 2 && e.a.n === '홍길동' && e.a.f && e.a.st === 'active' && e.a.loc && e.a.loy === 95 && e.a.age === 25 && e.a.life >= 60 && e.a.life <= 75 && e.a.cust === 1 && e.a.id && e.a.por === 'n37m03' && !e.a.woman && e.a.sk === '비장' && e.a.idle && e.log, `새 판에 넣는다: 군주의 성에서 우리 무장으로(25세 · 충성 95 · 공적 ${e.a.merit}) — 이름이 겹치는 사람(군주 · 두 번째 홍길동)은 빼고 ${e.n}명`);
+  ok(e.n === 2 && e.a.n === '홍길동' && e.a.f && e.a.st === 'active' && e.a.loc && e.a.loy === 95 && e.a.age === 25 && e.a.life >= 60 && e.a.life <= 75 && e.a.cust === 1 && e.a.id && e.a.por === 'n37m03' && !e.a.woman && e.a.sk === '돌관' && e.a.idle && e.log, `새 판에 넣는다: 군주의 성에서 우리 무장으로(25세 · 충성 95 · 공적 ${e.a.merit}) — 이름이 겹치는 사람(군주 · 두 번째 홍길동)은 빼고 ${e.n}명`);
   ok(e.b.n === '춘향' && e.b.woman && e.b.por === 'n37f02', '여자 초상을 고르면 여자 무장이다');
   ok(e.dep && e.rt.join() === '2,홍길동,1,true' && e.alive.join() === 'active,active,true', '출진하고, 저장하고, 턴을 넘겨도 다른 무장과 같이 돈다');
   ok(e.max[0] === 30 && e.max[1] === 30, '한 판에 서른 명까지');
