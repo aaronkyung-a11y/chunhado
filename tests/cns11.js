@@ -41,7 +41,7 @@ ok(Math.abs(s1.adv / s1.advN * 100 - s1.acc) < 2.5, '탐색 조언의 적중률�
 
 /* ② 헌책: 같은 턴에는 같다 · 징병은 이웃이 더 셀 때만 · 지력에 따라 달라진다 */
 const s2 = run(`
-  newGame(13, 1); G.aiOnly = false;                              // 왕랑(회계 한 곳)
+  newGame(13, 1); G.aiOnly = false; G.bases.forEach(function (x) { if (x.n === '동야') { baseOfficers(x).forEach(function (o) { o.loc = G.bases[baseByName('회계')].id; }); x.owner = -1; } });      // 왕랑(회계 한 곳 — v0.53 의 동야는 비운다)
   var f = 13, F = G.factions[f], b = facCities(f)[0], res = {}, A = facAdv(f);
   res.adv = [A.n, A.int];
   function kinds(L) { return L.map(function (c) { return c.kind + ':' + Math.round(c.w); }); }

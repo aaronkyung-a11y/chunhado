@@ -57,6 +57,7 @@ var WTR = new Uint8Array(NHEX), WCOMP = new Int32Array(NHEX), WSIZE = [0];
   var k, i, q = [], h = 0, D = new Int16Array(NHEX);
   for (k = 0; k < NHEX; k++) if (TCH[k] === 119) WTR[k] = 1; else if (TCH[k] !== 115) q.push(k);      // w 강 · s 바다와 호수
   while (h < q.length) { k = q[h++]; if (D[k] >= NAVY_K.coast) continue; for (i = 0; i < 6; i++) { var n = NBR[k * 6 + i]; if (n >= 0 && TCH[n] === 115 && !WTR[n]) { WTR[n] = 2; D[n] = D[k] + 1; q.push(n); } } }
+  (MAPDATA.wx || []).forEach(function (x) { if (TCH[x] === 115 && !WTR[x]) WTR[x] = 2; });      // v0.53: 이주로 건너가는 먼바다의 뱃길
   for (k = 0; k < NHEX; k++) {
     if (WTR[k]) for (i = 0; i < 3; i++) MC[i][k] = NAVY_K.step;
     if (!WTR[k] || WCOMP[k]) continue;
@@ -1748,7 +1749,7 @@ function phaseStart(f) {
         fc.up.prog += fc.up.rate;
         if (fc.up.prog >= fc.up.need) {
           var whoU = builders(fc).map(function (x) { return x.n; });
-          freeBuilders(fc, false); delete fc.up; fc.lv++;
+          freeBuilders(fc, false); delete fc.up; fc.lv = Math.min(3, fc.lv + 1);
           if (f === G.player) logMsg(b.n + '의 ' + FAC[fc.t].name + ' Lv' + fc.lv + '로 증축 완료' + (whoU.length ? ' — ' + whoU.join('·') + ' 복귀' : ''), b.plots[j].c, b.plots[j].r, f, 1);
         }
       }
@@ -1905,6 +1906,7 @@ function roundEnd() {
   if (newYear) gpYear(); if (newQuarter) gpQuarter();                    // v0.50: 태학 · 도읍
   if (newMonth) lifeTick();                                              // v0.23: 수명
   if (newMonth && typeof histMonth === 'function') histMonth();          // v0.44(100): 역사의 갈림길(src/hist.js)
+  isleTurn(newMonth);                                                    // v0.53: 이주(src/isle.js)
   trTurn(); if (newMonth) trMonth();                                     // v0.51: 이민족(src/tribes.js)
   if (newMonth) skyMonth();                                              // v0.50: 가뭄 · 홍수 · 메뚜기 · 역병 · 풍년(src/grand.js)
   if (newMonth) rlMonth();                                               // v0.49(101 c): 무장 사이의 일(src/rel.js)
@@ -2045,6 +2047,7 @@ function removeUnit(u) {
 function placeUnit(u, c, r) {
   if (UAT[K(u.c, u.r)] === u) delete UAT[K(u.c, u.r)];
   u.c = c; u.r = r; UAT[K(c, r)] = u;
+  if (ISLE_K.on && u.f === G.player && !G.aiOnly) isleStep(u);          // v0.53
 }
 /* v0.46: 무너진 부대 — 누구의, 얼마나 큰, 누가 무너뜨렸는가(곁에 붙은 이긴 쪽의 부대 가운데 가장 큰 것) */
 function deadNote(u, byF) {
@@ -2439,9 +2442,9 @@ function cmdDevelop(b, pi, type, ids) {
 function facHasLv(t) { return !(FAC[t] && FAC[t].noLv); }
 function mergeCandidates(b, pi) {
   var p = b.plots[pi], f = p.fac, out = [];
-  if (!f || !f.done || f.lv >= 3 || !facHasLv(f.t)) return out;
+  if (!f || !f.done || f.up || f.lv >= 3 || !facHasLv(f.t)) return out;
   var ns = nbrsAll(p.c, p.r);                                // v0.22: 부지끼리의 옆은 능선과 상관없다(0.21 에서는 능선이 부지 사이를 지나 합병이 막혔다)
-  for (var i = 0; i < ns.length; i++) { var q = PAT[K(ns[i][0], ns[i][1])]; if (q && q.b === b.id) { var g = b.plots[q.i].fac; if (g && g.done && g.t === f.t && g.lv <= f.lv) out.push(q.i); } }
+  for (var i = 0; i < ns.length; i++) { var q = PAT[K(ns[i][0], ns[i][1])]; if (q && q.b === b.id) { var g = b.plots[q.i].fac; if (g && g.done && !g.up && g.t === f.t && g.lv <= f.lv) out.push(q.i); } }
   return out;
 }
 function cmdMerge(b, pi, pj, ids) {
@@ -4647,13 +4650,14 @@ function baseGrow(g) {
   if (n0 >= MAPDATA.bases.length || n0 < BASES_OLD) return 0;
   for (i = 0; i < n0; i++) if (!g.bases[i] || g.bases[i].n !== MAPDATA.bases[i].n) return 0;       // 다른 지도로 만든 저장이면 건드리지 않는다
   for (i = n0; i < MAPDATA.bases.length; i++) {
-    var mb = MAPDATA.bases[i], ni = BASE_GROW[mb.n] ? baseByName(BASE_GROW[mb.n]) : -1, nb = ni >= 0 && ni < n0 ? g.bases[ni] : null;
+    var mb = MAPDATA.bases[i], ni = BASE_GROW[mb.n] ? baseByName(BASE_GROW[mb.n]) : -1, nb = ni >= 0 && ni < i ? g.bases[ni] : null;      // v0.53: 앞서 덧붙인 성(창오)도 본다
     var own = (nb && nb.owner >= 0 && g.factions[nb.owner] && g.factions[nb.owner].alive !== false) ? nb.owner : -1, sF = g.factions[g.factions.length - 1], has;
     if (sF.south && sF.alive && SCENARIO.factions[sF.id].cities.indexOf(mb.n) >= 0) own = sF.id;      // v0.45: 사섭의 땅
     has = own >= 0 && mb.k === 'city';
     var b = { id: i, n: mb.n, kind: mb.k, c: mb.c, r: mb.r, sz: mb.sz, owner: own, gold: has ? 600 : 0, food: has ? 6000 : 0, troops: has ? 4000 : 0, morale: 60, order: 60,
       dur: MAX_DUR[mb.sz], maxDur: MAX_DUR[mb.sz], w: { spear: has ? 1600 : 0, halberd: has ? 1000 : 0, bow: has ? 1000 : 0, horse: 0, ram: 0 }, plots: [], captives: [], ai: {}, grown: 1 };
     var pl = MAPDATA.plots[mb.n] || [];
+    if (g.works && g.works.length) g.works = g.works.filter(function (w) { return !(w.c === mb.c && w.r === mb.r) && !pl.some(function (q) { return q[0] === w.c && q[1] === w.r; }); });      // v0.53: 새 성과 부지에 서 있던 진 · 망루
     for (j = 0; j < pl.length; j++) b.plots.push({ c: pl[j][0], r: pl[j][1], fac: null });
     if (has) ['market', 'farm', 'barracks'].forEach(function (t, k) { if (b.plots[k]) b.plots[k].fac = { t: t, lv: 1, done: true, prog: 0, need: 0, rate: 0, hp: FAC_HP }; });
     g.bases.push(b); n++;
@@ -4741,7 +4745,7 @@ function deserialize(s) {
   if (lifeNew) { var lcap = facCities(G.player)[0] || facBases(G.player)[0]; logMsg('수명이 생겼습니다(v0.23) — 무장이 제 수명에 세상을 떠나고 아이가 태어납니다. 메뉴에서 끌 수 있습니다', lcap ? lcap.c : undefined, lcap ? lcap.r : undefined, G.player, 1); }
   if (grownB) for (var gbi = G.bases.length - grownB; gbi < G.bases.length; gbi++) {
     var gnb = G.bases[gbi]; delete gnb.grown;
-    logMsg('지도에 새 성이 더해졌습니다' + (gnb.n === '홍농' ? '(v0.20)' : '(v0.45)') + ' — ' + gnb.n + (gnb.owner >= 0 ? ' · ' + facName(gnb.owner) + '군의 성' : ' · 빈 성'), gnb.c, gnb.r, G.player, 1);
+    logMsg('지도에 새 성이 더해졌습니다 — ' + gnb.n + (gnb.owner >= 0 ? ' · ' + facName(gnb.owner) + '군의 성' : ' · 빈 성'), gnb.c, gnb.r, G.player, 1);
   }
   var tfix = terrainFix();                                               // v0.15: 산이 넓어졌다 — 못 가는 칸에 서 있던 부대를 옮긴다
   for (var ti = 0; ti < tfix.length; ti++) if (tfix[ti].f === G.player) logMsg(uName(tfix[ti]) + ' — 지형이 바뀌어(v0.15) 옆의 갈 수 있는 칸으로 옮겼습니다', tfix[ti].c, tfix[ti].r, G.player, 1);
@@ -4787,3 +4791,6 @@ function gpHas() { return false; } function capOf() { return null; } function up
 /* v0.51: tribes.js 가 없을 때의 빈 자리 */
 var TRIBE_K = { on: 0 }, TRIBEV = [];
 function trDef() { return null; } function trTurn() { } function trMonth() { } function trThen() { }
+/* v0.53: isle.js 가 없을 때의 빈 자리 */
+var ISLE_K = { on: 0 }, ISLEV = [];
+function isleStep() { } function isleTurn() { }

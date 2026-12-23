@@ -5,7 +5,8 @@ var CHR_K = { ms: 170, w: 110, wash: 0.62 }, CHRV = null, CHR_NEAR = null;
 function chronNear() {                                           // 칸 넷(2 × 2)마다 가장 가까운 도시 · 관문
   if (CHR_NEAR) return CHR_NEAR; var w = CHR_K.w, h = Math.ceil(H / 2), a = new Uint8Array(w * h), i, x, y; a.fill(255);
   for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-    var c = Math.min(W - 1, x * 2 + 1), r = Math.min(H - 1, y * 2), t = TCH[r * W + c]; if (t === 115 || t === 120) continue;
+    var c = Math.min(W - 1, x * 2 + 1), r = Math.min(H - 1, y * 2), t = TCH[r * W + c]; if (t === 115 || t === 120 || (typeof ISLE !== 'undefined' && ISLE[r * W + c])) continue;      // v0.53: 이주는 누구의 땅도 아니다
+   
     var bd = 1e9, bi = 255; for (i = 0; i < G.bases.length; i++) { var b = G.bases[i], dx = (b.c - c), dy = (b.r - r) * 0.87, d = Math.sqrt(dx * dx + dy * dy) + (b.kind === 'gate' ? 7 : 0); if (d < bd) { bd = d; bi = i; } }
     if (bd < 34) a[y * w + x] = bi;
   }
@@ -45,6 +46,7 @@ function chronLine(e) {
   if (e[1] === 'lord') return { f: e[2], t: josa(e[3], '이가') + ' 세상을 떠나 ' + josa(e[4], '이가') + ' 뒤를 이음', k: 2 };
   if (e[1] === 'cap') { b = G.bases[e[2]]; return b ? { f: e[3], t: '<b>' + josa(N(e[3]), '이가') + ' ' + b.n + '에 도읍을 정함</b>', k: 2 } : null; }      // v0.50
   if (e[1] === 'tribe') { var TD = trDef(e[2]); return TD ? { f: e[3], t: '<b>' + josa(TD.n, '이가') + ' ' + josa(N(e[3]), '을를') + ' 따름</b>', k: 2 } : null; }      // v0.51
+  if (e[1] === 'isle') return { f: e[2], t: '<b>' + josa(N(e[2]), '이가') + ' 이주에 닿음</b>', k: 2 };      // v0.53
   if (e[1] === 'coal') return { f: e[3], t: '<b>반(反) ' + N(e[2]) + ' 연합</b> — ' + N(e[3]) + ' 등 ' + e[4] + '세력', k: 2 };
   if (e[1] === 'hist') { var E = histDef(e[2]); return E ? { f: e[3], t: '<b>' + E.n + '</b> — ' + N(e[3]), k: 2 } : null; }
   return null;

@@ -4,10 +4,10 @@
    길 ① 선물(마음 ↑, 60 까지) ② 토벌 → 사로잡으면 놓아준다(마음 +, 일곱 번) · 재물을 받는다 · 벤다 ③ 마음이 100 이거나 일곱 번 놓아주면 따른다: 분기마다 병사나 군마를 보내고, 다시 치지 않고, 우두머리가 신하로 온다. */
 var TRIBE_K = { on: typeof document !== 'undefined' ? 1 : 0, from: 20, m0: 30, p0: 55, grow: 1.5, raidP: 11, raidCool: 9, calm: 60, base: 2500, perP: 70, gift: 1000, giftBase: 6, giftPol: 12, giftCap: 60, giftCool: 3, free: 8, seven: 7, exMin: 3000, exMax: 15000, exFood: 0.6, exGo: 3, exBack: 2, aidGold: 1500, aidN: 3000, aidMood: 70, aidCool: 12, subN: 1500, subH: 1200, joinN: 4000, ap: 20, aiGift: 14 };
 var TRIBES = [
-  { id: 'nan', n: '남만', h: '蠻', c: '#7a5a2b', at: ['운남', '건녕', '교지'], xy: [25, 218], kings: ['맹획', '목록대왕', '타사대왕', '올돌골'], w: 'ploy', give: 'men', ds: '남쪽 밀림의 부족들. 독한 샘과 더위, 코끼리와 등갑을 믿는다', hint: '곧이곧대로 맞부딪치는 자들이라 꾀에 약합니다' },
+  { id: 'nan', n: '남만', h: '蠻', c: '#7a5a2b', at: ['운남', '건녕', '교지', '장가'], xy: [25, 218], kings: ['맹획', '목록대왕', '타사대왕', '올돌골'], w: 'ploy', give: 'men', ds: '남쪽 밀림의 부족들. 독한 샘과 더위, 코끼리와 등갑을 믿는다', hint: '곧이곧대로 맞부딪치는 자들이라 꾀에 약합니다' },
   { id: 'qiang', n: '강족', h: '羌', c: '#5d6d7e', at: ['무위', '천수', '안정'], xy: [47, 80], kings: ['철리길', '월길'], w: 'force', give: 'horse', ds: '서쪽 고원의 기마 부족. 쇠 수레를 이어 싸운다', hint: '수레를 믿고 나오니, 바로 부딪쳐 흩어 놓으면 뒤가 없습니다' },
   { id: 'huan', n: '오환', h: '烏', c: '#4a4a55', at: ['북평', '계', '양평'], xy: [163, 18], kings: ['답돈', '가비능'], w: 'ploy', give: 'horse', ds: '북쪽 초원의 돌기병. 바람처럼 왔다가 사라진다', hint: '빠르기만 할 뿐 대열이 없습니다. 끌어들이면 이깁니다' },
-  { id: 'yue', n: '산월', h: '越', c: '#4d6b2c', at: ['회계', '오', '시상'], xy: [178, 152], kings: ['엄백호', '엄여'], w: 'heart', give: 'men', ds: '강동의 깊은 산에 흩어져 사는 사람들. 세금과 부역을 피해 들어간 이들도 많다', hint: '본디 백성이었던 이들이 많습니다. 마음을 얻는 것이 빠릅니다' }
+  { id: 'yue', n: '산월', h: '越', c: '#4d6b2c', at: ['회계', '오', '시상', '건안', '여릉'], xy: [178, 152], kings: ['엄백호', '엄여'], w: 'heart', give: 'men', ds: '강동의 깊은 산에 흩어져 사는 사람들. 세금과 부역을 피해 들어간 이들도 많다', hint: '본디 백성이었던 이들이 많습니다. 마음을 얻는 것이 빠릅니다' }
 ];
 function trDays(n) { return n * 10 + '일'; }
 function trDef(id) { for (var i = 0; i < TRIBES.length; i++) if (TRIBES[i].id === id) return TRIBES[i]; return null; }

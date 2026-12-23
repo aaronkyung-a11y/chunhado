@@ -19,7 +19,7 @@ if split:                              # v0.45: 바탕 그림(2MB)도 떼어 낸
     import hashlib as _hl
     TERRAIN_F = 'data/terrain-%s.jpg' % _hl.sha256(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).hexdigest()[:8]
     terrain = "var TERRAIN_B64='', TERRAIN_URL='" + TERRAIN_F + "';\n"
-CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
+CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'isle.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
 CODE = [c for c in CODE if os.path.exists(os.path.join(src, c))]
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
@@ -125,7 +125,7 @@ def ld_fill(html_):
 # v0.26: 가까이 당겼을 때의 바탕 그림(4배 조각 — tools/map4.py 가 art/map4/tiles 에 만든다). 아티팩트 판은 data/t4-<지문>/, 앱(PWA)은 tiles/t4-<지문>/ 에 두고
 #   가까이 당긴 자리의 조각만 받아 온다(src/ui3d.js 의 hiTick). 한 파일짜리 판(오프라인 · dist/index.html)에는 없다 — 본래 그림 그대로다.
 HITILE = None
-_td = os.path.join(root, 'art', 'map45'); _tj = os.path.join(_td, 'tiles.json')      # v0.45: 남쪽이 늘어 여덟 칸 × 열한 줄(tools/map45_tiles.py)
+_td = os.path.join(root, 'art', 'map53'); _tj = os.path.join(_td, 'tiles.json')      # v0.53: 새 땅(여덟 칸 × 열한 줄, tools/map45_tiles.py)
 if (split or pwa) and os.path.exists(_tj):
     _tm = json.load(open(_tj)); HITILE = ('data' if split else 'tiles') + '/t4-' + _tm['hash'] + '/'
     _hi = 'window.HITILE = ' + json.dumps({'base': HITILE, 'nx': _tm['nx'], 'ny': _tm['ny'], 'w': _tm['w'], 'h': _tm['h'], 'm': _tm['m'], 'W': _tm['W'], 'H': _tm['H'], 'th': _tm['th']}) + ';\n'

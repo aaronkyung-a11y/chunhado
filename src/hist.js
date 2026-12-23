@@ -361,7 +361,7 @@ var HIST = [
       { k: 'wood', t: '목상을 수레에 앉혀 앞세운다', s: '맞닿은 적 도시의 기력 −30 · 병력 −15%', ai: 80, go: function () { var L = hFront(x.w, x.f), d = 0; L.forEach(function (b) { d += hMul(b, 0.85); b.morale = Math.max(15, b.morale - 30); }); return { t: '깃발이 돌아서고 수레 위에 윤건을 쓴 이가 앉아 있었다. 사마의는 오십 리를 달아나 제 머리가 붙어 있느냐고 물었다.', e: [hBs(L) + '의 병력 −' + nf(d) + ' · 기력 −30'] }; } },
       { k: 'still', t: '죽음을 숨기고 조용히 물러난다', s: '그 세력과 정전 180일 · 무장들의 충성 +5', ai: 20, go: function () { hPact(x.f, x.w, 'truce', 18); hLoyF(x.f, 5); return { t: '깃발을 눕히고 밤에만 움직였다. 비어 있는 진터를 돌아본 사마의가 말했다. 천하의 기재로다.', e: [hN(x.w) + '과 180일 동안 싸움이 없다', '무장들의 충성 +5'] }; } }]; } }
 ];
-function histDef(id) { for (var i = 0; i < HIST.length; i++) if (HIST[i].id === id) return HIST[i]; for (i = 0; i < AFFAIR.length; i++) if (AFFAIR[i].id === id) return AFFAIR[i]; for (i = 0; i < SKYEV.length; i++) if (SKYEV[i].id === id) return SKYEV[i]; for (i = 0; i < TRIBEV.length; i++) if (TRIBEV[i].id === id) return TRIBEV[i]; return null; }
+function histDef(id) { for (var i = 0; i < HIST.length; i++) if (HIST[i].id === id) return HIST[i]; for (i = 0; i < AFFAIR.length; i++) if (AFFAIR[i].id === id) return AFFAIR[i]; for (i = 0; i < SKYEV.length; i++) if (SKYEV[i].id === id) return SKYEV[i]; for (i = 0; i < TRIBEV.length; i++) if (TRIBEV[i].id === id) return TRIBEV[i]; for (i = 0; i < ISLEV.length; i++) if (ISLEV[i].id === id) return ISLEV[i]; return null; }
 /* 고른 것을 행한다 → { t, e, k }. 사건은 끝난 것으로 적는다(more 면 이어진다) */
 function histDo(E, x, o) {
   var H = histOf(), r = o.go(x) || { t: '', e: [] };

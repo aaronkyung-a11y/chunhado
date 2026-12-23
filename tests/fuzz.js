@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..', 'src');
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat };
 vm.createContext(ctx);
-for (const f of (process.env.FILES || 'mapdata.js,roster.js,data.js,bios.js,core.js,hist.js,rel.js,grand.js,tribes.js,ai.js').split(',').filter(f => fs.existsSync(path.join(root, f)))) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of (process.env.FILES || 'mapdata.js,roster.js,data.js,bios.js,core.js,hist.js,rel.js,grand.js,tribes.js,isle.js,ai.js').split(',').filter(f => fs.existsSync(path.join(root, f)))) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 vm.runInContext("if (typeof HIST_K !== 'undefined') HIST_K.on = 0; if (typeof GRAND_K !== 'undefined') GRAND_K.on = 1; if (typeof SKY_K !== 'undefined') SKY_K.on = 1; if (typeof TRIBE_K !== 'undefined') TRIBE_K.on = 1;", ctx);      // v0.51: 큰 공사 · 하늘의 일 · 이민족까지 켜고 본다(역사의 갈림길은 v44 가 본다)
 if (process.env.WX === '1') vm.runInContext('WX_K.on = 1;', ctx);      // v0.32: 날씨를 켠 채로(WX=1). 규칙 시험은 날씨 없이 도는 것이 기본이다 — 브라우저(진짜 판)에서는 켜져 있다
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'sim.js'), 'utf8').match(/function invariants\(\)[\s\S]*?\n}\nfunction summary/)[0].replace(/\nfunction summary$/, ''), ctx);

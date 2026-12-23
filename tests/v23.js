@@ -10,6 +10,7 @@ const root = process.env.SRC || path.join(__dirname, '..', 'src');
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat, Int32Array, Uint8Array, Float32Array, Uint32Array, Int16Array };
 vm.createContext(ctx);
 for (const f of ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+const NEW53 = ['부릉', '장가', '울림', '여릉', '건안', '동야'];
 let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 const run = s => vm.runInContext(s, ctx);
@@ -58,11 +59,11 @@ const oldP = path.join(__dirname, '..', 'build', 'roster.v0221.js');
 if (fs.existsSync(oldP)) {
   const t = fs.readFileSync(oldP, 'utf8'), O = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)), S = J('scenarioMake("194")');
   let d = 0;
-  O.officers.forEach((o, i) => { const n = S.officers[i]; for (const k of Object.keys(o)) { if (k === 'sk' && o.sk && (SKM[o.sk] || [])[0] === n.sk) continue;      /* v0.52: 특기의 새 이름 */ if (k === 'por' && /^g[mc]\d$/.test(o.por)) { if (/^g[mc]\d$/.test(n.por)) d++; continue; } if (k === 'sk' && (o.n === '하후돈' || o.n === '관색') && n.sk === '극술') continue;      /* v0.34(35): 특기를 적성에 맞췄다 */
+  O.officers.forEach((o, i) => { const n = S.officers[i]; for (const k of Object.keys(o)) { if (k === 'c' && NEW53.includes(n.c)) continue;      /* v0.53: 새 도시를 맡으러 옮긴 사람(오란 · 동습) */ if (k === 'sk' && o.sk && (SKM[o.sk] || [])[0] === n.sk) continue;      /* v0.52: 특기의 새 이름 */ if (k === 'por' && /^g[mc]\d$/.test(o.por)) { if (/^g[mc]\d$/.test(n.por)) d++; continue; } if (k === 'sk' && (o.n === '하후돈' || o.n === '관색') && n.sk === '극술') continue;      /* v0.34(35): 특기를 적성에 맞췄다 */
     if (JSON.stringify(o[k]) !== JSON.stringify(n[k])) d++; }      // v0.24: 공용 초상을 쓰던 사람의 초상 열쇠만 바뀌었다(0.24 능력에 맞는 공용 초상 → 0.25 제 초상)
   for (const k of ['st', 'y', 'j', 'sk']) if ((k in n) !== (k in o)) d++; });
   ok(d === 0 && O.officers.length === 425, '194년 판: 예전 명부의 425명이 글자까지 같다(능력 · 세력 · 도시 · 등장 연도)');
-  ok(JSON.stringify(O.factions.map(f => [f.n, f.cities])) === JSON.stringify(S.factions.filter(f => f.n !== '사섭').map(f => [f.n, f.cities])) && JSON.stringify(O.gates) === JSON.stringify(S.gates) && JSON.stringify(O.women) === JSON.stringify(S.women), '194년 판: 세력 · 땅 · 관문 · 여성 표가 같다(v0.45: 맨 뒤의 사섭은 빼고)');
+  ok(JSON.stringify(O.factions.map(f => [f.n, f.cities])) === JSON.stringify(S.factions.filter(f => f.n !== '사섭').map(f => [f.n, f.cities.filter(c => !NEW53.includes(c))])) && JSON.stringify(O.gates) === JSON.stringify(S.gates) && JSON.stringify(O.women) === JSON.stringify(S.women), '194년 판: 세력 · 땅 · 관문 · 여성 표가 같다(v0.45: 맨 뒤의 사섭은 빼고)');
   const nw = S.officers.slice(425);
   console.log('   194년 판의 새 무장: 있음 ' + nw.filter(o => o.f >= 0).map(o => o.n).join('·') + ' · 재야 ' + nw.filter(o => o.st === 'free').map(o => o.n).join('·') + ' · 숨음 ' + nw.filter(o => o.st === 'hidden').length + ' · 죽음 ' + nw.filter(o => o.st === 'dead').length);
 } else console.log('   (build/roster.v0221.js 가 없어 예전 명부와의 대조는 건너뛴다)');

@@ -81,7 +81,7 @@ console.log('D 그림 묶음(관은병)');
     var P = PACK_n37; return { por: Object.keys(P.por).length, scn: Object.keys(P.scn).length, gy: [!!P.por.guanyinping, !!P.scn.guanyinping, (P.por.guanyinping || '').length, (P.scn.guanyinping || '').length], js: !!P.por.jushou && !!P.scn.jushou,
       it: Object.keys(P.por).filter(function (k) { return k.indexOf('it_') === 0; }).length, ev: !!P.scn.ev_oath && !!P.scn.ev_wedding, n37: Object.keys(P.por).filter(function (k) { return /^n37[mf]\\d\\d$/.test(k); }).length,
       ros: ROSTER.filter(function (o) { return o.n === '관은병'; })[0].por };`);
-  ok(d.por === 63 && d.scn === 40 && d.gy[0] && d.gy[1] && d.gy[2] > 5000 && d.gy[3] > 10000 && d.ros === 'guanyinping', `그림 묶음 n37 에 다시 그린 관은병(흉상 · 장면)이 들어 있다 — 흉상 ${d.por} · 장면 ${d.scn}`);
+  ok(d.por === 64 && d.scn === 41 && d.gy[0] && d.gy[1] && d.gy[2] > 5000 && d.gy[3] > 10000 && d.ros === 'guanyinping', `그림 묶음 n37 에 다시 그린 관은병(흉상 · 장면)이 들어 있다(v0.53: 섬의 사람을 더해 64 · 41) — 흉상 ${d.por} · 장면 ${d.scn}`);
   ok(d.js && d.it === 25 && d.ev && d.n37 === 30, '0.37 의 것(저수 · 보물 25 · 맺는 자리 2 · 신무장의 초상 30)은 그대로다');
 }
 

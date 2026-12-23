@@ -174,7 +174,7 @@ def steps(pg):
     # ---------- ⑪ 홍농 · 물빛 ----------
     print('⑪ 홍농 · 물빛')
     hn = pg.evaluate('''() => { var b = G.bases[baseByName('홍농')]; clearSel(); jumpTo(b.c, b.r, 1.0); syncScene(); return { id: b.id, n: G.bases.length, obj: !!R3.bases[b.id], own: facName(b.owner), mini: MAP3D.mini.length }; }'''); pg.wait_for_timeout(900); B.shot(pg, 'k1_hongnong', 300)
-    ok(hn['id'] == 49 and hn['n'] == 53 and hn['obj'] and hn['own'] == '이각', '홍농이 지도에 선다(49번 · 이각군)')
+    ok(hn['id'] == 49 and hn['n'] == 59 and hn['obj'] and hn['own'] == '이각', '홍농이 지도에 선다(49번 · 이각군)')
     wt = pg.evaluate('''async () => { var im = new Image(); im.src = 'data:image/jpeg;base64,' + TERRAIN_B64; await im.decode(); var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
       function at(cc, r) { var p = hexCenter(cc, r), d = x.getImageData(Math.round(p[0] / MAP3D.WX * im.width), Math.round(p[1] / MAP3D.WZ * im.height), 3, 3).data, s = [0, 0, 0]; for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } return s.map(function (v) { return Math.round(v / 9); }); }
       var sea = [], land = [];

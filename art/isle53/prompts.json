@@ -1,0 +1,37 @@
+{
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A large mountainous island rises out of the sea mist: steep forested peaks fill the whole island, waves break on an empty beach, a few islanders in simple bark-cloth stand by the water playing long bamboo flutes, and in the foreground one ancient Chinese ship approaches the beach, seen from behind: a low, wide, flat-bottomed wooden hull with a small roofed cabin, a square bow and stern, a long stern oar, and a single plain mast carrying one rectangular sail of woven bamboo matting stiffened with horizontal battens. No European ship, no galleon, no crow's nest, no rope ladders, no flags. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (jade green) on the forest at the foot of the mountains; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Inside an open mountain-top pavilion on a misty island: huge sheets of paper hang on every wall and spread over the floor, painted with rivers, mountains, winding roads and tiny walled cities; a lone painter in a plain robe kneels on the largest sheet with a long brush in his hand, seen from behind, the sea visible beyond the railing. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (cinnabar red) on one small wet ink-stone cloth beside the brush; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "gpt_image_2_6",
+    "aspect_ratio": "3:4",
+    "resolution": "1k",
+    "quality": "high",
+    "prompt": "A dramatic East Asian ink-brush illustration of a hermit painter who lives on a remote mountainous island in the sea east of China (around AD 200). Subject: a calm, bright-eyed painter-scholar in his mid forties with a short neat beard, loosely tied hair held by a plain wooden pin and a simple wide-sleeved linen robe with the sleeves tied back, a long-handled map brush raised in his right hand as if he has just thought of the next stroke, a half-unrolled large paper map of painted rivers and mountains (no writing on it) held in his left arm. Expression: curious and amused, the beginning of a smile. Three-quarter view: the body angled toward the right edge of the picture, face turned partly toward the viewer. Camera at eye level. Half-length figure, from the waist up, large in the frame. Follow the pose and camera description exactly; do not fall back to a centered, front-facing hero pose. Thick black brushwork, gray wash, dry-brush, ink splatter. Black ink and gray wash only, plus one accent color (jade green) on cloth. The skin is bare white paper with light gray ink shading; the whole picture is black, gray and white apart from the one accent color. Every hand has exactly five fingers, clearly drawn; arms join the body naturally at the shoulders. Vertical picture; his whole head and face clearly visible and not cut off by the picture edge; the figure fades into dry brush at the bottom. The entire background is bright, empty, pure white paper, exactly like a traditional ink portrait on white paper. No text, seal or border."
+   }
+  }
+ ],
+ "keys": [
+  "is_land",
+  "is_man",
+  "aron"
+ ]
+}

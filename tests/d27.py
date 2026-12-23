@@ -27,7 +27,7 @@ def steps(pg):
     g = pg.evaluate('''(() => { var d = R3.stTex.image.data, off = 0, bad = 0, on = 0; for (var i = 0; i < NHEX; i++) { var imp = MC[0][i] >= 99; if (d[i * 4] === 0) off++; else on++; if ((d[i * 4] === 0) !== imp) bad++; }
       var conv = 0, convOff = 0; for (i = 0; i < NHEX; i++) if (MAPDATA.t.charAt(i) === 'm' && MAPDATA.t0.charAt(i) !== 'm') { conv++; if (d[i * 4] === 0) convOff++; }
       return { off: off, on: on, bad: bad, conv: conv, convOff: convOff }; })()''')
-    ok(g['bad'] == 0 and g['conv'] == 683 and g['convOff'] == 683, '칸 줄을 그리는 칸 = 갈 수 있는 칸 (%d칸), 못 가는 칸 %d에는 없다 · 새로 산이 된 %d칸도' % (g['on'], g['off'], g['conv']))
+    ok(g['bad'] == 0 and g['conv'] >= 683 and g['convOff'] == g['conv'], '칸 줄을 그리는 칸 = 갈 수 있는 칸 (%d칸), 못 가는 칸 %d에는 없다 · 새로 산이 된 %d칸도' % (g['on'], g['off'], g['conv']))
     M = pg.evaluate('''(() => { talkHide(); HOME.open = false; clearSel(); var best = null;
       for (var r = 60; r < 150; r += 2) for (var c = 100; c < 200; c += 2) { var m = 0, h = 0, p = 0, n = 0; for (var dr = -4; dr <= 4; dr++) for (var dc = -4; dc <= 4; dc++) { var t = terr(c + dc, r + dr); if (t === 'm') { m++; if (MAPDATA.t0.charAt(K(c + dc, r + dr)) !== 'm') n++; } else if (t === 'h') h++; else if (t === 'p') p++; } if (m >= 12 && n >= 4 && h >= 10 && p >= 10) { var sc = n * 3 - Math.abs(m - 24); if (!best || sc > best.sc) best = { c: c, r: r, sc: sc, m: m, n: n }; } }
       jumpTo(best.c, best.r, 1.5); requestDraw(); return best; })()''')

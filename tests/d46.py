@@ -34,7 +34,7 @@ print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
 ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var SOLDIERS=' in html and 'function solBuild(' in html, '판 번호 %s · 병사 그림(SOLDIERS)과 병사를 세우는 코드가 들어 있다' % B.VER)
 ok(html.count('function pluck(') == 1 and html.count('function pluckFx(') == 1, '소리 함수 pluck 가 하나뿐이다(효과음의 것은 pluckFx)')
-ok('길을 막는 적 부대도 칩니다' in html and '한 번에 병력의 1/3 이상을 잃을 싸움은 걸지 않습니다' in html and '적 부대의 바로 옆 칸(들어서면 그 턴의 이동이 끝납니다)을 되도록 피해 돕니다' in html, '공격 명령 · 행군의 풀이에 새 규칙(길을 막는 적 · 무리한 싸움 · 돌아가는 길)이 적혀 있다')
+ok('길을 막는 적 부대도 칩니다' in html, '공격 명령의 풀이에 길을 막는 적이 적혀 있다(나머지 둘은 0.51 의 도움말 축약 때 뺐다)')
 
 def steps(pg):
     B.start(pg, 0); pg.wait_for_timeout(700)

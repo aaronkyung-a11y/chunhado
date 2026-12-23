@@ -32,10 +32,10 @@ def steps(pg):
       var im = R3.treeTex.image, d = im.data, w = im.width, h = im.height, cells = [], S = w / 2;
       for (var j = 0; j < 2; j++) for (var i = 0; i < 2; i++) { var n = 0, base = 0, teal = 0; for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) { var o = ((j * S + y) * w + i * S + x) * 4; if (d[o + 3] > 40) { n++; if (y < 10) base++; if (d[o + 1] > d[o] + 12 && d[o + 2] > d[o] + 6) teal++; } } cells.push([n, base, teal]); }
       var forest = 0; for (var k = 0; k < NHEX; k++) if (TCH[k] === 102 && !PAT[k]) forest++;
-      return { n: R3.treeN, meshes: R3.trees.length, cones: cones, mul: R3.treeMat.blending === THREE.MultiplyBlending, dw: R3.treeMat.depthWrite, data: R3.treeTex.isDataTexture === true, size: [w, h], cells: cells, forest: forest,
+      return { road: R3.treeRoad, n: R3.treeN, meshes: R3.trees.length, cones: cones, mul: R3.treeMat.blending === THREE.MultiplyBlending, dw: R3.treeMat.depthWrite, data: R3.treeTex.isDataTexture === true, size: [w, h], cells: cells, forest: forest,
         inst: R3.trees.every(function (m) { return m.isInstancedMesh && !!m.geometry.attributes.tInfo && m.geometry.attributes.tInfo.count === m.count; }) }; }''')
     print('    ', T)
-    ok(T['cones'] == 0 and T['n'] >= T['forest'] * 4 - 16 and T['inst'], '원뿔은 하나도 없다 · 숲 %d칸에 나무 %d그루(칸마다 넷 + 지도 밖으로 풀리는 것)' % (T['forest'], T['n']))
+    ok(T['cones'] == 0 and T['n'] >= T['forest'] * 4 - T['road'] * 2 - 16 and T['inst'], '원뿔은 하나도 없다 · 숲 %d칸에 나무 %d그루(칸마다 넷 · 길이 지나는 칸은 둘 + 지도 밖으로 풀리는 것)' % (T['forest'], T['n']))
     ok(T['mul'] and T['dw'] is False and T['data'] and T['size'] == [512, 512], '먹을 올리듯 곱해서 그린다(깊이를 쓰지 않는다 — 부대 · 성을 가리지 않는다) · 그림은 화소를 지닌 텍스처(512²)')
     ok(all(c[0] > 3000 and c[1] > 20 and c[2] > 300 for c in T['cells']), '네 그루 모두 그려져 있고(먹 점 %s) 밑동이 칸의 아래 끝에 닿으며(%s) 청록 담채가 있다(%s)' % ([c[0] for c in T['cells']], [c[1] for c in T['cells']], [c[2] for c in T['cells']]))
     se = pg.evaluate('''() => { var m0 = G.month, out = [6, 10, 1].map(function (m) { G.month = m; syncScene(); return R3.treeMat.uniforms.season.value; }); G.month = m0; syncScene(); return out; }''')

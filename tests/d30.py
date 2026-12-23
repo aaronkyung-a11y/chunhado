@@ -39,7 +39,7 @@ def steps(pg):
       var a = SCENES.jushou === sp.jushou, differs = !!base.jushou && base.jushou !== sp.jushou; scnPut(base, 0);      // 바탕이 맨 나중에 온 셈
       return { ready: [window.PACKS_READY, window.PACKS_WANT], a: a, differs: differs, after: SCENES.jushou === sp.jushou, por: PORTRAITS.jushou === pp.jushou, pri: SCN_PRI.jushou, pri0: SCN_PRI.guanyu, n: Object.keys(SCENES).length, oath: !!SCENES.ev_oath && !!SCENES.ev_wedding, it: Object.keys(pp).filter(function (k) { return k.indexOf('it_') === 0; }).length, itOk: Object.keys(pp).every(function (k) { return PORTRAITS[k] === pp[k]; }) }; }''', [_sp.group(0), _pp.group(0)])
     ok(ov['ready'] == [6, 6] and ov['differs'] and ov['a'] and ov['after'] and ov['por'] and ov['pri'] == 3 and ov['pri0'] == 0, '다시 그린 저수: 큰 그림 · 초상 모두 새 묶음의 것 — 바탕 그림을 그 뒤에 다시 넣어도 그대로다(순위 %s > 바탕 %s) %s' % (ov['pri'], ov['pri0'], ov['ready']))
-    ok(ov['n'] == 265 + 120 + 253 + 38 and ov['oath'] and ov['it'] == 25 and ov['itOk'], '큰 그림 %d장(바탕 265 + 묶음 120 · 253 · 새 38장 — 저수는 바탕과 겹친다) · 맺는 자리의 두 장면 · 보물 그림 %d장' % (ov['n'], ov['it']))
+    ok(ov['n'] == 265 + 120 + 253 + 39 and ov['oath'] and ov['it'] == 25 and ov['itOk'], '큰 그림 %d장(바탕 265 + 묶음 120 · 253 · 새 39장 — 저수는 바탕과 겹친다) · 맺는 자리의 두 장면 · 보물 그림 %d장' % (ov['n'], ov['it']))
     pg.evaluate('([f, s]) => { localStorage.clear(); newGame(f, s); saveGame(); }', [10, 1]); pg.reload(); pg.wait_for_function('window.R3 && R3.ready', timeout=60000)
     pg.wait_for_function('window.SCENES_READY === true', timeout=30000); pg.wait_for_timeout(400)
     tapsel(pg, '#tCont'); pg.wait_for_timeout(1300)
@@ -62,13 +62,13 @@ def steps(pg):
     pg.evaluate('talkHide()')
     st = pg.evaluate('({ ready: window.SCENES_READY, n: Object.keys(SCENES).length, turn: G.turn, por: !!POR_URL["wuguotai"] })')
     d = pg.evaluate(SHOW, '오국태')
-    ok(st['ready'] is not True and st['n'] <= 413 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) · v0.37: 새 묶음 n37 의 33장도(406) · v0.39: 관은병까지 34장(407) — 막힌 것은 scenes.json 의 265장
+    ok(st['ready'] is not True and st['n'] <= 414 and st['por'] and d['lg'] and not d['sc'],      # v0.24: 그림 묶음의 장면 120장은 따로 온다 · v0.25: 개별 초상 묶음의 253장도(120 + 253 = 373) · v0.37: 새 묶음 n37 의 33장도(406) · v0.39: 관은병까지 34장(407) — 막힌 것은 scenes.json 의 265장
        '큰 그림을 받지 못해도 작은 초상으로 판이 돈다 %s' % st); B.shot(pg, 'w3_blocked', 300)
     pg.evaluate('closeDialog()')
     bad = [e for e in B.errors[n_err:] if 'scenes.json' not in e and 'Failed to load resource' not in e and 'net::ERR_FAILED' not in e]
     ok(not bad, '그때 나는 오류는 그 파일을 받지 못했다는 것뿐 %s' % bad[:3])
+    pg.unroute('**/data/scenes.json'); pg.wait_for_timeout(2500)      # v0.53: 막힌 파일을 다시 받으려던 오류가 늦게 오기도 한다
     del B.errors[n_err:]
-    pg.unroute('**/data/scenes.json')
 B.run(steps, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e and 'bgm/' not in e and '404' not in e]
 print('console errors:', errs[:6])

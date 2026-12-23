@@ -7,8 +7,8 @@ for (const f of ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'ai
 let pass = 0, fail = 0;
 function ok(c, msg) { if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 const names = vm.runInContext('SCENARIO.officers.map(function (o) { return o.n; })', ctx), B = JSON.parse(vm.runInContext('JSON.stringify(BIOS)', ctx));
-const keys = Object.keys(B), miss = names.filter(n => !B[n]), extra = keys.filter(k => !names.includes(k)), L = keys.map(k => B[k].length);
-ok(names.length === 514 && keys.length === 514,      // v0.23: 다른 시대의 무장 83명
+const keys = Object.keys(B), miss = names.filter(n => !B[n]), extra = keys.filter(k => !names.includes(k) && k !== '아론'), L = keys.map(k => B[k].length);
+ok(names.length === 514 && keys.length === 515,      // v0.23: 다른 시대의 무장 83명
    '명부 ' + names.length + '명 · 열전 ' + keys.length + '편');
 ok(miss.length === 0, '열전이 없는 사람: ' + miss.join(' '));
 ok(extra.length === 0, '명부에 없는 이름: ' + extra.join(' '));

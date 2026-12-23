@@ -67,7 +67,7 @@ if (!only || only === 'A') {
     out.sim = { err: err, turn: G.turn, alive: G.factions.filter(function (F) { return F.alive; }).length, date: dateStr() };
     return out;`);
   ok(a.list === '184:10 190:21 194:20 200:10 207:10 219:4 221:4 227:4 234:4', `시대 아홉: ${a.list}`);
-  ok(a.date === '221년 1월 상순' && a.scen === '221' && a.me === '유비' && a.fs.join(' ') === '조비:24:황제:황제 유비:7:황제:황제 손권:14:왕:왕 공손공:1:태수:', `221년: ${a.fs.join(' · ')}`);
+  ok(a.date === '221년 1월 상순' && a.scen === '221' && a.me === '유비' && a.fs.join(' ') === '조비:24:황제:황제 유비:9:황제:황제 손권:18:왕:왕 공손공:1:태수:', `221년: ${a.fs.join(' · ')}`);
   ok(a.lordAt.join() === '낙양,성도,건업,양평' && a.han && a.jing && /양평관:1/.test(a.gates) && /검각:1/.test(a.gates) && /함곡관:0/.test(a.gates), `본거지 ${a.lordAt.join(' · ')} · 한중은 유비, 강릉은 손권 · 관문 ${a.gates}`);
   ok(a.who.zgl.join() === 'active,1,성도' && a.who.ls.join() === 'active,2,강릉' && a.who.zf.join() === 'active,1,자동' && a.who.zy.join() === 'active,1,강주' && a.who.smy.join() === 'active,0,낙양' && a.who.md.join() === 'active,0,상용', `자리: 제갈량 성도 · 육손 강릉 · 장비 자동 · 조운 강주 · 사마의 낙양 · 맹달 상용`);
   ok(a.who.gy[0] === 'dead' && a.who.cc[0] === 'dead' && a.who.lm[0] === 'dead' && a.who.hz[0] === 'dead' && a.cnt.join() === '116,60,47,3', `세상을 떠난 사람(관우 · 조조 · 여몽 · 황충)은 나오지 않는다 · 무장 ${a.cnt.join(' / ')}`);

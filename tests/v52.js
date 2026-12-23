@@ -1,4 +1,4 @@
-// v0.52 — 규칙 시험: 특기 · 계략의 새 이름. 이름만 바뀌고 하는 일은 0.51 과 같은가 · 옛 저장과 직접 만든 무장이 새 이름으로 열리는가.   node tests/v52.js   (OLD=<0.51 의 소스 폴더>)
+// v0.52 — 규칙 시험: 특기 · 계략의 새 이름(v0.53 부터 AI 의 견줌은 0.52 의 소스로 — 지도가 달라졌다). 이름만 바뀌고 하는 일은 0.51 과 같은가 · 옛 저장과 직접 만든 무장이 새 이름으로 열리는가.   node tests/v52.js   (OLD=<0.51 의 소스 폴더>)
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const base = path.join(__dirname, '..'), root = process.env.SRC || path.join(base, 'src'), old = process.env.OLD || path.join(base, 'build/logs/v052/src051');
 const NM = JSON.parse(fs.readFileSync(path.join(base, 'build/v052/names.json'), 'utf8')), SK = {}; for (const k in NM.sk) SK[k] = NM.sk[k][0];
@@ -9,7 +9,7 @@ function mk(r) {
 }
 let pass = 0, fail = 0; function ok(c, m) { if (c) { pass++; if (process.env.V) console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m); } }
 const run = (ctx, code) => JSON.parse(vm.runInContext('JSON.stringify((function () {' + code + '})())', ctx));
-const N = mk(root), news = Object.values(SK), olds = Object.keys(SK);
+const P052 = path.join(base, 'build/logs/v053/src052'), N = mk(root), news = Object.values(SK), olds = Object.keys(SK);
 console.log('A 이름');
 {
   const a = run(N, `return { tag: Object.keys(SKILL_TAG), txt: Object.keys(SKILLS), all: JSON.stringify([SKILL_TAG, SKILLS]), pl: PLOYS.map(function (p) { return p.id + ':' + p.name; }), pd: JSON.stringify(PLOYS), old: SK_OLD, st: ['rumor', 'confused'].map(function (s) { return statusName ? statusName(s) : ''; }) };`.replace('statusName ? statusName(s) : \'\'', "''"));
@@ -21,9 +21,9 @@ console.log('A 이름');
 }
 if (fs.existsSync(path.join(old, 'core.js'))) {
   console.log('B 하는 일은 0.51 과 같다');
-  const O = mk(old), sim = (s, y, n) => `scenarioUse('${y}'); newGame(0, ${s}, '${y}'); G.aiOnly = true; for (var i = 0; i < ${n} && !G.over; i++) { endTurn(); EVQ.length = 0; } var g = JSON.parse(serialize()); delete g.log; return { t: G.turn, off: g.officers.map(function (o) { return [o.n, o.sk || '', o.f, o.st, o.loc, o.loy, o.merit]; }), b: g.bases.map(function (b) { return [b.owner, b.troops, b.gold, b.food, b.order]; }), u: g.units, f: g.factions };`;
+  const O = mk(old), W2 = fs.existsSync(path.join(P052, 'core.js')) ? mk(P052) : N, sim = (s, y, n) => `scenarioUse('${y}'); newGame(0, ${s}, '${y}'); G.aiOnly = true; for (var i = 0; i < ${n} && !G.over; i++) { endTurn(); EVQ.length = 0; } var g = JSON.parse(serialize()); delete g.log; return { t: G.turn, off: g.officers.map(function (o) { return [o.n, o.sk || '', o.f, o.st, o.loc, o.loy, o.merit]; }), b: g.bases.map(function (b) { return [b.owner, b.troops, b.gold, b.food, b.order]; }), u: g.units, f: g.factions };`;
   for (const [s, y, n] of [[7, '194', process.env.LONG ? 90 : 30], [21, '207', process.env.LONG ? 90 : 30]]) {
-    const o = run(O, sim(s, y, n)), w = run(N, sim(s, y, n)); o.off.forEach(x => { if (x[1]) x[1] = SK[x[1]]; });
+    const o = run(O, sim(s, y, n)), w = run(W2, sim(s, y, n)); o.off.forEach(x => { if (x[1]) x[1] = SK[x[1]]; });
     const A = JSON.stringify([o.t, o.off, o.b]), C = JSON.stringify([w.t, w.off, w.b]); ok(A === C, `${y}년 · 씨 ${s}: AI 끼리 ${n}턴 — 무장과 거점이 0.51 과 글자 하나 다르지 않다(이름만 빼고)`);
     ok(JSON.stringify(o.u) === JSON.stringify(w.u), `${y}년: 싸움터의 부대도 같다`);
   }

@@ -1645,7 +1645,7 @@ function marchStep(u, animate, cb) {
   var vis = unitVis(u), name = uName(u), res = unitMarch(u);
   if (!res || !res.ok) { if (cb) cb(res); return; }
   if (animate && res.captured !== undefined) keepBase(res.captured, -1);      // v0.22: 부대가 닿을 때까지 성은 옛 빛깔
-  function fin() { marchLog(u, name, res); if (cb) cb(res); }
+  function fin() { marchLog(u, name, res); if (cb) cb(res); isleSoon(); }
   if (animate) { UI.hide = alive(u) ? u.id : -1; UI.rc = null; UI.atk = null; animMove(vis, res.from, res.path, fin); } else fin();
 }
 
@@ -1669,9 +1669,10 @@ function doMove(u, c, r) {
       if (res.razed !== undefined) { toast(facName(res.razed) + '군의 진을 짓밟았습니다', 2200); syncScene(); }
       UI.rc = unitReach(u); UI.atk = allTargets(u); refreshSheet();
     }
-    afterAction();
+    afterAction(); isleSoon();
   });
 }
+function isleSoon() { var A = histAsk(); if (A && A.E.isle) askSoon(700); }      // v0.53: 섬에 닿은 그 자리에서
 function estBase(u, b) {
   return { t: Math.min(b.troops, Math.round(620 * Math.pow(uAtk(u) / baseDefVal(b), 0.9) * troopFactor(u.troops) * uBody(u, 'vsBase'))), d: Math.round(durDmgUB(u) * ((u.type === 'ram' && hdist(u.c, u.r, b.c, b.r) > 1) ? TECH_K.trebMul : 1)) };      // v0.31: 벽력거가 두 칸 밖에서 칠 때
 }
@@ -4444,7 +4445,7 @@ function spdK() { return SPEEDS[UI.pspeed][1] || 1; }
    명령을 기다리는 부대가 있으면 전처럼 늘 묻고, 위험(바닥나는 병량 · 코앞의 적 · 떠날 듯한 무장)만 있을 때는 새로 생긴 것이 있을 때만 묻는다 */
 function endRisks() {
   var f = G.player, out = [], us = directUnits(f), pend = pendingUnits();
-  if (histAsk()) out.push({ k: 'hist', t: histAsk().E.tr ? '국경의 일' : histAsk().E.sky ? '하늘의 일' : histAsk().E.rep ? '답을 기다리는 사람의 일' : '정하지 않은 역사의 갈림길', v: histAsk().E.n, go: ['hist'] });      // v0.44(100)
+  if (histAsk()) out.push({ k: 'hist', t: histAsk().E.isle ? '바다 건너' : histAsk().E.tr ? '국경의 일' : histAsk().E.sky ? '하늘의 일' : histAsk().E.rep ? '답을 기다리는 사람의 일' : '정하지 않은 역사의 갈림길', v: histAsk().E.n, go: ['hist'] });      // v0.44(100)
   if (pend.length) out.push({ k: 'pend', n: pend.length, t: '명령을 기다리는 부대', v: pend.length + '부대', go: ['unit', pend[0].id] });
   us.filter(function (x) { return x.troops > 0 && x.type !== 'trans' && unitFoodTurns(x) <= 3; }).sort(function (x, y) { return unitFoodTurns(x) - unitFoodTurns(y); }).slice(0, 3).forEach(function (x) { var d = unitFoodTurns(x); out.push({ k: 'food' + x.id + (d <= 1 ? '!' : ''), t: uName(x) + '의 병량', v: d < 1 ? '바닥' : days(Math.floor(d)) + '치', hot: d <= 1, go: ['unit', x.id] }); });
   directBases(f).map(function (b) { return { b: b, e: enemyUnitsNear(f, b.c, b.r, 2) }; }).filter(function (x) { return x.e.length; }).slice(0, 3).forEach(function (x) { var t = 0; x.e.forEach(function (e) { t += e.troops; }); out.push({ k: 'near' + x.b.id, t: x.b.n + '에 닿은 적', v: x.e.length + '부대 ' + fmtK(t), hot: 1, go: ['base', x.b.id] }); });

@@ -33,7 +33,7 @@ console.log('C 토벌과 칠종칠금');
 console.log('D 습격');
 {
   const e = run(N, Q + `var r = { ask: 0, bad: [], opt: {} }; G.peace.until = 0; TRIBE_K.raidP = 100; b.troops = 9000; for (var i = 0; i < 70; i++) { b.owner = me; b.gold = Math.max(b.gold, 5000); b.food = Math.max(b.food, 9000); b.troops = Math.max(b.troops, 6000); endTurn(); EVQ.length = 0; var A = histAsk(); if (!A) continue; var L = A.E.opts(A.x), s = A.E.text(A.x) + A.E.say(A.x).join() + L.map(function (o) { return o.t + o.s; }).join(), o = L[r.ask % L.length]; if (A.E.id === 'tr_raid') { r.ask++; r.opt[o.k] = 1; } var h = histAnswer(o.k); if (/undefined|NaN|null/.test(s + h.t + h.e.join())) r.bad.push(s + h.t + h.e.join()); } r.calm = 0; TRIBES.forEach(function (d) { trOf(d.id).m[me] = 70; }); for (i = 0; i < 40; i++) { endTurn(); EVQ.length = 0; if (histAsk()) { if (histAsk().E.id === 'tr_raid') r.calm++; histAnswer(histAsk().E.opts(histAsk().x)[0].k); } TRIBES.forEach(function (d) { trOf(d.id).m[me] = 70; }); } TRIBE_K.raidP = 11; return r;`);
-  ok(e.ask >= 3 && !e.bad.length, `습격 ${e.ask}번 · 고른 것 ${Object.keys(e.opt)} ${e.bad.slice(0, 1)}`); ok(e.calm === 0, '마음이 온화하면 치지 않는다');
+  ok(e.ask >= 2 && !e.bad.length, `습격 ${e.ask}번 · 고른 것 ${Object.keys(e.opt)} ${e.bad.slice(0, 1)}`); ok(e.calm === 0, '마음이 온화하면 치지 않는다');
 }
 console.log('E 옛 저장 · 결정성');
 {

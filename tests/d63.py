@@ -19,7 +19,7 @@ def steps(pg):
     B.start(pg, 0); close_all(pg); ok(pg.evaluate('GAME_VERSION') == B.VER, '판 번호 %s' % pg.evaluate('GAME_VERSION'))
     print('1. 지도')
     a = pg.evaluate("() => ({ b: G.bases.length, c: G.bases.filter(function (b) { return b.kind === 'city'; }).length, docks: (R3.docks || []).length, dock: !!TEX.dock, mini: [$('mini').clientWidth, $('mini').clientHeight], H: H })")
-    ok(a['b'] == 53 and a['c'] == 46 and a['docks'] == 20 and a['dock'] and a['H'] == 282, '거점 53(도시 46) · 나루 그림 20곳: %s' % json.dumps(a)); ok(abs(a['mini'][1] / a['mini'][0] - 236 / 212) < 0.03, '작은 지도의 비율이 지도와 같다')
+    ok(a['b'] == 59 and a['c'] == 52 and a['docks'] == 25 and a['dock'] and a['H'] == 282, '거점 59(도시 52) · 나루 그림 25곳: %s' % json.dumps(a)); ok(abs(a['mini'][1] / a['mini'][0] - 236 / 212) < 0.03, '작은 지도의 비율이 지도와 같다')
     for n in ('교지', '남해', '창오'):
         look(pg, n); s = pg.evaluate("(n) => { var b = G.bases[baseByName(n)]; jumpTo(b.c, b.r, 1, 0, 1); applyCam(); return onScreen(b.c, b.r, 0); }", n); pg.wait_for_timeout(700)
         ok(s, '%s 을(를) 화면 안에 둘 수 있다' % n); B.shot(pg, '1_%s' % n, 300)

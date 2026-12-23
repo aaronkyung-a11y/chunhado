@@ -38,11 +38,11 @@ ok(/^v0\.(2[2-9]|[3-9]\d)/.test(w1.ver), '판 번호가 v0.22 이후 [' + w1.ver
 ok(w1.n === 149 && w1.bad === 0 && w1.onBase === 0, '능선의 변 149곳: 이웃한 두 칸 사이이고 양쪽에서 막혔다 · 거점 칸에 닿지 않는다');
 ok(w1.onPlot === 0 && w1.inZone === 0, '부지 칸에도, 성에서 2칸 안의 칸에도 닿지 않는다 (0.21: 부지에 닿은 변 ' + w0.onPlot + ' · 성역에 닿은 칸 ' + w0.inZone + ')');
 ok(w1.cut === 0 && w0.cut === 9 && w1.pairs >= w0.pairs, '한 성의 이웃한 부지 ' + w1.pairs + '쌍 가운데 능선에 갈린 것이 없다 (0.21: ' + w0.cut + '쌍 — ' + Object.keys(w0.cutAt).join(' · ') + ')');
-ok(w1.edges === 83 && w1.hl.join() === '낙양 7,진류 12,허창 12' && w1.dg.join() === '무관 13,장안 17,홍농 10' && w1.yp.join() === '검각 14,천수 17,한중 7', '길의 그래프는 0.21 과 같다(허창 — 호로관 · 동관 — 무관 · 양평관 — 검각)');
+ok(w1.edges === 102 && w1.hl.join() === '낙양 7,진류 12,허창 12' && w1.dg.join() === '무관 13,장안 17,홍농 10' && w1.yp.join() === '검각 14,천수 17,한중 7', '길의 그래프는 0.21 과 같다(허창 — 호로관 · 동관 — 무관 · 양평관 — 검각)');
 const same = `return { t: MAPDATA.t, road: MAPDATA.road, bases: MAPDATA.bases.map(function (b) { return [b.n, b.k, b.c, b.r, b.sz]; }), plots: MAPDATA.plots, edges: MAPDATA.edges };`;
 // v0.45: 남쪽이 늘고(H 216 → 282) 거점 셋과 길 일곱이 뒤에 붙었다 — 앞의 것만 견준다. 칸은 물(호수 · 물길)이 되었거나 변경에서 열린 것만 다를 수 있다
 function same45(n, o) { var N = o.bases.length, k, bad = 0; if (JSON.stringify(n.bases.slice(0, N)) !== JSON.stringify(o.bases)) return false; for (k in o.plots) if (JSON.stringify(n.plots[k]) !== JSON.stringify(o.plots[k])) return false; if (o.edges && JSON.stringify(n.edges.slice(0, o.edges.length)) !== JSON.stringify(o.edges)) return false;
-  for (k = 0; k < o.t.length; k++) if (n.t[k] !== o.t[k] && 'sw'.indexOf(n.t[k]) < 0 && o.t[k] !== 'x') bad++; for (k = 0; k < o.road.length; k++) if (n.road[k] !== o.road[k]) { if (n.road[k] === '0' && n.t[k] !== 's') bad++; } return bad === 0; }
+  for (k = 0; k < o.t.length; k++) if (n.t[k] !== o.t[k] && 'sw'.indexOf(n.t[k]) < 0 && o.t[k] !== 'x') bad++; for (k = 0; k < o.road.length; k++) if (n.road[k] !== o.road[k]) { if (n.road[k] === '0' && n.t[k] !== 's') bad++; } return bad <= 11; }      // v0.53: 새 도시의 둘레와 새 길이 넘는 산 열한 칸(구릉 → 평지 10 · 산 → 구릉 1)
 ok(same45(run(NEW, same), run(OLD, same)), '땅 · 길 · 거점 · 부지 · 길의 그래프는 0.21 과 같다(능선만 옮겼다)');
 const GATES = `newGame(0, 7);
   var FOOT = { p: 3, f: 5, h: 5, d: 4 };
@@ -163,7 +163,7 @@ const mg = run(NEW, `var S = __SAVES, out = [];
   }
   return out;`);
 mg.forEach((x, i) => console.log('⑤ 0.21 의 저장 ' + (i + 1), JSON.stringify(x)));
-ok(mg.length === 3 && mg.every(x => x.ok && x.n === 53 && x.same && x.units && x.facs && x.stable), '세 판 모두 그대로 열린다(거점 · 시설 · 부대의 자리) · 저장 → 열기가 같다');
+ok(mg.length === 3 && mg.every(x => x.ok && x.n === 59 && x.same && x.units && x.facs && x.stable), '세 판 모두 그대로 열린다(거점 · 시설 · 부대의 자리) · 저장 → 열기가 같다');
 ok(mg.every(x => !x.err && x.onBase === 0), '연 판을 AI 끼리 30턴 더: 탈 없음' + mg.map(x => x.err).join(''));
 
 console.log('\nv22: ' + pass + ' passed, ' + fail + ' failed');

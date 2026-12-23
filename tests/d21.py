@@ -269,7 +269,7 @@ def steps(pg):
     tapsel(pg, '#modal [data-slot=s1] [data-a=ssave]'); pg.wait_for_timeout(500)
     a = pg.evaluate('[localStorage.getItem("chunhado_save_v2_s1") === serialize(), localStorage.getItem("chunhado_save_v2") === serialize(), !!MODAL]'); rs = pg.evaluate(SROWS)
     ok(a == [True, True, True] and '1번 칸에 저장했습니다' in toast(pg), '빈 칸은 바로 저장 — 자동 저장도 같은 모습이 된다 [%s]' % toast(pg))
-    ok(rs[0]['id'] == 's1' and not rs[0]['emp'] and '왕랑' in rs[0]['t'] and pg.evaluate('dateStr()') in rs[0]['t'] and '1성' in rs[0]['t'] and '오늘' in rs[0]['t'] and rs[0]['del'] == '×', '찬 칸의 줄: 세력 · 날짜 · 거점 · 병력 · 저장한 때 [%s]' % rs[0]['t'])
+    ok(rs[0]['id'] == 's1' and not rs[0]['emp'] and '왕랑' in rs[0]['t'] and pg.evaluate('dateStr()') in rs[0]['t'] and '2성' in rs[0]['t'] and '오늘' in rs[0]['t'] and rs[0]['del'] == '×', '찬 칸의 줄: 세력 · 날짜 · 거점 · 병력 · 저장한 때 [%s]' % rs[0]['t'])
     # 덮어쓰기: 한 번 더 눌러야 한다
     pg.evaluate('(() => { facCities(G.player)[0].gold += 123; })()')
     tapsel(pg, '#modal [data-slot=s1] [data-a=ssave]'); pg.wait_for_timeout(400)

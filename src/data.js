@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.52';
+var GAME_VERSION = 'v0.53';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -180,7 +180,8 @@ var FAC = {
 };
 var FAC_ORDER = ['market', 'farm', 'barracks', 'smithy', 'stable', 'workshop', 'mint', 'granary'];
 var BASES_OLD = 49;                                         // v0.20: 0.19.1 까지의 거점 수(옛 저장은 이만큼만 가지고 있다)
-var BASE_GROW = { '홍농': '장안', '창오': '영릉', '남해': '계양', '교지': '계양' };                          // 옛 저장에 덧붙일 때의 주인: 이 성을 쥔 세력(없으면 빈 성)
+var BASE_GROW = { '홍농': '장안', '창오': '영릉', '남해': '계양', '교지': '계양',
+  '부릉': '강주', '장가': '건녕', '울림': '창오', '여릉': '시상', '건안': '회계', '동야': '회계' };                          // 옛 저장에 덧붙일 때의 주인: 이 성을 쥔 세력(없으면 빈 성)
 var MAX_DUR = { L: 3000, M: 2400, S: 1800, G: 2200 };
 var DUR_HEAL = { wait: 2, pct: 4 };      // v0.21 성의 내구: 맞지 않은 지 wait 턴이 지나면 턴마다 최대 내구의 pct % 씩 돌아온다
 var FAC_HP = 800;
@@ -398,7 +399,7 @@ var AI_WAR = { gold: [[2000, 700], [1000, 300]], campP: 100, siteMax: 1, haul: 6
 var WAR_K = { camp: 300, tower: 400, cheer: 100, cheerM: 15, forage: 100, forageK: 3, campDef: 0.85, campMorale: 8, campHp: 400, towerHp: 600, towerRange: 2, towerDmg: [140, 220], baseGap: 3, towerGap: 4, build: [[90, 0], [75, 1], [60, 2], [0, 3]], siteHp: 0.4, towerPath: 40 };
 /* v0.41(88) 주(州): 도시 → 주. 관문은 가장 가까운 도시의 것을 따른다(zhouAt). 옛 열세 주 가운데 지도에 있는 열둘 + 익주에서 남중을 떼었다 */
 var ZHOU = { jiao: '교주', si: '사예', yu: '예주', yan: '연주', ji: '기주', you: '유주', bing: '병주', qing: '청주', xu: '서주', liang: '양주(涼)', yi: '익주', nan: '남중', jing: '형주', yang: '양주(揚)' };
-var ZHOU_OF = { '교지': 'jiao', '남해': 'jiao', '창오': 'jiao', '낙양': 'si', '장안': 'si', '홍농': 'si', '허창': 'yu', '여남': 'yu', '진류': 'yan', '복양': 'yan', '업': 'ji', '남피': 'ji', '계': 'you', '북평': 'you', '양평': 'you', '진양': 'bing',
+var ZHOU_OF = { '부릉': 'yi', '장가': 'nan', '울림': 'jiao', '여릉': 'yang', '건안': 'yang', '동야': 'yang', '교지': 'jiao', '남해': 'jiao', '창오': 'jiao', '낙양': 'si', '장안': 'si', '홍농': 'si', '허창': 'yu', '여남': 'yu', '진류': 'yan', '복양': 'yan', '업': 'ji', '남피': 'ji', '계': 'you', '북평': 'you', '양평': 'you', '진양': 'bing',
   '북해': 'qing', '평원': 'qing', '하비': 'xu', '소패': 'xu', '안정': 'liang', '천수': 'liang', '무위': 'liang', '한중': 'yi', '자동': 'yi', '강주': 'yi', '영안': 'yi', '성도': 'yi', '건녕': 'nan', '운남': 'nan',
   '상용': 'jing', '완': 'jing', '신야': 'jing', '양양': 'jing', '강릉': 'jing', '강하': 'jing', '장사': 'jing', '무릉': 'jing', '계양': 'jing', '영릉': 'jing', '수춘': 'yang', '여강': 'yang', '건업': 'yang', '오': 'yang', '회계': 'yang', '시상': 'yang' };
 var SEASONS = ['봄', '여름', '가을', '겨울'];
