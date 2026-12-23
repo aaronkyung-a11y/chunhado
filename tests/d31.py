@@ -220,7 +220,7 @@ def steps(pg):
     # ---------- 8. 도움말 ----------
     tapsel(pg, '#btnMenu'); tapsel(pg, '#modal [data-a=help]'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal .dlg-b").textContent')
-    ok('무장 카드와 특기' in hp and '가늠 — 확률을 말로' in hp and '전법 열두 가지' in hp and '견인 牽引 끌어당김 · 반격 없음' in hp and '격퇴 擊退 한 칸 밀어냄' in hp and '유린 蹂躪' in hp, '도움말: 무장 카드 · 가늠 · 전법 열두 가지의 이름과 효과')
+    ok('무장의 카드' in hp and '전법' in hp and '薦' in hp, '도움말: 무장 카드 · 전법 · 부장의 추천')
     ok(all(x not in hp for x in ['갈퀴', '돌출', '나선첨', '이단첨', '횡치', '선풍', '화시', '관시', '난사', '돌격', '돌파', '돌진']), '도움말에 옛 전법 이름이 남아 있지 않다')
     pg.evaluate('closeDialog()')
     # ---------- 9. 일기토 화면의 얼굴 ----------

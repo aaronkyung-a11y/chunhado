@@ -3,7 +3,8 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = process.env.SRC || path.join(__dirname, '..', 'src');   // SRC=<폴더> 로 다른 판의 규칙을 돌려 견줄 수 있다
 const ctx = { console, Math, JSON, Date, Object, Array, String, Number, isNaN, parseInt, parseFloat };
 vm.createContext(ctx);
-for (const f of ['mapdata.js', 'roster.js', 'data.js', 'core.js', 'ai.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of (process.env.FILES || 'mapdata.js,roster.js,data.js,bios.js,core.js,hist.js,rel.js,grand.js,tribes.js,ai.js').split(',').filter(f => fs.existsSync(path.join(root, f)))) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+vm.runInContext("if (typeof HIST_K !== 'undefined') HIST_K.on = 0; if (typeof GRAND_K !== 'undefined') GRAND_K.on = 1; if (typeof SKY_K !== 'undefined') SKY_K.on = 1; if (typeof TRIBE_K !== 'undefined') TRIBE_K.on = 1;", ctx);      // v0.51: 큰 공사 · 하늘의 일 · 이민족까지 켜고 본다(역사의 갈림길은 v44 가 본다)
 if (process.env.WX === '1') vm.runInContext('WX_K.on = 1;', ctx);      // v0.32: 날씨를 켠 채로(WX=1). 규칙 시험은 날씨 없이 도는 것이 기본이다 — 브라우저(진짜 판)에서는 켜져 있다
 const turns = +(process.argv[2] || 360), seed = +(process.argv[3] || 12345), verbose = process.argv[4] === 'v';
 vm.runInContext(`
@@ -54,6 +55,8 @@ function invariants() {
       if (pj && pj.tech) {                                         // v0.36: 연구 담당 — 묶여 있어야 하고(행동 완료), 공사를 함께 맡지 않는다. (담당이 떠나도 연구는 이어진다 — jobOf 가 그 일을 풀어 준다)
         if (!po.acted) errs.push('researcher not busy ' + po.n);
         if (jobs[po.id]) errs.push('researcher also builds ' + po.n);
+      } else if (pj && (pj.gp || pj.tr)) {                         // v0.50 큰 공사 · v0.51 토벌
+        if (jobs[po.id]) errs.push('grand worker also builds ' + po.n); if (pj.gp && (!pj.b.gw || pj.b.gw.by !== po.id)) errs.push('grand job mismatch ' + po.n);
       } else if (pj && !jobs[po.id]) errs.push('job without facility ' + po.n);
     }
   }

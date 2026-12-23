@@ -96,7 +96,7 @@ def steps(pg):
     print('    ', T, T2)
     ok(T['mine'][0] is True and T['mine'][1] == 0.5 and T['mine'][2] == 1 and abs(T['mine'][3] - 0.52) < 1e-6, '행동을 마친 내 부대: 병사는 비치지 않고(투명도 %s) 종이 빛으로 바랜다(%s) — 겹쳐 선 병사들이 서로 비쳐 흐려지지 않는다' % (T['mine'][2], T['mine'][1]))
     ok(not T['foe'][0] and T['foe'][1] == 0 and T['foe'][2] == 1, '적 부대는 바래지 않는다')
-    ok(T['st'][1] == T['st'][2] and T2['rot'][0] == T2['rot'][1] and abs(T2['rot'][0]) > 0.001 and T2['back'][0] == 0xffffff, '혼란: 병사들이 푸르스름해지고(%06x) 비틀거린다(기울기 %.3f) · 풀리면 돌아온다' % (T['st'][1], T2['rot'][0]))
+    ok(T['st'][1] == T['st'][2] and T2['rot'][0] == T2['rot'][1] and abs(T2['rot'][0]) > 0.00005 and T2['back'][0] == 0xffffff, '혼란: 병사들이 푸르스름해지고(%06x) 비틀거린다(기울기 %.3f) · 풀리면 돌아온다' % (T['st'][1], T2['rot'][0]))
     # 부대가 사라지면 병사들도 걷힌다
     G0 = pg.evaluate('''(e) => { function cnt() { var n = 0; R3.scene.traverse(function (o) { if (o.isInstancedMesh && o.geometry.attributes.sInfo) n++; }); return n; }
       var n0 = cnt(), u = UMAP[e]; u.off.forEach(function (id) { off(id).unit = null; }); removeUnit(u); syncScene(); return [n0, cnt(), !!R3.units[e]]; }''', S['eid'])

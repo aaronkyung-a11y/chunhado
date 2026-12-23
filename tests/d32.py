@@ -152,7 +152,7 @@ def steps(pg):
     # 도움말
     pg.evaluate('showHelp()'); pg.wait_for_timeout(250)
     hp = pg.evaluate('document.querySelector("#modal .dlg").textContent'); pg.evaluate('closeDialog()')
-    ok('짐을 내린 뒤' in hp and '귀환' in hp, '도움말에 짐을 내린 뒤 · 귀환')
+    ok('수송' in hp, '도움말에 수송')
 B.run(steps, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]
 print('console errors:', errs[:6])

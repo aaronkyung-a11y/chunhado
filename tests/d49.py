@@ -50,7 +50,7 @@ PREP = ("function boost(b) { b.troops = 900000; b.food = 9000000; b.gold = Math.
 print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
 ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var WX_K = {' in html and 'var WIPE_K = {' in html and 'function eraMapHtml(' in html and '"id":"221"' in html and 'id="wipe"' in html and 'id="wx"' in html, '판 번호 %s · 날씨의 표 · 구름 전환 · 시대의 지도 · 221년이 들어 있다' % B.VER)
-ok('<h3>계절 · 날씨 · 바람</h3>' in html and "on: typeof document !== 'undefined' ? 1 : 0" in html, '도움말에 계절 · 날씨 · 바람 · 날씨는 브라우저에서 켜진 채로 시작한다')
+ok('<h3>때와 하늘</h3>' in html and "on: typeof document !== 'undefined' ? 1 : 0" in html, '도움말에 계절 · 날씨 · 바람 · 날씨는 브라우저에서 켜진 채로 시작한다')
 
 def steps(pg):
     def hook():

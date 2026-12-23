@@ -27,7 +27,7 @@ PREP = ("function boost(b) { b.troops = 900000; b.food = 9000000; for (var k in 
 print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
 ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var DIFF = {' in html and 'var RANKS = [' in html and "id: 'ambush'" in html, '판 번호 %s · 난이도 · 관직 · 새 계략이 들어 있다' % B.VER)
-ok('<b>태수</b> — 성마다 그 성에 있는 무장 한 사람이 다스립니다' in html and '<b>관직(v0.36)</b> — ' in html and '<b>복병</b>은 숲·구릉에 선 부대가' in html and '강에서는 쓸 수 없습니다' in html, '도움말에 태수 · 관직 · 새 계략 · 기병 전법과 강이 적혀 있다')
+ok('<b>태수</b>' in html and '<b>계략</b>' in html, '도움말에 태수 · 계략이 적혀 있다')
 
 def steps(pg):
     # ---------- 1. 난이도 ----------

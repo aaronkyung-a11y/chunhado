@@ -33,7 +33,7 @@ def steps(pg):
     ok(hit[0] == 'tNew' and hit[1] == 't-han', '영상은 글자와 단추 뒤에 깔린다(누르면 단추가 받는다) %s' % hit)
     tapsel(pg, '#tHelp'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal .dlg").textContent'); pg.evaluate('closeDialog()')
-    ok('열전' in hp and '영상' in hp and '×0.85' in hp and '동작 줄이기' in hp, '도움말: 열전 · 영상 · 적성의 곱(×0.85 …)이 여기로 옮겨 왔다')
+    ok('영상' in hp and '첫 오프닝 다시 보기' in hp, '도움말: 영상')
 
     # ---------- 2. 오프닝 ----------
     tapsel(pg, '#tNew'); tapsel(pg, '#modal .row', 0); tapsel(pg, '#modal [data-a=go]')
@@ -154,7 +154,8 @@ want = ['lose.mp4', 'lose.webm', 'opening.mp4', 'opening.webm', 'title.mp4', 'ti
 long33 = ['era_%d.mp4' % y for y in (184, 190, 194, 200, 207, 219, 221, 227, 234)] + ['end_%s.mp4' % h for h in ('cao', 'liu', 'sun', 'yuan', 'dong', 'lu')] + ['intro.mp4']      # v0.33: 긴 영상 열여섯 편(mp4 만)
 for d in ('pwa', 'artifact'):
     fs = sorted(os.listdir(os.path.join(DIST, d, 'video'))); sz = sum(os.path.getsize(os.path.join(DIST, d, 'video', f)) for f in fs if f in want); sz2 = sum(os.path.getsize(os.path.join(DIST, d, 'video', f)) for f in fs)
-    ok(fs == sorted(want + long33 + ['aaronk.mp4']) and sz < 9 * 1024 * 1024 and sz2 < 70e6, 'dist/%s/video: 예전 영상 여덟 개(%.2f MB) + 긴 영상 열여섯 편 + 여는 순간의 로고(v0.40.1 — 0.40.2 부터 aaronk.mp4) · 모두 %.1f MB' % (d, sz / 1e6, sz2 / 1e6))
+    WAR = ['war_%s.mp4' % k for k in ('gate', 'wall', 'lost', 'cav', 'foot', 'bow', 'fire', 'ship', 'rout')]      # v0.46: 전투의 장면
+    ok(fs == sorted(want + long33 + ['aaronk.mp4'] + WAR) and sz < 9 * 1024 * 1024 and sz2 < 70e6, 'dist/%s/video: 예전 영상 여덟 개(%.2f MB) + 긴 영상 열여섯 편 + 전투의 장면 아홉 편 + 여는 순간의 로고(v0.40.1 — 0.40.2 부터 aaronk.mp4) · 모두 %.1f MB' % (d, sz / 1e6, sz2 / 1e6))
 def probe(f): return subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.replace('\n', ',').strip(',')
 pr = {f: probe(os.path.join(DIST, 'pwa', 'video', f)) for f in want}
 print('  영상:', pr)

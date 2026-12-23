@@ -237,7 +237,7 @@ def steps(pg):
     # ================= 9. 도움말 =================
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal").textContent')
-    ok('군단' in hp and '방침' in hp and '직할로' in hp and '제 행동력' in hp, '도움말: 군단')
+    ok('군단' in hp and '방침' in hp and '직할로' in hp, '도움말: 군단')
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]

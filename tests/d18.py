@@ -59,10 +59,10 @@ def steps(pg):
     pg.evaluate('showHelp()'); pg.wait_for_timeout(250)
     hv, ha = chars(pg, '#modal .dlg'), chars(pg, '#modal .dlg', False)
     hs = pg.evaluate('[document.querySelectorAll("#modal details").length, document.querySelectorAll("#modal details[open]").length]')
-    ok(hs[0] >= 20 and hs[1] == 0 and hv <= 420 and ha > 3000, '도움말: 토막 %d개가 모두 접혀 있다 — 보이는 글 %d자(제목만), 전체 %d자' % (hs[0], hv, ha))
-    pg.evaluate('''Array.prototype.forEach.call(document.querySelectorAll("#modal details summary"), function (s) { if (/도시와 시설/.test(s.textContent)) s.click(); })'''); pg.wait_for_timeout(200)
+    ok(12 <= hs[0] <= 20 and hs[1] == 0 and hv <= 220 and 1500 < ha < 3600, '도움말: 토막 %d개가 모두 접혀 있다 — 보이는 글 %d자(제목만), 전체 %d자' % (hs[0], hv, ha))
+    pg.evaluate('''Array.prototype.forEach.call(document.querySelectorAll("#modal details summary"), function (s) { if (/도시 다스리기/.test(s.textContent)) s.click(); })'''); pg.wait_for_timeout(200)
     hb = pg.evaluate('document.querySelector("#modal .dlg-b").innerText')
-    ok('건설 탭을 열면' in hb and '지을 수 있는 빈 부지만 밝게' in hb and '점선' in hb, "도움말 '도시와 시설'을 펼치면 건설 자리 풀이가 있다")
+    ok('시장은 금' in hb and '순찰로 올립니다' in hb, "도움말 '도시 다스리기'를 펼치면 시설과 치안 풀이가 있다")
     pg.evaluate('closeDialog()'); pg.wait_for_timeout(200)
 
     # ================= 2. 건설 자리 비추기 =================

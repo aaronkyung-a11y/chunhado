@@ -225,8 +225,8 @@ def steps(pg):
     pg.evaluate('''() => { UI.play = null; $('app').classList.remove('playing'); talkHide(); showHome(); }''')
 
     print('도움말 · 판')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { rk: t.indexOf('관직(v0.36)') >= 0 && t.indexOf('자리 수가 정해져 있어') >= 0, pay: t.indexOf('보수(v0.36)') >= 0, cp: t.indexOf('길로 이어진 옆 성에서도') >= 0, ver: GAME_VERSION, merge: t.indexOf('흡수합병') }; }''')
-    ok(hp['rk'] and hp['pay'] and hp['cp'] and hp['ver'] == B.VER, '도움말에 관직 · 보수 · 포로가 적혀 있다(%s)' % hp['ver'])
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { rk: t.indexOf('관직') >= 0, pay: t.indexOf('공적') >= 0, cp: t.indexOf('포로') >= 0, ver: GAME_VERSION, merge: t.indexOf('흡수합병') }; }''')
+    ok(hp['rk'] and hp['pay'] and hp['cp'] and hp['ver'] == B.VER, '도움말에 관직 · 공적 · 포로가 적혀 있다(%s)' % hp['ver'])
 
 if __name__ == '__main__':
     B.run(steps, 412, 915, 1)

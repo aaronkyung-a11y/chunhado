@@ -208,9 +208,9 @@ def steps(pg):
     for x in r6[:4]: print('     ', x)
     ok(all('옛 여포군 · 멸망' in x['rt'] for x in r6), '포로 줄마다 출신(옛 여포군 · 멸망)')
     cmp6 = pg.evaluate('''(() => { var fb = G.bases[%d], L = off(G.factions[G.player].lord), out = [];
-      fb.captives.forEach(function (id) { var t = off(id); idleOfficers(fb).forEach(function (o) { var x = recruitTerms(fb, o, t), old = RECRUIT.base + (o.cha - 50) * RECRUIT.cha + (o.pol - 50) * RECRUIT.pol + (L.cha - 70) * RECRUIT.lord + (o.sk === '논객' ? 20 : 0) + (bondWith(t, G.player) ? 30 : 0) - RECRUIT.cap;      // v0.21: 값은 RECRUIT 에서
+      if (window.REL_K) REL_K.on = 0;      /* v0.49: 벗 · 원수의 몫은 v49 · d67 이 본다 */ fb.captives.forEach(function (id) { var t = off(id); idleOfficers(fb).forEach(function (o) { var x = recruitTerms(fb, o, t), old = RECRUIT.base + (o.cha - 50) * RECRUIT.cha + (o.pol - 50) * RECRUIT.pol + (L.cha - 70) * RECRUIT.lord + (o.sk === '논객' ? 20 : 0) + (bondWith(t, G.player) ? 30 : 0) - RECRUIT.cap;      // v0.21: 값은 RECRUIT 에서
         out.push({ t: t.n, lord: G.factions[1].lord === t.id, p: x.p, old: clamp(Math.round(old), RECRUIT.min, RECRUIT.max), exp: clamp(Math.round(old + (G.factions[1].lord === t.id ? 0 : RECRUIT.cap + TIES.fallen)), RECRUIT.min, RECRUIT.max) }); }); });
-      return out; })()''' % G6['fb'])
+      if (window.REL_K) REL_K.on = 1; return out; })()''' % G6['fb'])
     FALL = pg.evaluate('RECRUIT.cap + TIES.fallen')                                     # v0.21: 15 + 10 → 6 + 10
     ok(all(x['p'] == x['exp'] for x in cmp6) and any(x['p'] > x['old'] for x in cmp6), '멸망한 세력 출신의 포로: 전보다 +%d(옛 군주는 그대로) — %d조합' % (FALL, len(cmp6)))
     zl = next((x for x in r6 if x['n'] == '장료'), r6[1])
@@ -439,7 +439,7 @@ def steps(pg):
     ok(old['ok'] and old['all'] and old['same'] and old['say'], '옛 저장(0.10.1 까지)을 이어 하면 섬겼던 세력이 채워지고 헌책이 나온다 — ' + old['say'])
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal").textContent')
-    need = ['헌책', '다른 조언', '옛 관계', '멸망한 세력 출신', '수송과 보급', '보급 받기', '공유', 'QR', '치안', '시설의 레벨', '90일~360일', '창 · 극 · 노 · 기 · 병기', '오늘 숨은 인재를 만날지', '먹이 번진 듯']
+    need = ['치안', '레벨을 올립니다', '수송', '공유', '탐색']
     ok(all(n in hp for n in need), '도움말: %s' % [n for n in need if n not in hp])
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)

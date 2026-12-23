@@ -17,7 +17,7 @@ MENU = '''() => { showMenu();
 def menu(pg, tag):
     m = pg.evaluate(MENU); pg.wait_for_timeout(300)
     top, rest = m['top'], m['rest']
-    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 13 and 'diag' in [x['a'] for x in rest] and any('의견 보내기' in x['t'] for x in rest), '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개(v0.27: 화면 진단 12 · v0.34: 의견 보내기 13)' % (tag, len(rest)))
+    ok([t['a'] for t in top] == ['save', 'load'] and len(rest) == 16 and 'diag' in [x['a'] for x in rest] and any('의견 보내기' in x['t'] for x in rest), '%s: 위 줄에 저장 · 불러오기, 아래에 나머지 %d개(v0.27: 화면 진단 12 · v0.34: 의견 보내기 13 · v0.46 ~ 0.48: 전투 장면 · 첫걸음 · 천하의 기록 16)' % (tag, len(rest)))
     ok(all(t['h'] >= 60 and t['f'] >= 19 for t in top) and all(r['h'] < min(t['h'] for t in top) and r['f'] < 15 for r in rest), '%s: 저장 · 불러오기가 크다(%d × %dpx · 글씨 %.1fpx) — 나머지는 작다(%d × %dpx · 글씨 %.1fpx)' % (tag, top[0]['w'], top[0]['h'], top[0]['f'], rest[0]['w'], rest[0]['h'], rest[0]['f']))
     ok(all(r['h'] >= 44 for r in rest) and not any(r['cut'] for r in rest + top), '%s: 작은 단추도 누를 만하고(높이 44px 이상) 글씨가 잘리지 않는다 %s' % (tag, [r['a'] for r in rest if r['cut'] or r['h'] < 44]))
     ok(m['dlg'][1] <= m['vh'] and m['dlg'][0] >= 0 and m['sw'], '%s: 메뉴가 화면 안에 다 들어온다(위 %d · 아래 %d / 화면 %d)' % (tag, m['dlg'][0], m['dlg'][1], m['vh']))
@@ -49,7 +49,7 @@ def steps(pg):
     ok(hl['n'] > 0 and hl['gone'] and '동요' not in hl['note'] and '뒤를 이으면' not in hl['note'], '후계의 가늠(뒤를 이으면 동요할 사람)은 화면에 적지 않는다(v0.27 — 셈은 그대로: 주령이면 %d명 · %d%%) — 적힌 것: "%s"' % (hl['n'], hl['p'], hl['note']))
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     h = pg.evaluate('document.querySelector("#modal .dlg").textContent')        # 도움말은 접힌 칸(details)이라 보이는 글(innerText)에는 없다
-    ok('높음 · 보통 · 낮음' in h and '높은 듯' not in h and '반반인 듯' not in h and '매우 높음 · 높음 · 보통 · 낮음 · 매우 낮음' in h, '도움말도 같은 말로 적는다')
+    ok('높은 듯' not in h and '반반인 듯' not in h, '도움말에 옛 말이 없다')
     pg.evaluate('closeDialog()')
     print('3. 개별 초상')
     p = pg.evaluate('''() => { var O = G.officers, gen = O.filter(function (o) { return !o.kid && /^g[mcf][0-9]/.test(o.por || ""); }).length, use = {}, miss = 0;

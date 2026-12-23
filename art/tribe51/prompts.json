@@ -1,0 +1,76 @@
+{
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A stockade village of stilt houses deep in a southern jungle, giant ferns and vines, a war elephant standing in mist by a river. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (parrot green) on the feather plumes on the poles; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A highland camp of black felt tents on a windy western plateau, a row of iron-plated war wagons chained together, shaggy horses, snowy ridges behind. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (brick red) on the wool blankets on the horses; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A steppe camp of round felt yurts on a wide northern grassland, a herd of horses running past, riders with bows small in the distance, huge sky. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (ochre yellow) on one tall horsetail standard; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 3,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A hidden mountain hamlet of thatched huts on steep terraces in the misty hills of the south-east, a rope bridge over a gorge, bamboo groves. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (moss green) on the bamboo grove; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 4,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A border raid at dawn: a swarm of tribal horsemen with bows pours down from the hills across harvested fields toward a walled border town, haystacks burning, a beacon tower smoking. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (burnt orange) on the burning haystacks; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 5,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Two forces face each other across a misty mountain valley: a disciplined column of soldiers with spears in the foreground seen from behind, and a loose crowd of tribal warriors on the opposite slope. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (vermilion red) on one banner of the marching army; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 6,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Before a commander's tent, a stout tribal chieftain in furs and feathers kneels bound with rope, seen from behind, two guards with spears beside him, an empty folding seat under a canopy in front. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (rope red) on the rope around the captive; everything else is black, gray and white. Any people are small and seen from behind or far away, faces not visible. Banners and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  }
+ ],
+ "keys": [
+  "tr_nan",
+  "tr_qiang",
+  "tr_huan",
+  "tr_yue",
+  "tr_raid",
+  "tr_war",
+  "tr_king"
+ ]
+}

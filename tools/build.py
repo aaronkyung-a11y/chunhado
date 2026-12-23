@@ -19,7 +19,8 @@ if split:                              # v0.45: 바탕 그림(2MB)도 떼어 낸
     import hashlib as _hl
     TERRAIN_F = 'data/terrain-%s.jpg' % _hl.sha256(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).hexdigest()[:8]
     terrain = "var TERRAIN_B64='', TERRAIN_URL='" + TERRAIN_F + "';\n"
-CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'ui_panels.js']      # v0.19: bios.js(열전) · cine.js(영상)
+CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
+CODE = [c for c in CODE if os.path.exists(os.path.join(src, c))]
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
 #   아티팩트 판(--split)에는 data/por-<pack>-<지문>.json · data/scn-<pack>-<지문>.json 으로 떼어 페이지가 뜬 뒤에 받아 온다(받기 전에는 그 초상 자리가 빈 종이다).

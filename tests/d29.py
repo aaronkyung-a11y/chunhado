@@ -92,7 +92,7 @@ def steps(pg):
     # ================= 6. 도움말 · 작은 화면 =================
     print('6. 도움말 · 작은 화면')
     t = pg.evaluate('HELP_HTML.replace(/<[^>]+>/g, " ")')
-    ok('무장 명부' in t and '514명' in t and '여성 42명' in t and '등장 연도' in t, '도움말: 무장 명부')
+    ok('등용' in t and '탐색' in t, '도움말: 사람 얻기')
     pg.set_viewport_size({'width': 360, 'height': 640}); pg.wait_for_timeout(400)
     pg.evaluate('(() => { closeDialog(); showOfficer(G.officers.filter(function (o) { return o.n === "변씨"; })[0]); })()'); pg.wait_for_timeout(600)
     fit = pg.evaluate('''(() => { var r = document.querySelector('#modal .dlg').getBoundingClientRect(); return [Math.round(r.left) >= 0, Math.round(r.right) <= innerWidth, Math.round(r.bottom) <= innerHeight]; })()''')

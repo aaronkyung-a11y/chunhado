@@ -1,0 +1,116 @@
+{
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A straight new irrigation canal with a stone sluice gate cuts through terraced fields toward a walled town, tiny laborers with baskets of earth on the banks. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (river blue) on the water of the canal; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A wide busy market street inside a city gate: rows of awnings, carts and camels, tiny crowds, a tall market tower at the end. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (lantern red) on a few hanging paper lanterns; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A long row of huge raised granaries with thick tiled roofs and round grain silos, ox carts loaded with sacks waiting at the ramp. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (grain gold) on the grain spilling from one sack; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 3,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A massive double city wall with a high gate tower, corner towers and a deep moat, bamboo scaffolding on one side, seen from below. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (vermilion red) on one banner on the gate tower; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 4,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A quiet academy courtyard: a large hall with open doors on a stone terrace, rows of tiny students seated on mats, tall old pine trees. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (pine green) on the pine trees in the courtyard; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 5,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "1:1",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A grand imperial capital seen from high above: a vast symmetrical palace hall on tiered terraces, a broad avenue, twin gate towers, endless roofs fading in mist. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (imperial gold) on the roof ridges of the main palace; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 6,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A severe drought: cracked dry fields like a tortoise shell stretch to the horizon under a huge pale sun, a withered tree, a broken water wheel over an empty ditch, one tiny farmer standing with a hoe. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (dull orange) on the sun; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 7,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A dark cloud of locusts pours over a millet field below distant mountains, the stalks stripped bare, tiny farmers waving cloths and beating gongs. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (ochre yellow) on the last standing ears of millet; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 8,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A great river bursts its banks in heavy rain: brown swell surrounds the foot of a city wall and drowned rooftops and trees, tiny people carrying sandbags along a dike. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (muddy river blue) on the flood water; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 9,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A silent army camp at dusk during a plague: closed tents, a deserted well, a covered cart, one large medicine pot smoking over a small fire. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (pale herbal green) on the smoke rising from one medicine pot; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 10,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A bumper harvest: broad fields of ripe heavy grain waving in the wind before a walled town, tiny farmers with sheaves, ox carts piled high, birds in a clear sky. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges. Black ink and gray wash only, plus exactly one accent color (harvest gold) on the ripe grain; everything else is black, gray and white. Any people are tiny and far away, faces not visible. Banners, signs and scrolls are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  }
+ ],
+ "keys": [
+  "gp_canal",
+  "gp_market",
+  "gp_store",
+  "gp_wall",
+  "gp_school",
+  "gp_capital",
+  "sky_dry",
+  "sky_loc",
+  "sky_flood",
+  "sky_pla",
+  "sky_good"
+ ]
+}

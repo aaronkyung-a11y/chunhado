@@ -94,7 +94,7 @@ def steps(pg):
     # ================= 5. 도움말 =================
     print('5. 도움말')
     pg.evaluate('(() => { clearSel(); showHelp(); })()'); pg.wait_for_timeout(300); t = pg.evaluate('document.querySelector("#modal").textContent')
-    need = ['지형', '칸 줄이 없습니다', '높낮이', '한 단 높을 때마다', '기병', '숲 속의 부대를 화살로']
+    need = ['지형', '높은 데서 치면', '숲과 언덕', '산과 능선은 넘지 못하고']
     ok(all(n in t for n in need), '도움말: %s' % [n for n in need if n not in t])
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)

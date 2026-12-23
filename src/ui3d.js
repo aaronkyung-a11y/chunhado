@@ -820,13 +820,14 @@ function corpsMark(cp) { return cp.n >= 1 && cp.n <= 20 ? String.fromCharCode(0x
 function drawLabel(L, lines, bg, border, badge, badgeBg, face, bar, shape) {      // shape(v0.27): 'own' 둥근 판 + 종이 빛 테 · 'foe' 모난 판 · 없으면 전처럼(거점)
   var x = L.cv.getContext('2d'), i, w = 0, h = 10, S = 2, BH = bar ? 13 : 0;      // v0.20: bar = { v: 0~1 } 이면 판 아래에 막대(성의 내구)
   for (i = 0; i < lines.length; i++) { x.font = (lines[i].bold || 700) + ' ' + lines[i].px * S + 'px ' + (lines[i].font || FONT_B); lines[i].w = x.measureText(lines[i].t).width; w = Math.max(w, lines[i].w); h += lines[i].px * S * 1.18; }
-  w = Math.ceil(w + 22 * S / 2 + (badge ? 30 : 8)); h = Math.ceil(h) + BH;
+  var MK = L.marks && L.marks.length && !face ? L.marks : null, mw = MK ? 24 * MK.length : 0;      // v0.50: 이름 왼쪽의 작은 도장
+  w = Math.ceil(w + 22 * S / 2 + (badge ? 30 : 8)) + mw; h = Math.ceil(h) + BH;
   // v0.18: 얼굴 딱지 — 판 밖으로 왼쪽 ox · 위 oy 만큼 나와 모서리에 걸친다. 글씨는 얼굴에 가리지 않게 오른쪽으로 조금 민다
   var FD = face ? FACE_D : 0, ox = face ? Math.round(FD * 0.40) : 0, oy = face ? Math.round(FD * 0.46) : 0, tsh = face ? Math.round(FD * 0.13) : 0;
   if (face) w += tsh * 2;
   L.cv.width = Math.ceil((w + ox) * LQ); L.cv.height = Math.ceil((h + oy) * LQ); L.w = w + ox; L.h = h + oy; L.ax = (ox + w / 2) / (w + ox); L.ay = h / (h + oy);
   x = L.cv.getContext('2d'); x.setTransform(LQ, 0, 0, LQ, 0, 0); x.save(); x.translate(ox, oy);      // v0.27: 치수는 그대로 두고 그림만 LQ 배로 촘촘히
-  var bw = w - (badge ? 22 : 0), sel = border === SEAL, tcx = bw / 2 + tsh;
+  var bw = w - (badge ? 22 : 0), sel = border === SEAL, tcx = bw / 2 + tsh + mw / 2;
   // 석채(石彩) 빛 판에 종이 빛 글씨, 가는 먹선. 고른 것은 인주색 겹테
   var rad = shape === 'own' ? Math.min(12, (h - 6) / 2) : (shape === 'foe' ? 0.6 : 3);
   rr(x, 3, 3, bw - 6, h - 6, rad); x.fillStyle = bg; x.fill();
@@ -840,6 +841,7 @@ function drawLabel(L, lines, bg, border, badge, badgeBg, face, bar, shape) {    
     x.fillStyle = 'rgba(20,18,16,0.38)'; x.fillText(ln.t, tcx + 1, y + 1.5);
     x.fillStyle = ln.color || '#fbf6ea'; x.fillText(ln.t, tcx, y); y += ln.px * S * 1.18;
   }
+  if (MK) for (i = 0; i < MK.length; i++) { rr(x, 8 + i * 24, 8, 22, 22, 3); x.fillStyle = MK[i][1]; x.fill(); x.lineWidth = 1.2; x.strokeStyle = 'rgba(251,246,234,0.85)'; x.stroke(); x.font = '900 16px ' + FONT_D; x.fillStyle = '#fbf6ea'; x.textBaseline = 'middle'; x.fillText(MK[i][0], 19 + i * 24, 19.5); x.textBaseline = 'top'; }
   if (bar) {                                                    // 내구 막대: 먹빛 홈에 남은 만큼
     var bx0 = 9, bwid = bw - 18, by0 = h - BH - 2, bv = clamp(bar.v, 0, 1);
     rr(x, bx0, by0, bwid, 8, 2.5); x.fillStyle = 'rgba(20,18,16,0.62)'; x.fill();
@@ -1276,10 +1278,10 @@ function syncScene() {
     if (o.zone && o.zcol !== col) { o.zcol = col; o.zone.material.color.set(shade(col, 0.82)); }
     var cpL = mineB ? baseCorps(b) : null;                                 // 군단에 맡긴 거점: 쉬는 무장 수 대신 군단 번호 딱지
     var selB = !!(UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id), crowd = selB ? 0 : baseCrowd(b);      // v0.27: 이름표 자리에 부대가 서 있으면 이름만 · 작게
-    sig = b.owner + '|' + (b.owner >= 0 ? Math.round(b.troops / 100) : '') + '|' + (mineB && !cpL ? (idleN[b.id] || 0) : '') + '|' + selB + '|' + (cpL ? cpL.n : '') + '|' + Math.round(40 * b.dur / Math.max(1, b.maxDur)) + '|' + crowd;
+    sig = b.owner + '|' + (b.owner >= 0 ? Math.round(b.troops / 100) : '') + '|' + (mineB && !cpL ? (idleN[b.id] || 0) : '') + '|' + selB + '|' + (cpL ? cpL.n : '') + '|' + Math.round(40 * b.dur / Math.max(1, b.maxDur)) + '|' + crowd + '|' + (gpHas(b, 'capital') ? 1 : 0) + (skyOf(b) ? b.sky.k : '');
     if (sig !== o.sig) {
       o.sig = sig; o.labK = crowd ? 0.84 : 1;
-      var ls = [{ t: b.n, px: 15, font: FONT_D, bold: 900 }];
+      var ls = [{ t: b.n, px: 15, font: FONT_D, bold: 900 }], sk5 = skyOf(b); o.lab.marks = (gpHas(b, 'capital') ? [['都', '#8a6a1f']] : []).concat(sk5 ? [[SKY[sk5.k].h, SKY[sk5.k].bad ? '#7d2219' : '#4d6b2c']] : []);      // v0.50
       if (b.owner >= 0) ls.push({ t: fmt(b.troops), px: crowd ? 9.5 : 10.5, color: '#f6efdf' });      // v0.34(23): 부대가 곁에 서 있어도 병력은 적는다(성을 칠 때 성의 병력이 보이지 않았다)
       drawLabel(o.lab, ls, shade(col, 0.86), (UI.sel && UI.sel.kind === 'base' && UI.sel.id === b.id) ? SEAL : INK, cpL ? corpsMark(cpL) : (mineB && idleN[b.id] ? idleN[b.id] : 0), cpL ? INK : null, null, { v: b.dur / Math.max(1, b.maxDur) });
       R3.labelK = 0;
@@ -1293,6 +1295,9 @@ function syncScene() {
       if (fo.sig !== fs) { fo.sig = fs; setSprite(fo.sp, sk || fc.t, FAC_W * (0.94 + 0.10 * ((facHasLv(fc.t) ? fc.lv : 1) - 1))); fo.sp.material.opacity = ((fc.done || sk) ? 1 : 0.5) * (onU ? 0.38 : 1); }      // v0.12: 부대가 올라선 시설은 흐리게
     }
   }
+  // 이민족의 진영(v0.51)
+  if (TRIBE_K.on) { if (!R3.tribes) R3.tribes = TRIBES.map(function (D) { var p = hexPos(D.xy[0], D.xy[1]), q = { g: new THREE.Group(), sig: '' }; q.sp = spriteObj('camp', WORK_W.camp * SQ3 * 1.25, 2); q.sp.material.map = workTex('camp', D.c); q.lab = mkLabel(); q.g.position.set(p[0], p[1], p[2]); q.g.add(q.sp); q.g.add(q.lab.sp); q.lab.sp.position.set(0, (q.sp.userData.top || 2) * 0.8, 0); q.lab.sp.renderOrder = 6.1; R3.objs.add(q.g); R3.billboard = true; return q; });
+    R3.tribes.forEach(function (q, i) { var D = TRIBES[i], T = G.tr && G.tr[D.id], s2 = T ? T.sub + '|' + (T.x ? T.x.st : '') : ''; if (q.sig === 's' + s2) return; q.sig = 's' + s2; q.lab.marks = [[D.h, D.c]]; drawLabel(q.lab, [{ t: D.n, px: 14, font: FONT_D, bold: 900 }], T && T.sub >= 0 ? shade(G.factions[T.sub].color, 0.86) : '#4a443b', INK, 0, null, null, null); R3.labelK = 0; }); }
   // 부대
   var seen = {}, selU0 = (UI.sel && UI.sel.kind === 'unit') ? UMAP[UI.sel.id] : null, focK = {};      // v0.27: 고른 부대의 둘레(3칸)에서는 그 부대와 대상만 또렷하게
   if (selU0) { if (UI.target && UI.target.kind === 'unit' && UI.target.u) focK[UI.target.u.id] = 1; (UI.atk || []).forEach(function (t) { if (t.kind === 'unit' && t.u) focK[t.u.id] = 1; }); }
@@ -1661,6 +1666,7 @@ function tick(now) {
         for (i = 0; i < R3.bases.length; i++) { var bo = R3.bases[i]; if (!bo) continue; bo.g.quaternion.copy(q); labelSize(bo.lab, lk * (cam.z < 0.3 ? 0.82 : 1) * (bo.labK || 1)); }
         for (var id in R3.units) { var uo = R3.units[id]; uo.g.quaternion.copy(q); if (uo.sol) { uo.sol.mesh.quaternion.copy(q).invert(); if (uo.sol.meshV) uo.sol.meshV.quaternion.copy(uo.sol.mesh.quaternion); } labelSize(uo.lab, lk * 0.82); uo.lab.sp.visible = showU; labelSize(uo.fc, lk * 0.92); uo.fc.sp.visible = showU && uo.fcOn; labelSize(uo.st, lk * 0.84); uo.st.sp.visible = showU && uo.stOn; }
         for (var k2 in R3.facs) R3.facs[k2].sp.visible = showF;
+        if (R3.tribes) R3.tribes.forEach(function (tq) { tq.g.quaternion.copy(q); labelSize(tq.lab, lk * (cam.z < 0.3 ? 0.76 : 0.92)); });      // v0.51
         for (var f2 in R3.fires) R3.fires[f2].quaternion.copy(q);
       }
       SOL_T.value = (now % 600000) / 1000; for (var sid2 in R3.units) solSync(R3.units[sid2]);      // v0.29

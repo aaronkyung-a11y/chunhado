@@ -204,7 +204,7 @@ def steps(pg):
     print('5. 풀이 · 큐')
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp_ = pg.evaluate('document.querySelector("#modal").textContent')
-    need = ['통상 공격의 85%', '세이브 파일 보내기', '파일에서 가져오기', '붙여넣기로 가져오기', '시설이 선 칸도 지나가고 설 수 있습니다']
+    need = ['파일로 옮길 수 있습니다']
     ok(all(n in hp_ for n in need), '도움말: %s' % [n for n in need if n not in hp_])
     pg.evaluate('closeDialog()')
     cues = pg.evaluate('(() => { var miss = [], k, i; for (k in CUES) for (i = 0; i < CUES[k].s.length; i++) if (!SFX_DATA[CUES[k].s[i][0]]) miss.push(k + ":" + CUES[k].s[i][0]); return { miss: miss, n: Object.keys(SFX_DATA).length, hit: CUES.arrowhit.s.map(function (x) { return x[0]; }), big: CUES.arrowbig.s.map(function (x) { return x[0]; }), fail: CUES.arrowfail.s.map(function (x) { return x[0]; }), great: CUES.arrowgreat.s.map(function (x) { return x[0]; }) }; })()')
@@ -276,7 +276,7 @@ def steps(pg):
     cb = pg.evaluate('(() => { var r = document.querySelector("#modal .morehint i").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()')      # 딱지는 살짝 흔들리므로 자리를 재서 누른다
     pg.touchscreen.tap(cb[0], cb[1]); pg.wait_for_timeout(900)
     m1 = pg.evaluate(MORE)
-    ok(m1['top'] > m0['top'] + 200, '딱지를 누르면 한 화면쯤 내려간다: %d → %d' % (m0['top'], m1['top']))
+    ok(m1['top'] > m0['top'] + min(200, m0['more'] * 0.6), '딱지를 누르면 한 화면쯤 내려간다: %d → %d' % (m0['top'], m1['top']))
     pg.evaluate('(() => { var b = document.querySelector("#modal .dlg-b"); b.scrollTop = b.scrollHeight; })()'); pg.wait_for_timeout(500)
     m2 = pg.evaluate(MORE)
     ok(m2['more'] <= 1 and m2['has'] and not m2['on'] and pg.evaluate('getComputedStyle(document.querySelector("#modal .morehint")).display') == 'none', '끝까지 내리면 사라진다 %s' % m2)

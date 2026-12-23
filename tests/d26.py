@@ -42,7 +42,7 @@ def steps(pg):
     ok(btn and btn[0].startswith('외교') and '친선' in btn[0] and btn[1], '거점 창의 탭 줄에 [외교] — %s' % btn)
     B.shot(pg, 'x1_sheet', 200)
     tapsel(pg, '#sheet [data-a=dip]'); pg.wait_for_timeout(400)
-    rows = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll('#modal .rows.dipl .row'), function (e) { return [+e.getAttribute('data-v'), e.innerText.replace(/\\n+/g, ' | '), !!e.querySelector('.relbar'), e.scrollWidth <= e.clientWidth + 1]; })''')
+    rows = pg.evaluate('''Array.prototype.map.call(document.querySelectorAll('#modal .rows.dipl .row[data-a=f]'), function (e) { return [+e.getAttribute('data-v'), e.innerText.replace(/\\n+/g, ' | '), !!e.querySelector('.relbar'), e.scrollWidth <= e.clientWidth + 1]; })''')
     ok(head(pg).startswith('외교') and len(rows) == len(S['fs']) and all(r[2] and r[3] and '40 보통' in r[1] and '도시' in r[1] for r in rows), '세력 표: %d세력, 우호 막대와 처음 값 40 · 도시 · 병력 — %s' % (len(rows), rows[0][1]))
     ok(pg.evaluate('!document.querySelector("#modal .row.offer")'), '청해 온 제안이 없으면 그 칸이 없다')
     B.shot(pg, 'x1_list', 200)
@@ -194,7 +194,7 @@ def steps(pg):
     if pg.evaluate('!!MODAL'): pg.evaluate('closeDialog()')
     ok(pg.evaluate('(() => { var p = pactOf(G.player, %d), q = pactOf(G.player, %d); return !!p && p.t === "ally" && !!q && q.t === "truce"; })()' % (F3, F4)), '다시 열어도 협정이 남아 있다')
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300); t = pg.evaluate('document.querySelector("#modal").textContent')
-    need = ['외교', '친선', '정전', '동맹', '설전으로 담판', '파기', '청해 오기도']
+    need = ['외교', '친선', '정전', '동맹', '항복']
     ok(all(n in t for n in need), '도움말: %s' % [n for n in need if n not in t])
     pg.evaluate('closeDialog()')
     # 작은 화면

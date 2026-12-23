@@ -696,7 +696,7 @@ function coalMonth(N) {
 function chrOwn() { return G.bases.map(function (b) { return b.owner < 0 ? '.' : String.fromCharCode(48 + b.owner); }).join(''); }
 function chrOf() { if (!G.chr) G.chr = { t0: G.turn, y: G.year, m: G.month, own: [chrOwn()], last: '', fac: {}, ev: [] }; if (!G.chr.last) G.chr.last = chrOwn(); return G.chr; }
 function chrEv(k) { if (G.over && k !== 'end') return; var R = chrOf(), a = [G.turn].concat([].slice.call(arguments)); R.ev.push(a); if (R.ev.length > 900) R.ev.splice(0, R.ev.length - 900); }      // 갈래: fall 함락 · dead 멸망 · yield 항복 · lord 군주가 바뀜 · coal 연합 · hist 갈림길 · emp 황제
-function chrMonth() { var R = chrOf(), s = chrOwn(); G.factions.forEach(function (F) { if (F.alive) R.fac[F.id] = [F.name, F.color]; }); R.own.push(s === R.last ? 0 : s); R.last = s; }
+function chrMonth() { var nw = !G.chr, R = chrOf(), s = chrOwn(); if (nw) return; G.factions.forEach(function (F) { if (F.alive) R.fac[F.id] = [F.name, F.color]; }); R.own.push(s === R.last ? 0 : s); R.last = s; }
 function rivalMonth() {
   var N = dipNbrs(), i, n = G.factions.length, moved = false;
   for (i = 0; i < n; i++) if (dipFac(i) && (i !== G.player || G.aiOnly) && rivalYield(i, N)) moved = true;
@@ -781,6 +781,14 @@ function jobOf(o) {
     if (!cur || cur.id !== j.tech || cur.by !== o.id || o.st !== 'active' || o.unit !== null || o.loc !== cur.b) { o.job = null; return null; }
     return { tech: techDef(cur.id), left: cur.left, b: G.bases[cur.b] };
   }
+  if (j.tr) {                                                         // v0.51: 이민족 토벌에 나갔다
+    var tx = G.tr && G.tr[j.tr] ? G.tr[j.tr].x : null; if (!tx || tx.o.indexOf(o.id) < 0 || o.st !== 'active' || o.unit !== null || o.f !== tx.f) { o.job = null; return null; }
+    return { tr: trDef(j.tr), left: Math.max(1, tx.t - G.turn + (tx.st === 'go' ? TRIBE_K.exBack : 0)), b: G.bases[tx.b] };
+  }
+  if (j.gp) {                                                         // v0.50: 큰 공사를 맡았다
+    var gb = G.bases[j.b], gw = gb && gb.gw; if (!gw || gw.k !== j.gp || gw.by !== o.id || o.st !== 'active' || o.unit !== null || o.loc !== j.b || o.f !== gb.owner) { o.job = null; return null; }
+    return { gp: gpDef(j.gp), left: gw.left, b: gb };
+  }
   var b = G.bases[j.b], p = b && b.plots[j.i], f = p && p.fac, wk = facWork(f);
   if (!wk || !wk.by || wk.by.indexOf(o.id) < 0 || o.st !== 'active' || o.unit !== null || o.loc !== j.b || o.f !== b.owner) { o.job = null; return null; }
   return { b: b, i: j.i, fac: f, up: f.done ? wk : null, left: Math.max(1, Math.ceil((wk.need - wk.prog) / wk.rate)) };
@@ -792,7 +800,7 @@ function builders(f) {                          // 지금 이 공사를 맡고 �
 }
 function freeBuilders(f, rest) {                // 담당 무장을 풀어 준다. rest = 이번 턴은 이미 일한 것으로 둔다(행동 완료 유지)
   var wk = facWork(f); if (!wk || !wk.by) return;
-  for (var i = 0; i < wk.by.length; i++) { var o = off(wk.by[i]); if (o && o.job && !o.job.tech && G.bases[o.job.b] && G.bases[o.job.b].plots[o.job.i] && G.bases[o.job.b].plots[o.job.i].fac === f) { o.job = null; if (!rest) o.acted = false; } }
+  for (var i = 0; i < wk.by.length; i++) { var o = off(wk.by[i]); if (o && o.job && !o.job.tech && !o.job.gp && !o.job.tr && G.bases[o.job.b] && G.bases[o.job.b].plots[o.job.i] && G.bases[o.job.b].plots[o.job.i].fac === f) { o.job = null; if (!rest) o.acted = false; } }
   wk.by = [];
 }
 function freeOfficers(b) { return G.officers.filter(function (o) { return o.st === 'free' && o.loc === b.id; }); }
@@ -1289,9 +1297,10 @@ function cmdResearch(b, id, oid) {
   if (!techFit(os[0], t)) return ERR('지력이나 정치가 ' + techWho(t) + ' 이상인 무장이 맡아야 합니다');
   if (!needAP(f, AP.develop)) return ERR('행동력이 부족합니다');
   b.gold -= t.gold; useAP(f, AP.develop);
-  techOf(f).cur = { id: id, left: t.turns, b: b.id, t0: G.turn, by: os[0].id };
+  var tn = gpHas(b, 'school') ? Math.max(1, Math.round(t.turns * GRAND_K.study)) : t.turns;      // v0.50: 태학
+  techOf(f).cur = { id: id, left: tn, b: b.id, t0: G.turn, by: os[0].id };
   os[0].job = { tech: id }; markActed(os, 30);                        // 끝날 때까지 이 일에 묶인다
-  return { ok: true, id: id, turns: t.turns, who: os[0].n };
+  return { ok: true, id: id, turns: tn, who: os[0].n };
 }
 function techTick(f) {                                                // 세력의 차례가 올 때마다: 연구가 하루치 나아간다
   var F = G.factions[f], T = F && F.tech; if (!T || !T.cur) return null;
@@ -1365,8 +1374,8 @@ function uApt(u) {
 function navApt(o) { return (o && (o.nav || NAVY_APT[o.n])) || 'C'; }                 // v0.45 수군 적성(o.nav: 손으로 준 것이 있으면 그것)
 function uNav(u) { var best = 'D', ms = uMembers(u); for (var i = 0; i < ms.length; i++) { var a = navApt(ms[i]); if (APT_RANK[a] > APT_RANK[best]) best = a; } return best; }
 function uBody(u, k) { return afloat(u) ? shipOf(u)[k] * (u.type === 'trans' ? NAVY_K.trans : 1) : UNIT_TYPES[u.type][k]; }      // 물 위에서는 병과가 아니라 배의 값
-function uAtk(u) { var L = uLeader(u); return (L.war * (1 - DEPUTY_K) + uWar(u) * DEPUTY_K) * uBody(u, 'atk') * APT_MUL[uApt(u)]; }
-function uDef(u) { var L = uLeader(u); return (L.ldr * (1 - DEPUTY_K) + bestOf(uMembers(u), 'ldr') * DEPUTY_K) * uBody(u, 'def') * APT_MUL[uApt(u)]; }
+function uAtk(u) { var L = uLeader(u); return (L.war * (1 - DEPUTY_K) + uWar(u) * DEPUTY_K) * uBody(u, 'atk') * APT_MUL[uApt(u)] * rlUnitK(u); }
+function uDef(u) { var L = uLeader(u); return (L.ldr * (1 - DEPUTY_K) + bestOf(uMembers(u), 'ldr') * DEPUTY_K) * uBody(u, 'def') * APT_MUL[uApt(u)] * rlUnitK(u); }
 /* v0.41 병량의 셈은 여기 한 곳: 부대(또는 { off: [무장 번호들], troops } 꼴)가 열흘에 먹는 병량. 둔전은 주장 · 부장 누구에게 있어도 듣는다(uHas) */
 function foodPer(u, troops) { return Math.ceil((troops === undefined ? u.troops : troops) / (uHas(u, '둔전') ? FOOD_K.save : FOOD_K.per)); }
 function foodTurns(food, u, troops) { var p = foodPer(u, troops); return p > 0 ? Math.floor(food / p) : 0; }      // 그 병량으로 몇 턴
@@ -1548,7 +1557,8 @@ function logMsg(text, c, r, f, imp) {
   if (G.log.length > 150) G.log.shift();
   REPORT.push(e);
 }
-function ev(o) { EVQ.push(o); }
+var DEADQ = [], DEADL = [];                                                    // v0.46: 막 무너진 부대들 — 다음 'act' 사건에 붙는다(전투의 장면이 읽는다. 규칙은 보지 않는다)
+function ev(o) { if (o.t === 'act' && DEADQ.length) { o.dead = DEADL = DEADQ; DEADQ = []; } EVQ.push(o); if (o.t === 'move' || o.t === 'deploy') DEADQ = []; }
 
 /* 세력 색을 석채(石彩) 빛으로: 원래 색에 먹빛을 조금 섞어 가라앉힌다(수묵 지도 위의 포인트색) */
 function scenTint(S) {
@@ -1666,6 +1676,7 @@ function goldIncome(b) {
   for (var i = 0; i < b.plots.length; i++) { var f = b.plots[i].fac; if (f && f.done && f.t === 'market') v += MARKET_INC[f.lv] * (1 + 0.5 * Math.min(2, adjFacCount(b, i, 'mint'))); }
   v *= 0.5 + 0.5 * b.order / 100;
   if (baseHasSkill(b, '부호')) v *= 1.2;
+  if (gpHas(b, 'market')) v *= GRAND_K.gold; v *= skyGold(b);         // v0.50
   v *= govK(b, 'pol');                                               // v0.30 태수의 정치
   if (diffAI(b.owner)) v *= diffOf().inc;                           // v0.30 난이도
   return Math.round(v);
@@ -1676,6 +1687,7 @@ function foodIncome(b) {
   for (var i = 0; i < b.plots.length; i++) { var f = b.plots[i].fac; if (f && f.done && f.t === 'farm') v += FARM_INC[f.lv] * (1 + 0.5 * Math.min(2, adjFacCount(b, i, 'granary'))); }
   v *= 0.5 + 0.5 * b.order / 100;
   if (baseHasSkill(b, '미도')) v *= 1.2;
+  if (gpHas(b, 'canal')) v *= GRAND_K.food; v *= skyFood(b);          // v0.50
   v *= govK(b, 'pol');                                               // v0.30 태수의 정치
   if (diffAI(b.owner)) v *= diffOf().inc;                           // v0.30 난이도
   return Math.round(v);
@@ -1687,8 +1699,9 @@ function apRegen(f) {
   var os = facOfficers(f);
   if (anyHas(os, '지도')) v += 10;
   if (anyHas(os, '왕좌')) v += 15;
-  if (f !== G.player || G.aiOnly) return Math.min(RIVAL_K.apMax, Math.min(160, v) + RIVAL_K.apCity * Math.max(0, nc - RIVAL_K.apFree));      // v0.43(99): AI 세력은 군단이 없는 대신 도시만큼
-  return Math.min(160, v);
+  var cp = capOf(f) ? GRAND_K.capAp : 0;                             // v0.50: 도읍(상한 위에 더한다)
+  if (f !== G.player || G.aiOnly) return Math.min(RIVAL_K.apMax, Math.min(160, v) + RIVAL_K.apCity * Math.max(0, nc - RIVAL_K.apFree) + cp);      // v0.43(99): AI 세력은 군단이 없는 대신 도시만큼
+  return Math.min(160, v) + cp;
 }
 
 /* ---------- 턴 진행 ---------- */
@@ -1709,6 +1722,7 @@ function phaseStart(f) {
   }
   F.ap = Math.min(255, F.ap + apRegen(f));
   techTick(f);                                                     // v0.31: 기술 연구
+  gpTick(f);                                                       // v0.50: 큰 공사
   for (i = 0; i < G.officers.length; i++) {
     var o = G.officers[i];
     if (o.f !== f) continue;
@@ -1835,9 +1849,9 @@ function roundEnd() {
   for (i = 0; i < G.bases.length; i++) {
     var b = G.bases[i];
     if (b.owner < 0 || b.kind !== 'city') continue;
-    if (newMonth) { var gi = goldIncome(b); b.gold += gi; if (b.owner === G.player) pg += gi; if (b.order > 50) b.order--; }
+    if (newMonth) { var gi = goldIncome(b); b.gold += gi; if (b.owner === G.player) pg += gi; if (b.order > 50 && !(GRAND_K.on && capOf(b.owner))) b.order--; }      // v0.50: 도읍이 있으면 저절로 내려가지 않는다
     if (newQuarter) { var fi = foodIncome(b); b.food += fi; if (b.owner === G.player) pfood += fi; }
-    var need = Math.ceil(b.troops / 60);
+    var need = upkeepOf(b);                                            // v0.50: 상평창
     if (b.food >= need) b.food -= need;
     else if (b.troops > 0) {
       b.food = 0; var loss = Math.round(b.troops * 0.05); b.troops -= loss; b.order = Math.max(0, b.order - 3);
@@ -1888,8 +1902,12 @@ function roundEnd() {
     }
   }
   if (newYear) birthTick();                                              // v0.23: 아이
+  if (newYear) gpYear(); if (newQuarter) gpQuarter();                    // v0.50: 태학 · 도읍
   if (newMonth) lifeTick();                                              // v0.23: 수명
   if (newMonth && typeof histMonth === 'function') histMonth();          // v0.44(100): 역사의 갈림길(src/hist.js)
+  trTurn(); if (newMonth) trMonth();                                     // v0.51: 이민족(src/tribes.js)
+  if (newMonth) skyMonth();                                              // v0.50: 가뭄 · 홍수 · 메뚜기 · 역병 · 풍년(src/grand.js)
+  if (newMonth) rlMonth();                                               // v0.49(101 c): 무장 사이의 일(src/rel.js)
 }
 
 /* 턴 진행을 잘게 쪼갠 실행기. 부를 때마다 한 단계 나아가고 {kind} 를 돌려준다(끝나면 null).
@@ -2028,6 +2046,12 @@ function placeUnit(u, c, r) {
   if (UAT[K(u.c, u.r)] === u) delete UAT[K(u.c, u.r)];
   u.c = c; u.r = r; UAT[K(c, r)] = u;
 }
+/* v0.46: 무너진 부대 — 누구의, 얼마나 큰, 누가 무너뜨렸는가(곁에 붙은 이긴 쪽의 부대 가운데 가장 큰 것) */
+function deadNote(u, byF) {
+  var k = null, i, v, R = 3;
+  if (byF >= 0) for (i = 0; i < G.units.length; i++) { v = G.units[i]; if (v.f !== byF || v.type === 'trans' || hdist(v.c, v.r, u.c, u.r) > R) continue; if (!k || hdist(v.c, v.r, u.c, u.r) < hdist(k.c, k.r, u.c, u.r) || (hdist(v.c, v.r, u.c, u.r) === hdist(k.c, k.r, u.c, u.r) && v.troops > k.troops)) k = v; }
+  return { f: u.f, n: uLeader(u).n, o: u.off[0], max: u.max, trans: u.type === 'trans', wet: afloat(u), burn: !!G.fires[K(u.c, u.r)] && !k, by: byF === undefined || byF === null ? -1 : byF, ko: k ? k.off[0] : -1, kn: k ? k.off.length : 0, kt: k ? k.type : '', kw: k ? afloat(k) : false };
+}
 function destroyUnit(u, byF) {
   var hold = byF >= 0 ? (nearestOwnCity(byF, u.c, u.r) || nearestOwnBase(byF, u.c, u.r)) : null;
   var capP = 25;
@@ -2039,6 +2063,7 @@ function destroyUnit(u, byF) {
   }
   logMsg(facName(u.f) + '의 ' + uName(u) + ' 궤멸', u.c, u.r, u.f, (u.f === G.player || byF === G.player) ? 2 : 0);
   ev({ t: 'dead', c: u.c, r: u.r });
+  if (DEADQ.length < 24) DEADQ.push(deadNote(u, byF));
   var f = u.f;
   removeUnit(u);
   checkFaction(f, byF, -1);
@@ -2049,7 +2074,7 @@ function hurtUnit(u, dmg, byF, byUnit) {
   if (u.troops <= 0) {
     u.troops = 0;
     u._capMul = (byUnit && uHas(byUnit, '포박')) ? 2 : 1;
-    if (byUnit) addMerit(byUnit, 150);
+    if (byUnit) { addMerit(byUnit, 150); rlUnit(byUnit, REL_K.win); }      // v0.49: 함께 이긴 사이
     destroyUnit(u, byF);
     return true;
   }
@@ -2157,7 +2182,7 @@ function captureBase(b, u) {
     if (lost.length) logMsg(b.n + '의 시설 ' + lost.length + '곳이 싸움에 부서졌다 (' + sackText(lost) + ')', b.c, b.r, old, old === G.player || u.f === G.player ? 2 : 0);
   }
   if (b.kind === 'city' && old >= 0) chrEv('fall', b.id, u.f, old);
-  ev({ t: 'fall', b: b.id, by: u.f, old: old, lost: lost.length });
+  ev({ t: 'fall', b: b.id, by: u.f, old: old, lost: lost.length, ut: u.type, uo: u.off[0] }); if (old >= 0) rlUnit(u, REL_K.take); gpFall(b, old);      // v0.49 · v0.50
   b.owner = u.f; b.troops = 0;
   if (b.corps || u.corps) b.corps = (u.f === G.player && !G.aiOnly && u.corps && corpsById(u.corps)) ? u.corps : 0;      // 군단의 부대가 차지한 거점은 그 군단에 든다
   b.dur = Math.max(b.dur, Math.round(b.maxDur * 0.3));
@@ -2671,6 +2696,7 @@ function recruitTerms(b, o, t) {
     if (tie) { k = Math.round(tie.v * TIES.poach); q += k; why.push([tie.label, k]); }
     if (home) { k = Math.round(TIES.home * TIES.poach); q += k; why.push(['예전에 섬긴 세력', k]); }
     if (gr) { q += TIES.grudge; why.push([gr.lord.n + ' 참수의 원한', TIES.grudge]); }
+    var rq = rlAsk(o, t, L, tie, TIES.poach); if (rq.v) { q += rq.v; why = why.concat(rq.w); }      // v0.49
     if (b.owner === G.player && !G.aiOnly && diffOf().recruit) { q += diffOf().recruit; why.push(['난이도 ' + diffOf().name, diffOf().recruit]); }      // v0.30
     q = clamp(Math.round(q), 0, POACH.max);
     if (gr && gr.bond) q = Math.min(q, TIES.grudgeCap);
@@ -2689,6 +2715,7 @@ function recruitTerms(b, o, t) {
   if (tie) { p += tie.v; why.push([tie.label, tie.v]); }
   if (home) { p += TIES.home; why.push(['예전에 섬긴 세력', TIES.home]); }
   if (gr) { p += TIES.grudge; why.push([gr.lord.n + ' 참수의 원한', TIES.grudge]); }
+  var rp = rlAsk(o, t, L, tie, 1); if (rp.v) { p += rp.v; why = why.concat(rp.w); }      // v0.49
   if (b.owner === G.player && !G.aiOnly && diffOf().recruit) { p += diffOf().recruit; why.push(['난이도 ' + diffOf().name, diffOf().recruit]); }      // v0.30
   p = clamp(Math.round(p), RECRUIT.min, RECRUIT.max);
   if (t.st === 'captive' && t.f >= 0 && G.factions[t.f].alive && (bondOf(t) || tieMate(t))) p = Math.min(p, 5);   // 주군과 인연이 있는 포로는 주군의 세력이 살아 있는 한 거의 응하지 않는다
@@ -2767,7 +2794,7 @@ function cmdCaptive(b, tid, action) {
   var t = off(tid);
   if (!t || t.st !== 'captive' || t.loc !== b.id || t.capF !== b.owner) return ERR('대상이 없습니다');
   if (action === 'release') { releaseCaptive(t); return { ok: true }; }
-  if (action === 'execute') { var i = b.captives.indexOf(t.id); if (i >= 0) b.captives.splice(i, 1); itemsLeave(t, b.owner); t.st = 'dead'; t.f = -1; t.capF = -1; t.exBy = b.owner; t.died = G.year; return { ok: true }; }      // exBy: 누가 베었는가(v0.11 — 그 신하였던 무장들이 원한을 품는다)
+  if (action === 'execute') { var i = b.captives.indexOf(t.id); if (i >= 0) b.captives.splice(i, 1); itemsLeave(t, b.owner); t.st = 'dead'; t.f = -1; t.capF = -1; t.exBy = b.owner; t.died = G.year; rlMourn(t, b.owner); return { ok: true }; }      // exBy: 누가 베었는가(v0.11 — 그 신하였던 무장들이 원한을 품는다)
   return ERR('?');
 }
 
@@ -3169,6 +3196,7 @@ function terrMods(a, d, ranged) {
   }
   var dh = elevDiff(a, d);
   if (dh) out.push({ k: dh > 0 ? '높은 곳에서' : '낮은 곳에서', m: 1 + ELEV_K.step * dh, dh: dh });
+  if (rlFace(a, d)) out.push({ k: '원수를 만남', m: REL_K.rage, rl: 1 });      // v0.49
   return out;
 }
 function terrMul(a, d, ranged) { var ms = terrMods(a, d, ranged), x = 1; for (var i = 0; i < ms.length; i++) x *= ms[i].m; return x; }
@@ -3203,7 +3231,7 @@ function dmgUU(a, d, mult, ranged) {
 }
 function baseDefVal(b) {
   var os = baseOfficers(b), l = Math.max(50, bestOf(os, 'ldr'));
-  return l * (b.kind === 'gate' ? 1.6 : 1.3) * (0.7 + 0.3 * b.dur / b.maxDur) * govK(b, 'ldr');      // v0.30 태수의 통솔
+  return l * (b.kind === 'gate' ? 1.6 : 1.3) * (0.7 + 0.3 * b.dur / b.maxDur) * govK(b, 'ldr') * (gpHas(b, 'wall') ? GRAND_K.def : 1);      // v0.30 태수의 통솔
 }
 function dmgUB(a, b) {
   var x = 620 * Math.pow(uAtk(a) / baseDefVal(b), 0.9) * troopFactor(a.troops) * uBody(a, 'vsBase') * (0.92 + rnd() * 0.16);
@@ -3352,7 +3380,7 @@ function duelFinish(S, res) {
   if (res) res.duel = out;
   if (!a || !d) return out;                                          // 그사이 부대가 사라졌다(일어나지 않아야 하지만 멈추지는 않는다)
   if (S.win === 'draw') {
-    la.merit += DUEL_K.drawMerit; ld.merit += DUEL_K.drawMerit;
+    la.merit += DUEL_K.drawMerit; ld.merit += DUEL_K.drawMerit; rlAdd(la, ld, REL_K.duel);      // v0.49: 맞수
     logMsg('일기토! ' + la.n + ' 대 ' + ld.n + ' — ' + S.round + '합을 겨루고 비김', d.c, d.r, -1, (a.f === G.player || d.f === G.player) ? 2 : 0);
     return out;
   }
@@ -3461,7 +3489,7 @@ function debateFinish(S, res) {
   if (!a || !d) return out;
   var mine = (a.f === G.player || d.f === G.player) ? 2 : 0;
   if (S.win === 'draw') {
-    la.merit += TALK_K.drawMerit; ld.merit += TALK_K.drawMerit;
+    la.merit += TALK_K.drawMerit; ld.merit += TALK_K.drawMerit; rlAdd(la, ld, REL_K.duel);
     logMsg('설전! ' + la.n + ' 대 ' + ld.n + ' — ' + S.round + '논을 겨루고 비김', d.c, d.r, -1, mine);
     return out;
   }
@@ -4157,7 +4185,7 @@ function nbrThreat(b) {                                    // 길로 이어진 �
   return best;
 }
 function facGainAt(b, pi, t) { var p = b.plots[pi], g0 = goldIncome(b), f0 = foodIncome(b); p.fac = { t: t, lv: 1, done: true }; var g1 = goldIncome(b), f1 = foodIncome(b); p.fac = null; return { gold: g1 - g0, food: f1 - f0 }; }
-function cityFoodTurns(b) { var need = Math.ceil(b.troops / 60); return need > 0 ? Math.floor(b.food / need) : 999; }
+function cityFoodTurns(b) { var need = upkeepOf(b); return need > 0 ? Math.floor(b.food / need) : 999; }
 /* 무엇을 어디에 지을까: 급한 것(병영이 없다 · 병량 수입이 소비에 못 미친다)이 먼저, 아니면 수입이 가장 크게 느는 자리 → { t, pi, gain, why } 또는 null */
 function buildPick(b, thr) {
   var em = [], i;
@@ -4165,7 +4193,7 @@ function buildPick(b, thr) {
   if (!em.length) return null;
   function bestPlot(t) { var bi = em[0], bv = -1e9; em.forEach(function (pi) { var g = facGainAt(b, pi, t), v = g.gold * 3 + g.food / 5; if (v > bv) { bv = v; bi = pi; } }); return { t: t, pi: bi, gain: facGainAt(b, bi, t), v: bv }; }
   function has(t) { for (var j = 0; j < b.plots.length; j++) if (b.plots[j].fac && b.plots[j].fac.t === t) return true; return false; }      // 짓는 중인 것도 센다
-  var upkeep = Math.ceil(b.troops / 60) * 9, fi = foodIncome(b), r;
+  var upkeep = upkeepOf(b) * 9, fi = foodIncome(b), r;
   if (!has('barracks') && thr && b.gold >= FAC.barracks.cost) { r = bestPlot('barracks'); r.why = 'nobarracks'; return r; }
   if (fi < upkeep && b.gold >= FAC.farm.cost) { r = bestPlot('farm'); r.why = 'food'; r.fi = fi; r.upkeep = upkeep; return r; }
   var cands = [];
@@ -4176,7 +4204,7 @@ function buildPick(b, thr) {
 }
 /* v0.41(83) 형세 · 앞일 · 여러 수. 지력이 COUNSEL.deep 에 못 미치는 군사는 말하지 않는다(counsel 이 거른다) */
 function foodOutTurn(b) {                                               // 이대로면 몇 턴 뒤에 병량이 바닥나는가(36턴 안에 바닥나지 않으면 −1): 턴마다 먹고, 분기마다 들어온다
-  var need = Math.ceil(b.troops / 60), fd = b.food, x = G.xun, m = G.month, inc = foodIncome(b), t;
+  var need = upkeepOf(b), fd = b.food, x = G.xun, m = G.month, inc = foodIncome(b), t;
   for (t = 1; t <= 36; t++) { fd -= need; if (fd < 0) return t; if (++x > 2) { x = 0; if (++m > 12) m = 1; if (m === 1 || m === 4 || m === 7 || m === 10) fd += inc; } }
   return -1;
 }
@@ -4195,7 +4223,7 @@ function counselDeep0(f) {
   if (fs.length) { var t0 = fs[0], same = fs.filter(function (x) { return x.T === t0.T; }); add('threat', G.bases[t0.T], 69, { f: t0.f, from: t0.from, T: t0.T, avail: same.filter(function (x) { return x.f === t0.f; }).reduce(function (s, x) { return s + x.avail; }, 0), ready: t0.avail >= t0.need, mine: G.bases[t0.T].troops }); }
   // 앞일 2: 병량이 바닥날 날(코앞의 것은 buyfood 가 말한다)
   var fm = null; bs.forEach(function (b) { if (b.kind !== 'city' || cityFoodTurns(b) < 9) return; var t = foodOutTurn(b); if (t > 0 && (!fm || t < fm.t)) fm = { b: b, t: t }; });
-  if (fm) { var src = null; all.forEach(function (q) { if (q.id === fm.b.id || q.kind !== 'city') return; var spare = q.food - Math.ceil(q.troops / 60) * 27; if (spare >= 5000 && (!src || hdist(q.c, q.r, fm.b.c, fm.b.r) < hdist(src.c, src.r, fm.b.c, fm.b.r))) src = q; }); add('famine', fm.b, 66, { t: fm.t, src: src ? src.id : -1 }); }
+  if (fm) { var src = null; all.forEach(function (q) { if (q.id === fm.b.id || q.kind !== 'city') return; var spare = q.food - upkeepOf(q) * 27; if (spare >= 5000 && (!src || hdist(q.c, q.r, fm.b.c, fm.b.r) < hdist(src.c, src.r, fm.b.c, fm.b.r))) src = q; }); add('famine', fm.b, 66, { t: fm.t, src: src ? src.id : -1 }); }
   // 형세: 길로 맞닿은 세력들
   var nbF = {}; all.forEach(function (b) { ADJ[b.id].forEach(function (e) { var q = G.bases[e.to]; if (q.owner < 0 || q.owner === f) return; var N = nbF[q.owner] || (nbF[q.owner] = { f: q.owner, soft: null, at: b }); if (q.kind === 'city' && (!N.soft || q.troops < N.soft.troops)) { N.soft = q; N.at = b; } }); });
   function power(k) { var t = 0; G.bases.forEach(function (b) { if (b.owner === k) t += b.troops; }); G.units.forEach(function (x) { if (x.f === k) t += x.troops; }); return t; }
@@ -4748,3 +4776,13 @@ function deserialize(s) {
   for (var oi = 0; oi < G.officers.length; oi++) { var go = G.officers[oi]; if (go.f >= 0 && go.st !== 'hidden' && bondOf(go)) go.loy = 100; }   // v0.8: 인연이 있는 무장
   return true;
 }
+
+/* v0.49: rel.js 가 없을 때의 빈 자리(규칙 시험은 core.js 까지만 올리기도 한다) — 뒤에 오는 rel.js 가 덮어쓴다 */
+var REL_K = { win: 0, take: 0, duel: 0, rage: 1 }, AFFAIR = [];
+function rlUnitK() { return 1; } function rlFace() { return false; } function rlUnit() { } function rlAdd() { return ''; } function rlMourn() { } function rlAsk() { return { v: 0, w: [] }; } function rlMonth() { }
+/* v0.50: grand.js 가 없을 때의 빈 자리 */
+var GRAND_K = { on: 0, capAp: 0, gold: 1, food: 1, def: 1, study: 1 }, SKYEV = [];
+function gpHas() { return false; } function capOf() { return null; } function upkeepOf(b) { return Math.ceil(b.troops / 60); } function skyGold() { return 1; } function skyFood() { return 1; } function gpDef() { return null; } function gpTick() { } function gpFall() { } function gpYear() { } function gpQuarter() { } function skyMonth() { } function aiGrand() { return 0; }
+/* v0.51: tribes.js 가 없을 때의 빈 자리 */
+var TRIBE_K = { on: 0 }, TRIBEV = [];
+function trDef() { return null; } function trTurn() { } function trMonth() { } function trThen() { }

@@ -18,6 +18,7 @@ function estUU(a, d, mult, ranged) {
   var td = terr(d.c, d.r);
   if (td === 'f' || td === 'h') x *= 0.85;
   if (d.status === 'confuse') x *= 1.25;
+  if (rlFace(a, d)) x *= REL_K.rage;
   return x;
 }
 function enemyUnitsNear(f, c, r, rad) {
@@ -733,7 +734,7 @@ function aiPhaseStepper(f) {
     if (stage === 0) { if (!AISCOPE) aiWorksTidy(f); list = facUnits(f); list.sort(function (a, b) { return a.id - b.id; }); i = 0; stage = 1; }      // v0.38(54): 쓰지 않는 진 · 망루를 먼저 걷는다
     if (stage === 1) { if (oneUnit()) return true; stage = 2; }
     if (stage === 2) {
-      aiItems(f); aiTies(f); aiTech(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구
+      aiItems(f); aiTies(f); aiTech(f); aiGrand(f);                            // v0.31 보물 · 의형제와 혼인 · 기술 연구
       aiDefense(f); aiHaul(f);                                       // aiHaul: v0.41(R4)
       aiOffense(f);                                                  // v0.43(99): 내정보다 먼저 — 전에는 내정이 행동력과 무장을 다 쓴 뒤에 물어서, 큰 세력일수록 나서지 못했다
       aiCaptives(f); aiPoach(f);

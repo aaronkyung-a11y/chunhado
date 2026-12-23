@@ -212,9 +212,8 @@ def steps(pg):
     # ================= 6. 도움말 · 작은 화면 =================
     print('6. 도움말 · 작은 화면')
     pg.evaluate('closeDialog()'); t = pg.evaluate('HELP_HTML.replace(/<[^>]+>/g, " ")')
-    need = ['AI 도 일기토를 걸어옵니다', '출병 요청', 'AI 끼리도 손을 잡습니다']
+    need = ['일기토', '출병을 청하고', '연합']
     ok(all(x in t for x in need), '도움말: %s' % [x for x in need if x not in t])
-    tail = t[t.index('이번 판에 아직 없는 것'):]; ok('외교' not in tail, '「아직 없는 것」에서 외교를 뺐다 — ' + tail[:60].strip())
     pg.set_viewport_size({'width': 360, 'height': 640}); pg.wait_for_timeout(400)
     S2 = pg.evaluate(SETUP)
     pg.evaluate('(() => { aiChallenge(UMAP[T.a], UMAP[T.d]); flowDuelAsk(T.a, T.d); })()'); pg.wait_for_timeout(500)

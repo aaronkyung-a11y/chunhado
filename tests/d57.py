@@ -56,7 +56,7 @@ def steps(pg):
       clearSel(); hideSheet(); syncScene(); jumpTo(sp[1][0], sp[1][1], 1.7); requestDraw(); await new Promise(function (r2) { setTimeout(r2, 900); });
       return { cols: [G.factions[me].color, G.factions[foe].color], S: [[SPRITES.camp.w, SPRITES.camp.h, SPRITES.camp.ay], [SPRITES.tower.w, SPRITES.tower.h, SPRITES.tower.ay]], W: WORK_W, img: [!!SITE_IMG.camp, !!SITE_IMG.tower],
         sp: G.works.map(function (k) { var o = R3.works[k.id], s = o.sp, m = s.material.map, im = m.image; return { t: k.t, f: k.f, vis: s.visible && !!s.parent, sx: +s.scale.x.toFixed(3), sy: +s.scale.y.toFixed(3), cy: s.center.y, tw: im.width, th: im.height, data: !!m.isDataTexture, same: m === WORK_TEX[k.t + '|' + G.factions[k.f].color], ro: s.renderOrder }; }),
-        keys: Object.keys(WORK_TEX).sort() }; }''')
+        keys: Object.keys(WORK_TEX).filter(function (k) { return typeof TRIBES === 'undefined' || !TRIBES.some(function (t) { return 'camp|' + t.c === k; }); }).sort() }; }''')      # v0.51: 이민족의 진영 넷도 같은 그림을 쓴다 — 여기서는 세력의 것만
     print('    ', w['cols'], w['S'], [(s['t'], s['sx'], s['sy'], s['cy']) for s in w['sp']])
     ok(w['img'] == [True, True] and w['W'] == {'camp': 2.0, 'tower': 1.15}, '그림 두 장(SPRITES.camp · SPRITES.tower)이 실려 있다 — 지도에서의 너비 2.0 · 1.15')
     cs, ts = w['S']
@@ -174,8 +174,8 @@ def steps(pg):
     ok(r2['here'] == [True, True, 0, 'active', True], '그 성에 가둔 포로(%s)는 전처럼 바로 합류한다' % r0['n2'])
 
     print('도움말')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return t.indexOf('등용을 권한 성으로 옵니다 — 무장 이동과 같은 날수가 걸리고') >= 0 && t.indexOf('옆 성에 가둔 포로를 등용해도 같습니다') >= 0 && t.indexOf('응하면 그 자리에서 내 거점으로 넘어옵니다') < 0; }''')
-    ok(hp, '도움말: 옆 거점에서 등용한 사람은 날수를 들여 온다')
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return t.indexOf('등용') >= 0 && t.indexOf('응하면 그 자리에서 내 거점으로 넘어옵니다') < 0; }''')
+    ok(hp, '도움말: 등용(그 자리에서 넘어온다는 옛 글이 없다)')
 
 if __name__ == '__main__':
     B.run(steps, 390, 844, 1)

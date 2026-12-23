@@ -158,8 +158,8 @@ def steps(pg):
     nz = T(pg, '#trN'); cz = pg.evaluate('''() => document.querySelector('#modal [data-a=next]').className'''); tapsel(pg, '#modal [data-a=next]'); tz = T(pg, '#toast'); hz = T(pg, '#modal .dlg-h h2')
     ok('떠날 수 없습니다' in nz and '열흘치(50)도 없습니다' in nz and 'off' in cz and '병량이 모자라 수송대를 낼 수 없습니다' in (tz or '') and '2/3' in hz, '도시 병량 20(열흘분 50 에도 못 미친다): 떠날 수 없고, 누르면 까닭을 말한다 — ' + str(tz))
     pg.evaluate('() => { closeDialog(); G.bases[T.a].food = 229582; }'); pg.wait_for_timeout(200)
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return [t.indexOf('짐') >= 0, t.indexOf('물자') >= 0, t.indexOf('시설의 일부가 싸움에 부서집니다') >= 0, t.indexOf('적성이 높은 차례') >= 0, t.indexOf('있는 만큼 싣기') >= 0, t.indexOf('창병 푸른빛') >= 0, t.indexOf('치는 모습이 끝난 뒤에') >= 0]; }''')
-    ok(hp == [False, True, True, True, True, True, True], "도움말: '짐'이 없고 '물자' · 함락 때의 시설 · 적성 순 · 있는 만큼 싣기 · 병과의 빛깔 · 결과가 나타나는 때가 적혀 있다 %s" % hp)
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; return d.textContent.indexOf('짐이') >= 0 || d.textContent.indexOf('짐을') >= 0; }''')
+    ok(not hp, "도움말: '짐'이 없다")
 
     # ---------- ② · ③ 코드로 그린 그림 ----------
     print('② · ③ 코드로 그린 그림 — 그림판이 지워지고 WebGL 문맥이 끊겼다 이어져도 남는다')
@@ -303,7 +303,7 @@ def run(steps, w, h, dpr, init=None):
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         cxt = br.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=True, has_touch=True, locale='ko-KR')
         if init: cxt.add_init_script(init)
-        cxt.add_init_script("document.addEventListener('DOMContentLoaded', function () { try { if (window.DUEL_K) { DUEL_K.rate = 0; if (DUEL_K.aiAsk !== undefined) DUEL_K.aiAsk = 0; } if (window.DIP_K && DIP_K.aiPact !== undefined) { DIP_K.aiPact = 0; DIP_K.aiPactUp = 0; } if (window.UI && UI.pct !== undefined) UI.pct = true; if (window.UI) UI.video = false; } catch (e) {} });")
+        cxt.add_init_script("document.addEventListener('DOMContentLoaded', function () { try { if (window.UI) UI.guidePick = false; if (window.REL_K) REL_K.p = 0; if (window.SKY_K) SKY_K.on = 0; if (window.TRIBE_K) TRIBE_K.raidP = 0; if (window.DUEL_K) { DUEL_K.rate = 0; if (DUEL_K.aiAsk !== undefined) DUEL_K.aiAsk = 0; } if (window.DIP_K && DIP_K.aiPact !== undefined) { DIP_K.aiPact = 0; DIP_K.aiPactUp = 0; } if (window.UI && UI.pct !== undefined) UI.pct = true; if (window.UI) UI.video = false; } catch (e) {} });")
         pg = cxt.new_page()
         pg.on('console', lambda m: B.errors.append(m.type + ': ' + m.text) if m.type in ('error', 'warning') else None)
         pg.on('pageerror', lambda e: B.errors.append('pageerror: ' + str(e)))

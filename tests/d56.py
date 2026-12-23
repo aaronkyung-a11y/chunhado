@@ -222,9 +222,9 @@ def steps(pg):
     pg.evaluate('''() => { showOfficer(offByName('관은병')); }'''); pg.wait_for_timeout(600); B.shot(pg, '56_guanyinping', 200); close_all(pg)
 
     print('도움말')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { cap: t.indexOf('임명의 한계(v0.39)') >= 0 && t.indexOf('태수 → 중랑장 · 별가') >= 0 && t.indexOf('왕 → 대장군 · 승상') >= 0 && t.indexOf('조정이 없으면 누구나 끝까지 임명합니다') >= 0,
-      troop: t.indexOf('0.39 에서 값을 올렸습니다') >= 0 && t.indexOf('소 50,000 · 중 70,000 · 대 100,000') >= 0 }; }''')
-    ok(hp['cap'] and hp['troop'], '도움말에 임명의 한계 · 새 한도 값이 적혀 있다 %s' % hp)
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { cap: t.indexOf('관직에 임명하면') >= 0,
+      troop: t.indexOf('성의 크기와 병영에 따라 한도') >= 0 }; }''')
+    ok(hp['cap'] and hp['troop'], '도움말에 임명 · 병력의 한도가 적혀 있다 %s' % hp)
 
 if __name__ == '__main__':
     B.run(steps, 390, 844, 1)

@@ -198,7 +198,7 @@ def steps(pg):
     # ---------- 5. 도움말 ----------
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal").textContent')              # v0.9.2: 도움말은 접힌 토막 — 보이는 글에는 제목만 있다
-    ok('군사(軍師)' in hp and '다른 세력의 무장' in hp and '미리 정해져 있습니다' in hp, '도움말: 군사 · 다른 세력의 무장 등용')
+    ok('군사(軍師)' in hp and '이웃 성의 무장' in hp, '도움말: 군사 · 다른 세력의 무장 등용')
     pg.evaluate('closeDialog()')
 B.run(steps, 412, 915, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'ERR_FILE_NOT_FOUND' not in e]

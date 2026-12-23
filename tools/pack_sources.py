@@ -4,7 +4,7 @@ import os, sys
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ver, out = sys.argv[1], sys.argv[2]
 FILES = '''README.md CHANGELOG.md
-src/index.html src/style.css src/data.js src/core.js src/ai.js src/ui3d.js src/fx.js src/voice.js src/duel.js src/ui_panels.js src/bios.js src/cine.js
+src/index.html src/style.css src/data.js src/core.js src/hist.js src/ai.js src/ui3d.js src/fx.js src/voice.js src/duel.js src/ui_panels.js src/bios.js src/cine.js
 build/patch_v04_ui3d.py build/patch_v04_panels.py build/v07/p1_core.py build/v07/p2_audio.py build/v07/p3_fx.py build/v07/p4_ui.py
 build/v071/p1_job.py build/v071/p2_job_ui.py build/v071/p3_trans.py build/v071/p4_edge.py build/v071/p5_zone.py build/v071/p5b_zone_ui.py build/v071/p5c_fac.py build/v071/p6_econ.py build/v071/p7_tactic.py build/v071/p7b_tactic_ui.py build/v071/p8_plots.py build/v071/p8b_plots_ui.py build/v071/p9_loyalty.py
 build/v081/p1_peace.py build/v081/p1b_peace_hook.py build/v081/p2_peace_ramp.py build/v081/p3_peace_ui.py build/v081/p4_status_core.py build/v081/p5_status_map.py build/v081/p6_status_ui.py build/v081/p7_touchup.py build/v081/p8_migrate.py
@@ -57,6 +57,12 @@ build/v042/_p.py build/v042/s0_ver.py build/v042/s1_duel.py build/v042/s2_warm.p
 build/v043/_p.py build/v043/s1_rival.py build/v043/s2_coal.py build/v043/s3_ui.py build/v043/apply.sh tests/v43.js tests/d61.py
 build/v044/_p.py build/v044/hist.js build/v044/histart.js build/v044/s1_hist.py build/v044/s2_ui.py build/v044/s3_chron.py build/v044/apply.sh tools/hist44_prompt.py tools/hist44_make.py art/hist44/prompts.json tests/v44.js tests/d62.py
 build/v045/_p.py build/v045/s1_map.py build/v045/s2_navy.py build/v045/s3_south.py build/v045/s4_ui.py build/v045/s5_3d.py build/v045/s6_sw.py build/v045/apply.sh build/v045/ships.json build/v045/dock.json build/v045/nav.json tools/map45.py tools/bake45.py tools/map45_tiles.py tools/navy45_make.py tools/por45_prompt.py tools/make_pack45.py art/navy45/prompts.json art/navy45/faces.tsv tests/v45.js tests/d63.py
+src/war.js build/v046/_p.py build/v046/war.js build/v046/s1_war.py build/v046/apply.sh tools/battle46_prompt.py tools/battle46_lut.py tools/battle46_make.sh art/battle46/prompts.json tests/v46.js tests/d64.py
+src/guide.js build/v047/_p.py build/v047/guide.js build/v047/s1_guide.py build/v047/apply.sh tests/d65.py
+src/chron.js build/v048/_p.py build/v048/chron.js build/v048/s1_chron.py build/v048/apply.sh tests/d66.py
+src/rel.js build/v049/_p.py build/v049/rel.js build/v049/histart.js build/v049/s1_rel.py build/v049/apply.sh tools/affair49_prompt.py tools/affair49_make.py art/affair49/prompts.json tests/v49.js tests/d67.py
+src/grand.js build/v050/_p.py build/v050/grand.js build/v050/histart.js build/v050/s1_grand.py build/v050/apply.sh tools/grand50_prompt.py tools/grand50_make.py art/grand50/prompts.json tests/v50.js tests/d68.py
+src/tribes.js build/v051/_p.py build/v051/tribes.js build/v051/histart.js build/v051/s1_tribe.py build/v051/apply.sh tools/tribe51_prompt.py tools/tribe51_make.py art/tribe51/prompts.json tests/v51.js tests/d69.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py
@@ -69,6 +75,7 @@ art/por3_ids.tsv art/spr3_jobs.tsv art/prompts-v0.4.txt
 art/por5_ids.tsv art/por5_scenes.tsv art/por5_scenes_f.tsv art/por5_scenes_pilot.tsv art/por5_focus.tsv art/prompts-v0.5.txt art/por5_progress.md
 art/por7_ids.tsv art/por7_scenes.tsv art/por7_focus.tsv art/por7_ab.tsv art/por7_submit.tsv art/prompts-v0.7.txt audio7/jobs.tsv
 art/por8_out/crops.tsv art/por93_ids.tsv art/por93_submit.tsv art/por93_faces_all.tsv art/por93_out/crops.tsv'''.split()
+NEXT = os.environ.get('NEXT', '').split(); FILES = [f for f in FILES if not any(n in f for n in NEXT)]      # v0.46: 아직 그 판에 없던 파일은 뺀다
 BAD = ('X-Amz-', 'Signature=', 'AWSAccessKeyId', 'Bearer ', 'cloudfront.net', 'api_key', 'secret')
 parts = ['삼국지 천하도 %s — 소스 묶음. 각 파일은 "=====8<===== 경로" 줄로 시작한다. 생성물(src/assets.js, mapdata.js, map3d.js, sprites.js, roster.js, sfxdata.js, voicedata.js)은 index.html 안에 들어 있다. 음악(bgm/*.mp3)과 아이콘(pwa/icons/)은 따로 올린 파일 그대로다. 이전 판의 그림 기록(art/manifest.tsv, spr_jobs.tsv, por2_jobs.tsv)은 dev/sources-v0.3.txt 에 있다.\n' % ver]
 for f in FILES:

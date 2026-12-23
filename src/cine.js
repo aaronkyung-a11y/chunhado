@@ -7,6 +7,7 @@
           틀 수 없으면 opt.alt(예전의 짧은 영상)를 대신 튼다. 파일은 처음 틀 때 받는다(서비스 워커가 그때 받아 둔다). */
 var CINE = { on: false, held: false, name: '', t: 0, fin: null, n: 0, snd: false, was: false };      // snd = 지금 소리 있는 영상이 돈다 · was = 마지막 영상이 소리를 냈다
 var CINE_K = { wait: 3500, waitLong: 6000, vol: 0.9, capMs: 4200 };      // v0.33: 돌기를 기다리는 시간(ms) — 짧은 영상 · 긴 영상, 영상 소리의 크기, 큰 글을 걷는 때
+function cineWait(name) { return /^war_/.test(name) ? WARF_K.wait : (cineLong(name) ? CINE_K.waitLong : CINE_K.wait); }      // v0.46: 싸움의 장면은 제때 돌지 않으면 곧 넘어간다
 function cineLong(name) { return /^(era_[0-9]+|end_[a-z]+|intro)$/.test(name); }
 function cineHush(v, ms) {                                    // 영상의 소리를 ms 동안 줄인다
   if (!v || v.muted) return;
@@ -68,9 +69,9 @@ function cinePlay(name, opt, done) {
   if (!box || !videoOk()) { if (done) done(true); return; }
   cineHide(); CINE.n = my;
   CINE.on = true; CINE.held = false; CINE.name = name; CINE.fin = fin;
-  box.innerHTML = '<video preload="auto" aria-hidden="true"></video><div class="cn-tx">' + (opt.cap ? '<b>' + opt.cap + '</b>' : '') + (opt.sub ? '<span>' + opt.sub + '</span>' : '') + '</div><button type="button" class="cn-skip">건너뛰기 ▸</button>';
+  box.innerHTML = '<video preload="auto" aria-hidden="true"></video><div class="cn-tx">' + (opt.cap ? '<b>' + opt.cap + '</b>' : '') + (opt.sub ? '<span>' + opt.sub + '</span>' : '') + '</div>' + (opt.war && opt.war.por ? '<div class="cn-por" style="--fc:' + opt.war.color + '"><img alt="" src="' + opt.war.por + '"><b>' + opt.war.n + '</b></div>' : '') + '<button type="button" class="cn-skip">건너뛰기 ▸</button>';
   var v = box.querySelector('video');
-  box.className = 'on';
+  box.className = opt.war ? 'on war' + (opt.war.tint ? ' tint' : '') : 'on'; if (opt.war && opt.war.filter) v.style.filter = opt.war.filter;      // v0.46
   v.addEventListener('playing', function () {
     if (called) return;
     if (!box.classList.contains('play')) {
@@ -84,8 +85,8 @@ function cinePlay(name, opt, done) {
   v.addEventListener('ended', function () { fin(false); });
   if (!opt.hold) v.addEventListener('timeupdate', function () { if (v.duration && isFinite(v.duration) && v.duration - v.currentTime <= CINE_FADE.lead) fin(false); });      // v0.19.1: 끝나기 조금 전부터 걷기 시작한다
   vidSet(v, name, fail, snd);
-  if (snd) { try { v.volume = CINE_K.vol; } catch (e1) { /* */ } }
-  CINE.t = setTimeout(function () { if (!box.classList.contains('play')) fail(); }, big ? CINE_K.waitLong : CINE_K.wait);      // 3.5초(긴 영상은 6초) 안에 돌지 않으면 건너뛴다
+  if (snd) { try { v.volume = opt.war ? WARF_K.vol : CINE_K.vol; } catch (e1) { /* */ } }
+  CINE.t = setTimeout(function () { if (!box.classList.contains('play')) fail(); }, cineWait(name));      // 3.5초(긴 영상은 6초) 안에 돌지 않으면 건너뛴다
   box.onclick = function () { if (!CINE.held) fin(true); };
   (function go() {
     try {

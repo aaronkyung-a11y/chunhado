@@ -478,7 +478,8 @@ if (!only || only === 'E') {
   // (0.31 을 만들다가: 규칙에 새로 쓴 '항복한 세력을 넘겨받는 함수'의 이름이 화면의 '시설의 수확을 적는 함수'와 같아서, 규칙 시험은 통과하는데 브라우저에서만 터졌다 — 화면 시험 d48 이 잡았다)
   const names = {};
   for (const f of fs.readdirSync(root).filter(x => /\.js$/.test(x)).sort()) {
-    fs.readFileSync(path.join(root, f), 'utf8').split('\n').forEach((l, i) => {
+    const tx = fs.readFileSync(path.join(root, f), 'utf8'), cut = tx.indexOf('가 없을 때의 빈 자리');      // v0.49: core.js 끝의 '빈 자리'(뒤에 오는 rel · grand · tribes 가 일부러 덮어쓴다)는 세지 않는다
+    (cut > 0 ? tx.slice(0, cut) : tx).split('\n').forEach((l, i) => {
       const m = /^(?:function|var) ([A-Za-z0-9_$]+)/.exec(l.length > 5000 ? l.slice(0, 200) : l);
       if (m) (names[m[1]] = names[m[1]] || []).push(f + ':' + (i + 1));
     });

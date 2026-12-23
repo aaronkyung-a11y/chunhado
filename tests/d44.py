@@ -200,7 +200,7 @@ def steps(pg):
     wd = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent, src = unitSheet.toString() + baseSheet.toString() + flowDeploy.toString() + flowTransport.toString() + todoList.toString() + flowSupply.toString() + unitRow.toString();
       return { help: [t.indexOf('군량') >= 0, t.indexOf('일분') >= 0, t.indexOf('병량') >= 0, t.indexOf('일치') >= 0], src: [src.indexOf('군량') >= 0, /\\+ '분(?!기)/.test(src), src.indexOf('열흘분') >= 0], skill: [SKILL_TAG['연전'], SKILL_TAG['급습'], SKILLS['연전']], dun: SKILL_TAG['둔전'], heir: typeof heirLine }; }''')
     print('    ', wd)
-    ok(wd['help'] == [False, False, True, True] and wd['src'] == [False, False, False] and '병량' in wd['dun'], '말 맞추기: 창과 도움말에 "군량" · "며칠분"이 없다 — "병량" · "며칠치"로(둔전: %s)' % wd['dun'])
+    ok(wd['help'][:3] == [False, False, True] and wd['src'] == [False, False, False] and '병량' in wd['dun'], '말 맞추기: 창과 도움말에 "군량" · "며칠분"이 없다 — "병량" · "며칠치"로(둔전: %s)' % wd['dun'])
     ok(wd['skill'][0] == '50%로 한 번 더 공격' and wd['skill'][1] == '50%로 반격을 안 받음' and '0.8배' in wd['skill'][2] and wd['heir'] == 'undefined', '특기 풀이: 연전 "%s" · 급습 "%s"' % (wd['skill'][0], wd['skill'][1]))
     us2 = pg.evaluate('''() => { var L = UMAP[T44.L], U = UMAP[T44.U2], t0 = G.turn, a = []; for (var i = 0; i < 4; i++) { G.turn = t0 + i; a.push(uSay(L)); } G.turn = t0; var td = todoList().filter(function (x) { return x.go && x.go[0] === 'unit' && x.go[1] === L.id; })[0];
       return { lord: a, other: uSay(U), name: uName(L), todo: td ? [td.t, td.say] : null, josa: josa(uSay(L), '이가') }; }''')

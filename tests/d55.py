@@ -160,8 +160,8 @@ def steps(pg):
     ok(e3['tw'] == len(e3['works']), '지도에 그려진 진 · 망루의 수가 판의 것과 같다(%d)' % e3['tw'])
 
     print('도움말')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { up: t.indexOf('레벨 올리기는 어느 시설이나 Lv2 금 400 · Lv3 금 800') >= 0 && t.indexOf('0.39 에서 전으로 되돌렸습니다') >= 0, war: t.indexOf('다른 세력도 진과 망루를 씁니다') >= 0 && t.indexOf('내 군단은 진 · 망루를 짓지 않습니다') >= 0, ver: GAME_VERSION }; }''')
-    ok(hp['up'] and hp['war'], '도움말에 새 값 · 조건과 "다른 세력도 진과 망루를 씁니다"가 적혀 있다 %s' % hp)
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { up: t.indexOf('레벨을 올립니다') >= 0, war: t.indexOf('진과 망루') >= 0, ver: GAME_VERSION }; }''')
+    ok(hp['up'] and hp['war'], '도움말에 레벨 올리기와 진 · 망루가 적혀 있다 %s' % hp)
     for wv in (360, 412):
         pg.set_viewport_size({'width': wv, 'height': 800}); pg.wait_for_timeout(250); close_all(pg)
         pg.evaluate('() => { X.os.forEach(function (o) { o.pol = 40; }); flowFacility(X.A, X.fm); }'); pg.wait_for_function('() => !!MODAL', timeout=8000); pg.wait_for_timeout(300)

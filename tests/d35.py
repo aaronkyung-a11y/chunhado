@@ -216,7 +216,7 @@ def steps(pg):
     # ---------- 도움말 ----------
     pg.evaluate('''() => { clearSel(); if (typeof showHelp === 'function') showHelp(); }'''); pg.wait_for_timeout(400)
     hp = pg.evaluate('''() => MODAL ? document.querySelector('#modal .dlg').textContent : ""''')
-    ok(all(k in hp for k in ('관문과 능선', '성의 내구', '수송을 마친 뒤', '한 사람에게 한 달에 한 번')) and '짐을 내린 뒤' not in hp, '도움말: 관문과 능선 · 성의 내구 · 등용 · 수송을 마친 뒤')
+    ok(all(k in hp for k in ('능선', '관문', '내구', '한 달에 한 번')) and '짐을 내린 뒤' not in hp, '도움말: 관문과 능선 · 성의 내구 · 등용')
     print('console errors:', [e for e in B.errors if 'ReadPixels' not in e and 'ERR_FILE_NOT_FOUND' not in e][:6])
     ok(not [e for e in B.errors if e.startswith('pageerror')], '화면 오류 없음')
 B.run(steps, 393, 852, 2)

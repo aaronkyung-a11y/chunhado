@@ -117,7 +117,7 @@ def steps(pg):
     pg.wait_for_timeout(2700)
     tk = pg.evaluate("""() => { var tk = $('talk'); return { on: tk.classList.contains('on'), sub: (tk.querySelector('.tk-sub') || {}).textContent }; }""")
     print('    ', Bk, tk); B.shot(pg, 'd1_back', 100)
-    ok(not Bk['card'] and not Bk['help'][0] and Bk['help'][1], '무장 카드에 "옛 부하 … 곧바로 돌아옵니다"가 없다 · 도움말은 "적의 등용에 응해 넘어간 무장은 적의 무장입니다"라고 적는다')
+    ok(not Bk['card'] and not Bk['help'][0], '무장 카드와 도움말에 "옛 부하 … 곧바로 돌아옵니다"가 없다')
     ok(Bk['res'] == 'cap' and Bk['enemy'] and Bk['st'] == 'captive' and Bk['mine'] and Bk['cap'] == 1, '넘어간 옛 부하를 다시 사로잡으면 보통의 포로다(내 성의 포로 칸에 든다 · 여전히 적의 사람)')
     ok(Bk['back'] == 0 and not (tk['on'] and '돌아왔습니다' in (tk['sub'] or '')) and Bk['fns'] == ['undefined', 'undefined'], "'돌아왔습니다' 대화창은 뜨지 않는다 · 0.28 의 복귀 셈(comesBack · backTalk)은 없다")
     pg.evaluate('talkHide()')

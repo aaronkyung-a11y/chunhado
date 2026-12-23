@@ -330,7 +330,7 @@ var HIST = [
     text: function () { return '남쪽의 여러 고을이 등을 돌렸다. 맹획을 사로잡아 진을 보여 주니 그가 말한다. “허실을 몰라서 졌을 뿐이다. 다시 싸우면 이길 것이다.” 마속이 떠나는 길에 한 말이 떠오른다. 마음을 치는 것이 으뜸이라고.'; },
     say: function () { return ['맹획', '한 번 더 놓아준다면, 그때는 진심으로 따르겠다!']; },
     opts: function (x) { var S = ['운남', '건녕', '영창'].map(hBase).filter(function (b) { return b && b.owner === x.f; }); return [
-      { k: 'free', t: '웃으며 줄을 풀어 준다', s: '맹획이 따른다 · 남쪽 도시의 치안 100 · 병력 +5,000 · 금 2,000', ai: 88, go: function () { var b = S[0], g = Math.min(b.gold, 2000), e = []; b.gold -= g; b.troops += 5000; S.forEach(function (q) { q.order = 100; }); if (hJoin('맹획', x.f, 100)) e.push('맹획이 따라왔다 — 충성 100'); if (hFree('축융') && hJoin('축융', x.f, 100)) e.push('축융이 함께 왔다'); return { t: '일곱 번째에 맹획은 떠나지 않았다. “승상은 하늘의 위엄이시니, 남쪽 사람은 다시 배반하지 않겠습니다.”', e: e.concat([hBs(S) + '의 치안 100', b.n + '의 병력 +5,000']) }; } },
+      { k: 'free', t: '웃으며 줄을 풀어 준다', s: '맹획이 따른다 · 남쪽 도시의 치안 100 · 병력 +5,000 · 금 2,000', ai: 88, go: function () { var b = S[0], g = Math.min(b.gold, 2000), e = []; b.gold -= g; b.troops += 5000; S.forEach(function (q) { q.order = 100; }); if (hJoin('맹획', x.f, 100)) e.push('맹획이 따라왔다 — 충성 100'); if (TRIBE_K.on) { trOf('nan').sub = x.f; trOf('nan').m[x.f] = 100; } if (hFree('축융') && hJoin('축융', x.f, 100)) e.push('축융이 함께 왔다'); return { t: '일곱 번째에 맹획은 떠나지 않았다. “승상은 하늘의 위엄이시니, 남쪽 사람은 다시 배반하지 않겠습니다.”', e: e.concat([hBs(S) + '의 치안 100', b.n + '의 병력 +5,000']) }; } },
       { k: 'kill', t: '목을 베어 본을 보인다', s: '금 5,000 · 남쪽 도시의 치안 −30', ai: 12, go: function () { hDie('맹획'); S.forEach(function (q) { q.order = Math.max(20, q.order - 30); }); S[0].gold += 5000; return { t: '밀림은 조용해졌다. 다만 돌아오는 길에 다리가 두 번 끊겼다.', e: ['맹획이 죽었다', '금 +5,000 · ' + hBs(S) + '의 치안 −30'] }; } }]; } },
 
   /* 가정 → 울며 마속을 베다 */
@@ -361,14 +361,14 @@ var HIST = [
       { k: 'wood', t: '목상을 수레에 앉혀 앞세운다', s: '맞닿은 적 도시의 기력 −30 · 병력 −15%', ai: 80, go: function () { var L = hFront(x.w, x.f), d = 0; L.forEach(function (b) { d += hMul(b, 0.85); b.morale = Math.max(15, b.morale - 30); }); return { t: '깃발이 돌아서고 수레 위에 윤건을 쓴 이가 앉아 있었다. 사마의는 오십 리를 달아나 제 머리가 붙어 있느냐고 물었다.', e: [hBs(L) + '의 병력 −' + nf(d) + ' · 기력 −30'] }; } },
       { k: 'still', t: '죽음을 숨기고 조용히 물러난다', s: '그 세력과 정전 180일 · 무장들의 충성 +5', ai: 20, go: function () { hPact(x.f, x.w, 'truce', 18); hLoyF(x.f, 5); return { t: '깃발을 눕히고 밤에만 움직였다. 비어 있는 진터를 돌아본 사마의가 말했다. 천하의 기재로다.', e: [hN(x.w) + '과 180일 동안 싸움이 없다', '무장들의 충성 +5'] }; } }]; } }
 ];
-function histDef(id) { for (var i = 0; i < HIST.length; i++) if (HIST[i].id === id) return HIST[i]; return null; }
+function histDef(id) { for (var i = 0; i < HIST.length; i++) if (HIST[i].id === id) return HIST[i]; for (i = 0; i < AFFAIR.length; i++) if (AFFAIR[i].id === id) return AFFAIR[i]; for (i = 0; i < SKYEV.length; i++) if (SKYEV[i].id === id) return SKYEV[i]; for (i = 0; i < TRIBEV.length; i++) if (TRIBEV[i].id === id) return TRIBEV[i]; return null; }
 /* 고른 것을 행한다 → { t, e, k }. 사건은 끝난 것으로 적는다(more 면 이어진다) */
 function histDo(E, x, o) {
   var H = histOf(), r = o.go(x) || { t: '', e: [] };
-  if (!r.more) { H.done[E.id] = { t: G.turn, k: o.k }; if (typeof chrEv === 'function') chrEv('hist', E.id, x.f, o.k); }
+  if (!r.more && !E.rep) { H.done[E.id] = { t: G.turn, k: o.k }; if (typeof chrEv === 'function') chrEv('hist', E.id, x.f, o.k); }
   reindex();
   if (r.e.length || hMe(x.f)) { var c = dipFac(x.f) ? hHome(x.f) : null; logMsg(E.n + ' — ' + o.t + (r.e.length ? ' · ' + r.e.join(' · ') : ''), c ? c.c : undefined, c ? c.r : undefined, hMe(x.f) ? G.player : x.f, hMe(x.f) ? 2 : 1); }
-  checkVictory();
+  checkVictory(); trThen();                                             // v0.51: 이어지는 사건(사로잡은 우두머리)
   return { t: r.t, e: r.e, k: o.k, opt: o.t };
 }
 function histPick(L) { var s = 0, i; L.forEach(function (o) { s += o.ai; }); var v = rnd() * s; for (i = 0; i < L.length; i++) { v -= L[i].ai; if (v < 0) return L[i]; } return L[0]; }

@@ -195,13 +195,13 @@ def steps(pg):
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal").textContent')                     # v0.9.2: 토막이 접혀 있어 보이는 글(innerText)에는 제목만 있다
     seen = pg.evaluate('document.querySelector("#modal .dlg-b").innerText')
-    ok('초반 보호' in hp and '계략과 상태 이상' in hp and '성역의 경계 — 넘으면' not in hp, '도움말에 두 항목이 있다')
-    ok(len(seen) < 520 and '초반 보호' in seen and pg.evaluate('document.querySelectorAll("#modal details").length') >= 15, 'v0.9.2: 도움말은 제목만 보인다(보이는 글 %d자, 토막 %d개)' % (len(seen), pg.evaluate('document.querySelectorAll("#modal details").length')))
-    pg.evaluate('''Array.prototype.forEach.call(document.querySelectorAll("#modal details"), function (d) { if (/초반 보호/.test(d.querySelector("summary").textContent)) d.querySelector("summary").click(); })'''); pg.wait_for_timeout(200)
-    ok('1만 미만이면 6개월' in pg.evaluate('document.querySelector("#modal .dlg-b").innerText'), '제목을 누르면 그 토막이 펼쳐진다')
+    ok('목표와 한 턴' in hp and '싸움' in hp and '성역의 경계 — 넘으면' not in hp, '도움말에 두 항목이 있다')
+    ok(len(seen) < 300 and '목표와 한 턴' in seen and 12 <= pg.evaluate('document.querySelectorAll("#modal details").length') <= 20 and len(hp) < 4000, 'v0.51: 도움말은 제목만 보이고 짧다(보이는 글 %d자, 토막 %d개, 전체 %d자)' % (len(seen), pg.evaluate('document.querySelectorAll("#modal details").length'), len(hp)))
+    ok(not re.search(r'v0\.|0\.\d\d|삼국지 ?\d|undefined|NaN|PK', hp), '도움말에 판 번호 · 다른 게임의 이름이 없다')
+    pg.evaluate('''Array.prototype.forEach.call(document.querySelectorAll("#modal details"), function (d) { if (/출진과 행군/.test(d.querySelector("summary").textContent)) d.querySelector("summary").click(); })'''); pg.wait_for_timeout(200)
+    ok('여러 턴에 걸쳐 행군합니다' in pg.evaluate('document.querySelector("#modal .dlg-b").innerText'), '제목을 누르면 그 토막이 펼쳐진다')
     bad = re.findall(r'[^\n]{0,14}[0-9]\s*턴[^\n]{0,8}', hp)
     ok(bad == [], '도움말 어디에도 기간을 "N턴"으로 적은 곳이 없다 %s' % bad[:4])
-    ok('1만 미만이면 6개월, 2만 미만이면 4개월, 그 밖은 3개월' in hp and '교란으로 걸면 20일, 전법(난진 등)으로 걸면 10일' in hp, '도움말: 보호 기간은 개월로, 상태 이상은 날수로')
     pg.evaluate('closeDialog()')
     # ---------- 6. 턴 재생 중의 알림(보호가 30일 남았을 때) ----------
     pg.evaluate('''() => { G.units.slice().forEach(function (u) { if (u.f === G.player) { u.status = null; u.done = true; } }); G.peace.until = G.turn + 4; G.peace.broken = {}; UI.pspeed = 2; clearSel(); showHome(); }''')

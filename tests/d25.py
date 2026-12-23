@@ -170,7 +170,7 @@ def steps(pg):
     print('8. 도움말')
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     t = pg.evaluate('document.querySelector("#modal").textContent')
-    ok('음성' in t and '중국어' in t and '맹장' in t and '여장' in t, '도움말에 음성 풀이가 있다')
+    ok('음성' in t, '도움말에 음성이 있다')
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]

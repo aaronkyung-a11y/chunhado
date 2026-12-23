@@ -265,7 +265,7 @@ function offStatus(o) {
   if (o.st === 'travel') return (o.dest >= 0 && G.bases[o.dest] ? euro(G.bases[o.dest].n) + ' ' : '') + '이동 중 (' + days(o.eta) + ')';      // v0.20: 가는 곳을 적는다
   if (o.unit !== null) return '출진 중';
   var j = jobOf(o);
-  if (j) return '<b class="job">' + (j.tech ? j.tech.n + ' 연구 중' : FAC[j.fac.t].name + (j.up ? ' 증축 중' : ' 건설 중')) + '</b> (' + days(j.left) + ')';      // 끝날 때까지 다른 일을 못 한다 · v0.36: 연구 · 증축
+  if (j) return '<b class="job">' + (j.tech ? j.tech.n + ' 연구 중' : j.gp ? j.gp.n + ' 공사 중' : j.tr ? j.tr.n + ' 토벌 중' : FAC[j.fac.t].name + (j.up ? ' 증축 중' : ' 건설 중')) + '</b> (' + days(j.left) + ')';      // 끝날 때까지 다른 일을 못 한다 · v0.36: 연구 · 증축
   return o.acted ? '행동 완료' : '대기';
 }
 /* v0.41(81 · 82) 특기를 도장처럼: 부대의 모든 무장의 특기를 한 줄에 늘어놓는다(누구 것인지는 적지 않는다). 들에서는 듣지 않는 것(금 · 병량 수입 따위)은 흐리게. 누르면 풀이 */
@@ -288,7 +288,7 @@ function teamCells(x, brief) {      // brief: 공격 · 방어만(출진 창 ②
   if (ap) h += '<span>' + (afloat(x) ? '수군 ' : '적성 ') + '<b>' + uApt(x) + '</b>' + (more && APT_RANK[uApt(x)] > APT_RANK[uApt(solo)] ? '<em>▲</em>' : '') + '</span>';
   return h;
 }
-function teamLine(x, tail, brief) { return '<div class="tml">' + teamCells(x, brief) + (tail || '') + '</div>' + (brief ? '' : skIcons(uMembers(x))); }
+function teamLine(x, tail, brief) { return '<div class="tml">' + teamCells(x, brief) + (tail || '') + '</div>' + (brief ? '' : skIcons(uMembers(x)) + rlTeam(x)); }
 function offRow(o, opt) {
   opt = opt || {};
   return '<button class="row' + (opt.sel ? ' sel' : '') + (opt.dim ? ' dim' : '') + '" type="button" data-a="' + (opt.a || 'off') + '" data-v="' + o.id + '">' + porTag(o) +
@@ -386,7 +386,7 @@ function officerBody(o) {
     '<div class="stats">' + lifeCell(o) + '<div><span>소재</span><b>' + where + '</b></div>' + (o.f >= 0 ? '<div><span>충성</span><b>' + (isLord(o) ? '군주' : o.loy + (bondOf(o) ? ' <em class="bond">' + bondOf(o) + '</em>' : '')) + '</b></div><div><span>지휘</span><b>' + fmt(cmdCap(o)) + '</b></div><div><span>공적</span><b>' + fmt(o.merit) + '</b></div><div><span>' + (isLord(o) ? '작위' : '관직') + '</span><b>' + (isLord(o) ? titleOf(o.f) : rankName(o)) + '</b></div>' : '') + '</div>' +
     ((o.f >= 0 && (o.st === 'active' || o.st === 'travel') && !isLord(o)) ? rankNoteHtml(o) : '') +
     (un ? '<p class="note ocu">' + (uLeader(un) === o ? '주장' : '부장') + ' — ' + uTypeName(un) + ' <b>' + fmt(un.troops) + '</b>명 · 기력 ' + un.morale + (APT_IDX[un.type] !== undefined ? ' · 부대 적성 ' + uApt(un) : '') + '</p>' : '') +
-    itemNote(o) + tieNote(o) + famNote(o) + heirNote(o) +
+    itemNote(o) + tieNote(o) + rlNote(o) + famNote(o) + heirNote(o) +
     (servedF(o).length ? '<p class="note">섬겼던 세력 — ' + servedTxt(o) + '</p>' : '');
 }
 /* v0.23: 나이(세는나이) · 태어난 해. 사서에 없어 어림한 해에는 '추정'을 붙인다. 세상을 떠난 사람은 생몰년 */
@@ -424,7 +424,8 @@ function showOfficer(o) {
       adv: function () { var r = setAdvisor(G.player, o.id); if (!r.ok) return toast(r.msg); sfx('ui'); talk(o, sayLine(o, 'advisor'), josa(o.n, '을를') + ' 군사로 삼았습니다 (지력 ' + o.int + ')'); refreshDialog(); refreshSheet(); },
       heir: function () { var r = cmdHeir(o.id); if (!r.ok) return toast(r.msg); sfx('ui'); saveGame(); toast(r.off ? josa(o.n, '을를') + ' 후계에서 풀었습니다' : josa(o.n, '을를') + ' 후계로 세웠습니다'); refreshDialog(); refreshSheet(); },
       heirs: function () { showHeir(); },
-      igive: function () { flowItemGive(o); }, itake: function () { flowItemTake(o); }, tie: function () { flowTie(o); }      // v0.31
+      igive: function () { flowItemGive(o); }, itake: function () { flowItemTake(o); }, tie: function () { flowTie(o); },      // v0.31
+      rlo: function (el) { showOfficer(off(+el.getAttribute('data-v'))); }                                                      // v0.49
     }
   }, true);                                              // 목록 같은 창 위에서 열었으면 ×로 그 창에 돌아간다
 }
@@ -439,6 +440,21 @@ function itemNote(o) {
   var L = itemsOf(o); if (!L.length) return '';
   return '<p class="note itn"><b>보물</b> ' + L.map(function (it) { return '<span class="itc">' + itemPic(it, 'sm') + it.n + ' <small>' + itemFx(it) + '</small></span>'; }).join('') + '</p>';
 }
+/* v0.49(101 c) 벗과 원수: 무장 창의 한 줄 · 부대의 한 줄 · 고르는 줄의 표 */
+function rlNote(o) {
+  var L = rlNear(o), F = L.filter(function (q) { return q.v > 0; }).slice(0, 6), E = L.filter(function (q) { return q.v < 0; }).reverse().slice(0, 6); if (!L.length) return '';
+  function one(q) { return '<button class="rlb" type="button" data-a="rlo" data-v="' + q.o.id + '">' + q.o.n + (q.o.f >= 0 && q.o.f !== o.f ? ' <small>' + facName(q.o.f) + '</small>' : '') + '</button>'; }
+  return '<p class="note rln">' + (F.length ? '<span><b class="rl g">벗</b>' + F.map(one).join('') + '</span>' : '') + (E.length ? '<span><b class="rl b">원수</b>' + E.map(one).join('') + '</span>' : '') + '</p>';
+}
+function rlTeam(x) {
+  if (!x.off || x.off.length < 2) return ''; var L = off(x.off[0]), f = [], e = [], i, j, h = '';
+  for (i = 1; i < x.off.length; i++) { var p = off(x.off[i]), k = rlKind(L, p); if (k === '벗') f.push(p.n); else if (k === '원수') e.push(josa(L.n, '과와') + ' ' + p.n); }
+  if (x.off.length > 2 && rlKind(off(x.off[1]), off(x.off[2])) === '원수') e.push(josa(off(x.off[1]).n, '과와') + ' ' + off(x.off[2]).n);
+  if (f.length) h += '<span class="good">벗 ' + f.join(' · ') + ' — 공격 · 방어 ' + pctTxt(REL_K.pair) + '</span>';
+  if (e.length) h += '<span class="bad">' + e[0] + ', 원수 사이 — 공격 · 방어 ' + pctTxt(REL_K.rift) + '</span>';
+  return h ? '<div class="rlt">' + h + '</div>' : '';
+}
+function rlTag(a, b) { var k = a && b && a !== b ? rlKind(a, b) : ''; return k ? '<b class="rl ' + (k === '벗' ? 'g' : 'b') + '">' + k + '</b> ' : ''; }
 function tieNote(o) {
   var L = tiesOfOff(o); if (!L.length) return '';
   function one(t) { return (t.o ? t.o.n : '?') + (t.o && t.o.st === 'dead' ? '(고인)' : '') + ' <small>' + t.y + '년</small>'; }
@@ -915,10 +931,10 @@ function showHist(A, r, then) {
   HISTV = { id: E.id, A: A, r: r, then: then || null };
   porReady(url, re ? 0 : 1600, function (okv) {
     if (!HISTV || HISTV.id !== E.id) return;
-    var h = '<div class="hs-in' + (r ? ' res' : opts.length > 3 ? ' many' : '') + '"><div class="hs-pic' + (url ? '' : ' none') + '">' + (url ? '<i style="background-image:url(' + url + ')"></i>' : '') + '<span class="hs-han">' + E.h + '</span></div>' +
+    var h = '<div class="hs-in' + (r ? ' res' : opts.length > 3 ? ' many' : '') + '"><div class="hs-pic' + (url ? '' : ' none') + '">' + (url ? '<i style="background-image:url(' + url + ')"></i>' : '') + (E.por ? '<div class="hs-two">' + E.por(x).map(function (p) { return '<span>' + porTag(p, 'lg') + '<em>' + p.n + '</em></span>'; }).join('') + '</div>' : '') + '<span class="hs-han">' + E.h + '</span></div>' +
       '<div class="hs-date">' + dateStr() + '</div><h2>' + E.n + '</h2>';
     if (!r) {
-      h += '<p class="hs-t">' + E.text(x) + '</p>' + (so ? '<div class="hs-say">' + porTag(so, 'sm') + '<div><b>' + so.n + '</b><q>' + s[1] + '</q></div></div>' : '') +
+      h += '<p class="hs-t">' + E.text(x) + '</p>' + (so ? '<div class="hs-say">' + (E.por ? '' : porTag(so, 'sm')) + '<div><b>' + so.n + '</b><q>' + s[1] + '</q></div></div>' : '') +
         '<div class="hs-opts">' + opts.map(function (o) { return '<button type="button" data-k="' + o.k + '"><b>' + o.t + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</button>'; }).join('') + '</div>' +
         '<button class="hs-later" type="button" data-later="1">나중에 정하기</button>';
     } else {
@@ -940,7 +956,7 @@ function histTap(e) {
   var k = b.getAttribute('data-k'); if (!k) return;
   var A = X.A, r = histAnswer(k); if (!r.ok) { hideHist(); toast(r.msg); return; }
   if (typeof reindexScene === 'function') reindexScene();
-  showHist(A, r, function () { refreshHud(); refreshSheet(); afterAction(); requestDraw(); askSoon(400); });
+  showHist(A, r, function () { refreshHud(); refreshSheet(); afterAction(); requestDraw(); if (histAsk() && histAsk().E.chain) { setTimeout(flowHist, 60); return; } askSoon(400); });
 }
 function flowHist() { var A = histAsk(); if (!A) { toast('이미 지나간 일입니다'); refreshSheet(); return; } showHist(A, null, null); }
 /* 재생을 건너뛴 턴: 내 사람의 죽음은 열흘이 끝난 뒤 하나씩 보여 준다(v0.43: 나와 얽힌 연합도) */
@@ -1368,7 +1384,7 @@ function homeSheet() {
       advgo: function () { var t = advTop(st.todo); if (t && t.go) goTodo(t.go); },
       advnext: function () { UI.cSkip = (UI.cSkip || 0) + 1; sfx('ui'); refreshSheet(); },
       corps: function (el) { showCorps(+el.getAttribute('data-v')); },
-      corpsnew: function () { showCorpsNew(); },
+      corpsnew: function () { showCorpsNew(); }, gdgo: function () { guideGo(); }, gdx: function () { guideStop(); },      // v0.47
       peace: function () { showPeaceInfo(); }
     },
     render: function () {
@@ -1386,7 +1402,8 @@ function homeSheet() {
         '<button class="x fold" data-a="fold" type="button" aria-label="' + (HOME.open ? 'STATUS 창 접기' : 'STATUS 창 펼치기') + '">' + (HOME.open ? '▾' : '▴') + '</button></div>';
       if (!HOME.open) return h;
       var top = advTop(st.todo);
-      h += '<div class="sh-body"><div class="hm-advp' + (A ? '' : ' none') + '">' + (A ? '<button class="hm-say" type="button" data-a="advgo"' + (top && top.go ? '' : ' disabled') + '>' + porTag(A, 'md') + '<span class="tx"><i>군사 <b>' + A.n + '</b>' + (top && top.cns && top.n > 1 ? ' <em class="cnt2">' + (top.i + 1) + '/' + top.n + '</em>' : '') + '</i><span>' + (top ? top.say : '…') + '</span></span></button>'
+      var gdH = guideCard();                                         // v0.47: 첫걸음을 떼는 동안에는 군사의 조언 자리에 지금 할 걸음이 선다
+      h += '<div class="sh-body">' + gdH + '<div class="hm-advp' + (A ? '' : ' none') + (gdH ? ' gdhide' : '') + '">' + (A ? '<button class="hm-say" type="button" data-a="advgo"' + (top && top.go ? '' : ' disabled') + '>' + porTag(A, 'md') + '<span class="tx"><i>군사 <b>' + A.n + '</b>' + (top && top.cns && top.n > 1 ? ' <em class="cnt2">' + (top.i + 1) + '/' + top.n + '</em>' : '') + '</i><span>' + (top ? top.say : '…') + '</span></span></button>'
           : '<div class="hm-say"><i class="por md none"></i><span class="tx"><i>군사</i><span class="bad">군사가 없습니다. 임명하면 조언을 듣습니다.</span></span></div>') +
         '<div class="hm-advb">' + (A && top && top.cns && top.n > 1 ? '<button class="btn hm-nx" type="button" data-a="advnext">다른 조언</button>' : '') + '<button class="btn' + (A ? '' : ' pri') + ' hm-adv" type="button" data-a="adv">' + (A ? '바꾸기' : '임명') + '</button></div></div>' +
         corpsStrip() +
@@ -1496,6 +1513,7 @@ function onTap(c, r) {
     if (pl.plot.fac) flowFacility(pl.base, pl.i); else flowDevelop(pl.base, pl.i);
     return;
   }
+  var tb = tribeAt(c, r); if (tb && !su) { flowTribe(tb.id); return; }      // v0.51
   if (su || UI.sel) { clearSel(); return; }
   var tt = terr(c, r);
   if (wet(c, r)) return toast(waterName(K(c, r)) + (isRoad(c, r) ? ' (나루)' : '') + ' — ' + TERRAIN_DESC.w, 2600);      // v0.45
@@ -1679,7 +1697,7 @@ function terrNote(a, d) {
   if (!ms.length && !cs.length) return '';
   for (i = 0; i < ms.length; i++) x *= ms[i].m;
   for (i = 0; i < cs.length; i++) y *= cs[i].m;
-  var h = '<p class="note tnote"><b>지형</b> ';
+  var rlx = ms.concat(cs).some(function (m) { return m.rl; }), h = '<p class="note tnote"><b>' + (rlx ? (ms.concat(cs).every(function (m) { return m.rl; }) ? '사이' : '지형 · 사이') : '지형') + '</b> ';
   if (ms.length) h += ms.map(function (m) { return m.k + ' <em class="' + (m.m >= 1 ? 'good' : 'bad') + '">' + pctTxt(m.m) + '</em>'; }).join(' · ') + (ms.length > 1 ? ' → 내 피해 <em class="' + (x >= 1 ? 'good' : 'bad') + '">' + pctTxt(x) + '</em>' : '');
   else h += '내 피해는 그대로';
   if (cs.length) h += '<br>반격 ' + cs.map(function (m) { return m.k + ' <em class="' + (m.m <= 1 ? 'good' : 'bad') + '">' + pctTxt(m.m) + '</em>'; }).join(' · ') + (cs.length > 1 ? ' → <em class="' + (y <= 1 ? 'good' : 'bad') + '">' + pctTxt(y) + '</em>' : '');
@@ -1893,6 +1911,7 @@ function doAct(a) {
   if (!u || !t || UI.busy) return;
   var name = uName(u), res, pa = a.kind === 'ploy' ? (a.adv || null) : null, paRole = pa ? (pa.adv === uLeader(u) ? '주장' : '부장') : '';
   var an = uName(u), dn = t.u ? uName(t.u) : '';
+  DEADQ = []; DEADL = [];                                           // v0.46
   DUEL_DEFER = a.kind !== 'ploy';                                  // 내가 직접 건 싸움에서 벌어진 일기토는 여기서 끝내지 않고 화면에서 수를 고른다(v0.13)
   try {
     if (a.kind === 'attack') res = unitAttack(u, t);
@@ -1933,7 +1952,7 @@ function doAct(a) {
   }
   var miss = pa ? advAfter(pa, !!res.success) : '';
   keepAct(res, true);                                              // v0.22: 연출이 끝날 때까지 얽힌 부대 · 거점의 그림을 지금 모습 그대로 둔다
-  battleBgm(!!(res && res.tbase >= 0) || !!(t && t.b));             // v0.33(10): 성을 치면 공성곡
+  battleBgm(!!(res && res.tbase >= 0) || !!(t && t.b)); warPre();             // v0.33(10): 성을 치면 공성곡
   var msg = resultMsg(name, res), fellB = res.fell && t.kind === 'base' ? t.b : null;
   if (res.brokePeace !== undefined) msg += ' — ' + facName(res.brokePeace) + '군과의 보호가 풀림';
   UI.busy = true; UI.rc = null; UI.atk = null; UI.target = null;
@@ -1944,12 +1963,15 @@ function doAct(a) {
       duelThen(function () {
         UI.busy = false;
         if (res.duelS && res.duel) msg += duelTxt(res.duel) + (res.duelS.done && (res.killed || res.selfDead) ? ' · 궤멸!' : '');
+        var wdL = DEADL, W0 = fellB && res.tf >= 0 ? warOfFall({ b: fellB.id, by: u.f, old: res.tf, ut: u.type, uo: u.off[0] }) : warOfDead(wdL, res.ploy === '화계' || res.tac === '화선'); DEADL = [];
+        warShow(W0, function () {                                        // v0.46: 큰 싸움이면 장면을 보여 준 뒤에
         if (fellB) fxFall(fellB, fellB.kind === 'gate' ? '점령' : '함락');
         if (miss) talk(pa.adv, miss, msg, 3600, paRole); else toast(msg, 3200);
         clearSel();
         if (fellB && fellB.owner === G.player) selectBase(fellB);
         back();
         afterAction();
+        });
       });
     }, function () { resultFx(res); });
   });
@@ -2199,7 +2221,7 @@ function baseSheet(b0, tab0) {
     draft: function () { flowDraft(B()); }, patrol: function () { flowPatrol(B()); }, train: function () { flowTrain(B()); },
     produce: function () { flowProduce(B()); }, trade: function () { flowTrade(B()); }, deploy: function () { flowDeploy(B()); },
     trans: function () { flowTransport(B()); }, search: function () { flowSearch(B()); }, recruit: function () { flowRecruit(B()); },
-    reward: function () { flowReward(B()); }, move: function () { flowMove(B()); }, summon: function () { flowSummon(B()); }, ranks: function () { flowRanks(); }, dip: function () { flowDip(B()); }, items: function () { flowItems(); }, tech: function () { flowTech(B()); },
+    reward: function () { flowReward(B()); }, move: function () { flowMove(B()); }, summon: function () { flowSummon(B()); }, ranks: function () { flowRanks(); }, dip: function () { flowDip(B()); }, items: function () { flowItems(); }, tech: function () { flowTech(B()); }, grand: function () { flowGrand(B()); }, tribe: function () { flowTribe(trNear(B()).id, B()); },
     plot: function (el) { var i = +el.getAttribute('data-v'), b = B(); if (b.plots[i].fac) flowFacility(b, i); else flowDevelop(b, i); },
     corps: function () { var cp = baseCorps(B()); if (cp) showCorps(cp.id); },
     direct: function () { var b = B(), cp = baseCorps(b); if (!cp) return; var nm = corpsName(cp), r = corpsRelease(b.id); if (!r.ok) return toast(r.msg); sfx('ui'); toast(b.n + ' — 직할로 되돌렸습니다' + (r.gone ? ' (' + nm + ' 해산)' : '')); syncScene(); refreshSheet(); afterAction(); },
@@ -2249,8 +2271,9 @@ function baseSheet(b0, tab0) {
         govLine = '<p class="note govn">' + (isLord(gov) ? '군주' : '태수') + ' <b>' + gov.n + '</b>' + (isLord(gov) ? '' : (govPicked(b) ? ' <small>임명</small>' : ' <small>자동</small>')) + ' — ' + (city ? '수입 <b>' + gp('pol') + '</b> · ' : '') + '성의 방어 <b>' + gp('ldr') + '</b>' +
           (city && gov.cha >= GOV_K.chaOrder ? ' · 징병 때 치안 −' + (10 - GOV_K.orderCut) : '') + '</p>';      // v0.39(60): [임명] 단추는 명령 줄의 [태수]로 옮겼다
       }
+      h += skyLine(b);                                           // v0.50
       var cpB = mine ? baseCorps(b) : null;
-      if (cpB || !mine) h += govLine;
+      if (cpB || !mine) h += govLine + (city ? gpLine(b) : '');
       if (cpB) {                                                 // 군단에 맡긴 거점: 명령은 군단장이 내린다
         var Lb = corpsLead(cpB), ob = baseOfficers(b);
         h += '<div class="cpbn">' + (Lb ? porTag(Lb, 'sm') : '<i class="por sm none"></i>') + '<div><b>' + corpsName(cpB) + '</b> · ' + corpsDirText(cpB) + '<small>군단장' + (Lb ? ' ' + Lb.n : ' 없음') + ' — 이 거점의 명령은 군단장이 내립니다</small></div></div>' +
@@ -2278,8 +2301,8 @@ function baseSheet(b0, tab0) {
         for (i = 0; i < cps.length; i++) { var Lj = corpsLead(cps[i]); h += '<div class="row">' + (Lj ? porTag(Lj) : '<i class="por none"></i>') + '<span class="mid"><span class="nm">' + corpsName(cps[i]) + '</span><span class="ds">' + (Lj ? Lj.n + ' · ' : '') + corpsDirText(cps[i]) + ' · 거점 ' + corpsBases(cps[i]).length + '</span></span><button class="btn pri" type="button" data-a="cjoin" data-v="' + cps[i].id + '">맡기기</button></div>'; }
         h += '</div><div class="cmds"><button class="cmd' + (cps.length ? '' : ' pri') + (cps.length >= CORPS_MAX ? ' off' : '') + '" type="button" data-a="cnew"><b>새 군단</b><small>' + (cps.length >= CORPS_MAX ? CORPS_MAX + '개까지' : (canLead ? '이 거점부터' : '거점을 골라서')) + '</small></button></div>';
       } else if (st.tab === 'home') {
-        h += '<div class="cmds">' + cmd('draft', '징병', '금 ' + COST.draft + ' · 행 ' + AP.draft, false, !hasFac(b, 'barracks')) + cmd('patrol', '순찰', '금 ' + COST.patrol + ' · 행 ' + AP.patrol) + cmd('train', '훈련', '행 ' + AP.train) +
-          cmd('produce', '생산', '금 ' + COST.produce + '~ · 행 ' + AP.produce, false, !hasFac(b, 'smithy') && !hasFac(b, 'stable') && !hasFac(b, 'workshop')) + cmd('trade', '거래', '행 ' + AP.trade, false, !hasFac(b, 'market')) + cmd('tech', '연구', techSub(), false, false) + '</div>';      // v0.31
+        h += '<div class="cmds c4">' + cmd('draft', '징병', '금 ' + COST.draft + ' · 행 ' + AP.draft, false, !hasFac(b, 'barracks')) + cmd('patrol', '순찰', '금 ' + COST.patrol + ' · 행 ' + AP.patrol) + cmd('train', '훈련', '행 ' + AP.train) +
+          cmd('produce', '생산', '금 ' + COST.produce + '~ · 행 ' + AP.produce, false, !hasFac(b, 'smithy') && !hasFac(b, 'stable') && !hasFac(b, 'workshop')) + cmd('trade', '거래', '행 ' + AP.trade, false, !hasFac(b, 'market')) + cmd('tech', '연구', techSub(), false, false) + cmd('grand', '큰 공사', gpSub(b), false, false) + (TRIBE_K.on && trNear(b) ? cmd('tribe', trNear(b).n, trSubT(trNear(b), G.player), false, false) : '') + '</div>' + gpLine(b);      // v0.31 · v0.50
       } else if (st.tab === 'mil') {
         h += '<div class="cmds">' + cmd('deploy', '출진', '행 ' + AP.deploy, true) + cmd('trans', '수송', '행 ' + AP.deploy) + (city ? '' : cmd('train', '훈련', '행 ' + AP.train)) + '</div>';
         var mu = facUnits(G.player).filter(function (u) { return u.home === b.id; });
@@ -2690,10 +2713,12 @@ function flowDip(b) {
         var v = relOf(me, f);
         h += '<button class="row" type="button" data-a="f" data-v="' + f + '">' + porTag(facLord(f), 'sm') + '<span class="mid"><span class="nm">' + facChip(f) + pactChip(me, f) + '</span><span class="ds">' + relBar(v) + '<b>' + v + '</b> ' + relWord(v) + ' · 도시 ' + facCities(f).length + ' · 병력 ' + fmt(dipPower(f)) + '</span>' + pactsLine(f, true) + '</span></button>';
       });
+      h += '</div>' + (TRIBE_K.on ? '<div class="sec">국경 너머</div><div class="rows dipl">' + TRIBES.map(function (D) { return '<button class="row" type="button" data-a="tr" data-v="' + D.id + '">' + trThumb(D) + '<span class="mid"><span class="nm">' + D.n + '</span><span class="ds">' + relBar(trMood(D.id, me)) + '<b>' + trMood(D.id, me) + '</b> ' + trSubT(D, me) + '</span></span></button>'; }).join('') : '');
       return h + '</div><p class="note">우호는 처음 ' + DIP_K.rel0 + '. 친선으로 올리고, 치면 내려가며, 달마다 ' + DIP_K.rel0 + ' 쪽으로 ' + DIP_K.drift + '씩 돌아갑니다(협정 중에는 그대로).</p></div>';
     },
     on: {
       f: function (el) { flowDipFac(b, +el.getAttribute('data-v')); },
+      tr: function (el) { flowTribe(el.getAttribute('data-v')); },
       offer: function (el) { flowDipOffer(+el.getAttribute('data-v'), el.getAttribute('data-k')); }
     }
   });
@@ -3152,9 +3177,83 @@ function showWx() {
 }
 
 /* ---------- v0.31 기술 연구 ---------- */
+/* ---------- v0.51(102 b) 이민족 ---------- */
+function tribeAt(c, r) { if (!TRIBE_K.on) return null; for (var i = 0; i < TRIBES.length; i++) if (hdist(c, r, TRIBES[i].xy[0], TRIBES[i].xy[1]) <= 2) return TRIBES[i]; return null; }
+function trSubT(D, f) { var T = trOf(D.id); return T.x && T.x.f === f ? '토벌 중 · ' + days(Math.max(1, T.x.t - G.turn)) : T.sub === f ? '우리를 따름' : T.sub >= 0 ? facName(T.sub) + '군을 따름' : trWord(trMood(D.id, f)); }
+function trPic(id) { var f = typeof HIST_ART !== 'undefined' && HIST_ART.f['tr_' + id]; return f ? HIST_ART.dir + f : ''; }
+function trThumb(D) { var p = trPic(D.id); return '<i class="trt" style="' + (p ? 'background-image:url(' + p + ')' : '') + '"><em style="background:' + D.c + '">' + D.h + '</em></i>'; }
+function flowTribe(id, b0) {
+  var me = G.player, D = trDef(id);
+  function base() { var L = trBases(D, me); return b0 && L.indexOf(b0) >= 0 ? b0 : L.slice().sort(function (x, y) { return y.troops - x.troops; })[0] || null; }
+  showDialog({
+    render: function () {
+      var T = trOf(id), b = base(), v = trMood(id, me), n = T.c[me] || 0, king = trKing(D), pic = trPic(id), i, s = '', h = dlgHead(D.n + ' <em class="advt">' + trSubT(D, me) + '</em>') + '<div class="dlg-b">';
+      h += '<div class="trh"><span class="trp"' + (pic ? ' style="background-image:url(' + pic + ')"' : '') + '></span><div><p>' + D.ds + '.</p>' + (king ? '<div class="trk">' + porTag(king, 'sm') + '<b>' + king.n + '</b></div>' : '') + '</div></div>';
+      for (i = 0; i < TRIBE_K.seven; i++) s += '<i class="' + (i < n || T.sub === me ? 'on' : '') + '"></i>';
+      h += '<div class="trv"><span>세력</span>' + relBar(Math.round(T.p)) + '<b>' + nf(trStr(id)) + '명</b></div><div class="trv"><span>마음</span>' + relBar(v) + '<b>' + v + ' ' + trWord(v) + '</b></div><div class="trv"><span>놓아줌</span><span class="tr7">' + s + '</span><b>' + n + ' / ' + TRIBE_K.seven + '</b></div>';
+      h += '<p class="note">' + (T.sub === me ? '분기마다 ' + (D.give === 'men' ? '병사 ' + nf(TRIBE_K.subN) + '명' : '군마 ' + nf(TRIBE_K.subH) + '필') + '을 보내옵니다. ' + D.at.join(' · ') + ' 가운데 하나는 쥐고 있어야 합니다.' : '사로잡은 우두머리를 놓아주면 마음이 기웁니다. 마음이 100이 되거나 일곱 번 놓아주면 우리를 따릅니다. 마음이 ' + TRIBE_K.calm + ' 이상이면 우리 성을 치지 않습니다.') + '</p>';
+      if (T.x && T.x.f === me) h += '<p class="note"><b>' + trOffs(T.x).map(function (o) { return o.n; }).join(' · ') + '</b> — 병사 ' + nf(T.x.n) + '명, ' + (T.x.st === 'go' ? '적진으로 가는 중' : '돌아오는 중') + ' (' + days(Math.max(1, T.x.t - G.turn)) + ')</p>';
+      if (!b) h += '<p class="note">맞닿은 성(' + D.at.join(' · ') + ')이 없어 손을 쓸 수 없습니다.</p>';
+      else h += '<p class="note">' + b.n + ' — 금 <b>' + fmt(b.gold) + '</b> · 병력 <b>' + fmt(b.troops) + '</b> · 쉬는 무장 <b>' + idleOfficers(b).length + '</b> · 행동력 <b>' + G.factions[me].ap + '</b></p>';
+      h += '</div><div class="dlg-f trf">' + (T.sub === me ? '' : '<button class="btn' + (!b || T.x || v >= TRIBE_K.giftCap ? ' off' : '') + '" type="button" data-a="gift">선물<small>금 ' + fmt(TRIBE_K.gift) + '</small></button><button class="btn pri' + (!b || T.x ? ' off' : '') + '" type="button" data-a="war">토벌<small>' + days(TRIBE_K.exGo + TRIBE_K.exBack) + '</small></button>') + '<button class="btn' + (!b || (T.sub !== me && v < TRIBE_K.aidMood) ? ' off' : '') + '" type="button" data-a="aid">원병<small>금 ' + fmt(TRIBE_K.aidGold) + '</small></button></div>';
+      return h;
+    },
+    on: {
+      gift: function () { var b = base(), T = trOf(id); if (!b) return toast('맞닿은 성이 없습니다'); if (trMood(id, me) >= TRIBE_K.giftCap) return toast('선물만으로는 더 가까워지지 않습니다'); if ((T.gt || 0) > G.turn) return toast(days(T.gt - G.turn) + ' 뒤에 다시 보낼 수 있습니다');
+        pickOfficers({ push: true, title: D.n + ' — 사신', list: idleOfficers(b), max: 1, hi: 'cha', key: function (o) { return Math.max(o.pol, o.cha); }, rtHead: '마음', rt: function (o) { return '<b>+' + Math.round(TRIBE_K.giftBase + Math.max(o.pol, o.cha) / TRIBE_K.giftPol) + '</b>'; }, preview: function () { return '금 −' + fmt(TRIBE_K.gift) + ' · 행동력 10'; }, ok: '보내기' }, function (os) { var r = cmdTrGift(id, b, os[0].id); if (!r.ok) { toast(r.msg); return false; } sfx('coin'); toast(D.n + '의 마음 +' + r.d + ' → ' + r.now); refreshSheet(); refreshHud(); saveGame(); setTimeout(function () { if (!MODAL) flowTribe(id, b0); }, 0); return true; }); },
+      aid: function () { var b = base(); if (!b) return toast('맞닿은 성이 없습니다'); var r = cmdTrAid(id, b); if (!r.ok) return toast(r.msg, 2600); sfx('good'); toast(D.n + '의 원병 ' + fmt(r.n) + '명이 ' + b.n + '에 닿았습니다'); refreshDialog(); refreshSheet(); refreshHud(); requestDraw(); saveGame(); },
+      war: function () { var b = base(); if (!b) return toast('맞닿은 성이 없습니다'); if (trOf(id).x) return toast('이미 토벌에 나섰습니다'); if (b.troops < TRIBE_K.exMin) return toast(b.n + '의 병력이 ' + fmt(TRIBE_K.exMin) + ' 이상이어야 합니다');
+        pickOfficers({ push: true, title: D.n + ' 토벌 — 무장(셋까지)', list: idleOfficers(b), max: 3, hi: 'ldr', key: function (o) { return o.ldr + o.war; }, rtHead: '지휘', rt: function (o) { return fmt(cmdCap(o)); }, preview: function (os) { return '<b>' + os.map(function (o) { return o.n; }).join(' · ') + '</b><br><small>상대 ' + fmt(trStr(id)) + '명 · 첫 번째가 이끕니다</small>'; }, ok: '다음' }, function (os) { setTimeout(function () { flowTrWar(id, b, os.map(function (o) { return o.id; })); }, 0); return true; }); }
+    }
+  });
+}
+function flowTrWar(id, b, ids) {
+  var D = trDef(id), mx = Math.floor(Math.min(b.troops, TRIBE_K.exMax, cmdCap(off(ids[0]))) / 100) * 100, st = { n: Math.min(mx, Math.max(TRIBE_K.exMin, Math.round(Math.min(b.troops * 0.6, trStr(id) * 1.3) / 100) * 100)) };
+  if (mx < TRIBE_K.exMin) return toast(off(ids[0]).n + '의 지휘가 모자랍니다');
+  function pv() { return '병력 <b>' + fmt(st.n) + '</b> · 병량 −' + fmt(trExFood(st.n)) + '<br><small>상대 ' + fmt(trStr(id)) + '명 · ' + days(TRIBE_K.exGo) + ' 뒤에 닿습니다 · 행동력 ' + TRIBE_K.ap + '</small>'; }
+  showDialog({
+    render: function () { return dlgHead(D.n + ' 토벌 — 병력') + '<div class="dlg-b"><p class="note"><b>' + ids.map(function (i) { return off(i).n; }).join(' · ') + '</b> — 토벌이 끝날 때까지 그 일에 묶입니다. 닿으면 어떻게 싸울지 정합니다.</p><div class="fld"><label><span>병력 (' + fmt(mx) + '명까지)</span><b id="twV">' + fmt(st.n) + '</b></label><input type="range" min="' + TRIBE_K.exMin + '" max="' + mx + '" step="100" value="' + st.n + '" data-i="v"></div></div><div class="dlg-f"><div class="pv" id="twP">' + pv() + '</div><button class="btn pri" type="button" data-a="ok">출정</button></div>'; },
+    on: { v: function (el) { st.n = +el.value; $('twV').textContent = fmt(st.n); $('twP').innerHTML = pv(); }, ok: function () { var r = cmdTrWar(id, b, ids, st.n); if (!r.ok) return toast(r.msg, 2600); sfx('drum'); closeDialog(); toast(D.n + ' 토벌에 나섰습니다 — ' + days(r.t) + ' 뒤에 닿습니다', 2800); refreshSheet(); refreshHud(); requestDraw(); saveGame(); flowTribe(id, b); } }
+  }, true);
+}
+/* ---------- v0.50(102 a) 큰 공사 ---------- */
+function gpSub(b) { if (b.gw) return gpFoe(b) ? gpDef(b.gw.k).n + ' 멈춤' : days(b.gw.left) + ' 남음'; var n = gpCount(b) + (gpHas(b, 'capital') ? 1 : 0); return n ? n + '가지 섬' : '수로 · 도읍'; }
+function gpSeal(k, off0) { var d = gpDef(k); return '<i class="gps' + (off0 ? ' off' : '') + (k === 'capital' ? ' gcap' : '') + '">' + d.h + '</i>'; }
+function gpLine(b) {                                             // 창의 한 줄: 선 것들의 도장 · 짓는 중
+  var L = GRANDS.filter(function (d) { return gpHas(b, d.id); }), w = b.gw; if (!L.length && !w) return '';
+  return '<div class="gpl">' + L.map(function (d) { return '<span>' + gpSeal(d.id) + d.n + '</span>'; }).join('') + (w ? '<span class="on">' + gpSeal(w.k, 1) + gpDef(w.k).n + ' <small>' + (gpFoe(b) ? '적이 가까워 멈춤' : days(w.left) + ' 남음') + '</small></span>' : '') + '</div>';
+}
+function skyLine(b) {                                            // 그 성에 든 하늘의 일
+  if (b.owner < 0) return ''; var s = skyOf(b), t = b.tax && b.tax >= G.turn ? '세금을 덜어 주는 중 — 금 수입 절반 · ' + days(b.tax - G.turn + 1) : ''; if (!s && !t) return '';
+  var D = s ? SKY[s.k] : null, x = s ? (s.m !== 1 ? '10월 수확까지 병량 <b>×' + s.m + '</b>' : (s.k === 'plague' ? '병이 도는 중' : '물이 빠지는 중')) : '';
+  return '<p class="skyl' + (D && !D.bad ? ' good' : '') + '">' + (D ? '<i>' + D.h + '</i><b>' + D.n + '</b> ' + x : '') + (t ? (D ? '<br>' : '') + t : '') + '</p>';
+}
+function gpPic(k) { var f = typeof HIST_ART !== 'undefined' && HIST_ART.f['gp_' + k]; return f ? HIST_ART.dir + f : ''; }
+function flowGrand(b) {
+  var me = G.player;
+  showDialog({
+    render: function () {
+      var w = b.gw, h = dlgHead('큰 공사 — ' + b.n) + '<div class="dlg-b"><p class="note">한 성에 한 번에 하나, 셋까지(도읍은 따로). 맡은 무장은 끝날 때까지 그 일에 묶이고, 적이 가까이 오면 공사가 멈춥니다. 벌일수록 값이 오릅니다.<br>' + b.n + '의 금 <b>' + fmt(b.gold) + '</b> · 병량 <b>' + fmt(b.food) + '</b> · 행동력 ' + AP.develop + ' (지금 ' + G.factions[me].ap + ')</p><div class="gpc">';
+      GRANDS.forEach(function (d) {
+        var done = gpHas(b, d.id), cur = !!w && w.k === d.id, why = done || cur ? '' : gpErr(b, d.id), c = gpCost(me, d), pic = gpPic(d.id);
+        h += '<button type="button" class="' + (done ? 'done' : cur ? 'cur' : why ? 'no' : '') + '" data-a="g" data-v="' + d.id + '"><span class="gp-p"' + (pic ? ' style="background-image:url(' + pic + ')"' : '') + '>' + gpSeal(d.id, !done) + '</span><span class="gp-t"><b>' + d.n + '</b><small>' + d.ds + '</small>' +
+          (done ? '<em class="ok">세웠습니다</em>' : cur ? '<em class="hi">' + (gpFoe(b) ? '적이 가까워 멈춤' : days(w.left) + ' 남음') + (w.by >= 0 && jobOf(off(w.by)) ? ' · ' + off(w.by).n : ' · 맡은 이가 없어 더디다') + '</em><span class="gp-b"><i style="width:' + Math.round(100 * (1 - w.left / w.n)) + '%"></i></span>'
+            : '<span class="gp-c">' + nbDots('금 <b' + (b.gold < c.gold ? ' class="bad"' : '') + '>' + fmt(c.gold) + '</b> · 병량 <b' + (b.food < c.food ? ' class="bad"' : '') + '>' + fmt(c.food) + '</b> · ' + days(d.turns) + ' 안팎') + '</span>' + (why ? '<em class="bad">' + why + '</em>' : '')) + '</span></button>';
+      });
+      return h + '</div></div>';
+    },
+    on: { g: function (el) {
+      var id = el.getAttribute('data-v'), d = gpDef(id); if (gpHas(b, id)) return toast(d.n + ' — ' + d.ds, 2800); if (b.gw && b.gw.k === id) return toast(days(b.gw.left) + ' 뒤에 다 됩니다'); var why = gpErr(b, id); if (why) return toast(d.n + ' — ' + why, 2800);
+      var fit = idleOfficers(b).filter(function (o) { return gpFit(o, d); }), sn = { pol: '정치', ldr: '통솔', int: '지력' }[d.st], c = gpCost(me, d); if (!fit.length) return toast('맡을 무장이 없습니다 — ' + b.n + '에 ' + josa(sn, '이가') + ' ' + GRAND_K.stat + ' 이상인 쉬는 무장이 있어야 합니다', 3600); if (G.factions[me].ap < AP.develop) return toast('행동력이 부족합니다');
+      pickOfficers({ push: true, title: d.n + ' 공사 — 맡을 무장', list: fit, max: 1, hi: d.st, key: function (o) { return o[d.st]; }, rtHead: sn, rt: function (o) { return '<b>' + o[d.st] + '</b><br>' + days(gpTurns(d, o)); },
+        preview: function (os) { return '<b>' + os[0].n + '</b> — ' + days(gpTurns(d, os[0])) + ' 동안 이 일에 묶입니다<br><small>금 ' + fmt(c.gold) + ' · 병량 ' + fmt(c.food) + '</small>'; }, ok: '공사 시작' },
+        function (os) { var r = cmdGrand(b, id, os[0].id); if (!r.ok) { toast(r.msg); return false; } sfx('ui'); sfx('good'); toast(b.n + '에서 ' + d.n + ' 공사를 시작했습니다 — ' + r.who + ' 담당 · ' + days(r.turns), 3400); refreshDialog(); refreshSheet(); refreshHud(); saveGame(); return true; });
+    } }
+  });
+}
 function techSub() {
   var T = techOf(G.player), n = TECHS.filter(function (t) { return !T.done[t.id]; }).length;
-  return T.cur ? techDef(T.cur.id).n + ' · ' + days(T.cur.left) + ' 남음' : (n ? '상위 병종 · ' + n + '가지' : '모두 마쳤습니다');
+  return T.cur ? days(T.cur.left) + ' 남음' : (n ? '병종 ' + n + '가지' : '모두 마침');
 }
 function flowTech(b) {
   var me = G.player;
@@ -3479,7 +3578,7 @@ function flowDeploy(b) {
         h += '</div><div class="sec">무장 <small>첫 번째가 주장 · 3명까지' + (ai !== undefined ? ' · <b class="aptby">' + typeName(G.player, st.type) + ' 적성 순</b>' : '') + '</small><button class="btn auto" type="button" data-a="auto">자동 편성</button></div><div class="rows">';
         for (i = 0; i < L1.length; i++) {
           var o = L1[i], si = st.ids.indexOf(o.id);
-          h += offRow(o, { a: 'pick', sel: si >= 0, apt: ai, badge: si === 0 ? '주장' : (si > 0 ? '부장' : ''), rt: (ai !== undefined ? '적성 <b class="' + (o.apt.charAt(ai) === 'S' ? 'bad' : (o.apt.charAt(ai) === 'A' ? 'hi' : '')) + '">' + o.apt.charAt(ai) + '</b><br>' : '') + '지휘 ' + fmt(cmdCap(o)) });
+          h += offRow(o, { a: 'pick', sel: si >= 0, apt: ai, badge: si === 0 ? '주장' : (si > 0 ? '부장' : ''), rt: (st.ids.length && si !== 0 ? rlTag(off(st.ids[0]), o) : '') + (ai !== undefined ? '적성 <b class="' + (o.apt.charAt(ai) === 'S' ? 'bad' : (o.apt.charAt(ai) === 'A' ? 'hi' : '')) + '">' + o.apt.charAt(ai) + '</b><br>' : '') + '지휘 ' + fmt(cmdCap(o)) });
         }
         return h + '</div></div><div class="dlg-f dp2">' + (DQ.units.length ? '<button class="btn" type="button" data-a="send">짠 부대만 출진 (' + dqList().length + ')</button>' : '') + '<div class="pv" id="dpP">' + pv() + '</div><button class="btn pri nx1" type="button" data-a="next"' + (st.ids.length && mx() >= 100 ? '' : ' disabled') + '>다음 ›</button></div>';
       }
@@ -3745,137 +3844,48 @@ function logRows(list) {
 function showLog(list, title) {
   clearRet();
   showDialog({
-    render: function () { return dlgHead(title) + '<div class="dlg-b"><div class="rows">' + logRows(list) + '</div></div>'; },
-    on: { j: function (el) { var e = list[+el.getAttribute('data-v')]; if (e && e.c !== undefined) jumpFromDialog(title, function () { clearSel(); jumpTo(e.c, e.r, Math.max(cam.z, 0.8)); flashHex(e.c, e.r, '#b5332a'); }); } }
+    render: function () { return dlgHead(title) + '<div class="dlg-b"><button class="btn chr-go" type="button" data-a="chr">천하의 기록 — 지도로 돌려 보기 · 연표</button><div class="rows">' + logRows(list) + '</div></div>'; },
+    on: { chr: function () { showChron(); }, j: function (el) { var e = list[+el.getAttribute('data-v')]; if (e && e.c !== undefined) jumpFromDialog(title, function () { clearSel(); jumpTo(e.c, e.r, Math.max(cam.z, 0.8)); flashHex(e.c, e.r, '#b5332a'); }); } }
   });
 }
 var HELP_HTML = '<div class="help">' +
-  '<h3>목표</h3><p>도시 ' + cityCount() + '곳을 모두 차지하면 천하통일입니다. 거점을 모두 잃으면 끝납니다.</p>' +
-  '<h3>턴 종료와 지난 열흘</h3><p>턴 종료를 누르면 열흘이 흐릅니다. 먼저 행군을 맡겨 둔 내 부대가 움직이고, 이어서 다른 세력의 움직임 가운데 <b>나와 관련된 일, 내 땅 가까이에서 일어난 일, 성의 주인이 바뀐 일</b>을 차례로 보여 줍니다. 화면을 누르면 다음 장면으로 넘어가고, 건너뛰기를 누르면 바로 내 차례가 됩니다. 속도는 재생 중 아래 버튼이나 메뉴에서 바꿉니다. 끝나면 지난 열흘의 일을 한데 모아 보여 줍니다.</p>' +
-  '<h3>턴과 행동력</h3><p>한 턴은 10일입니다. 내정·출진 명령은 행동력을 씁니다. 행동력은 매 턴 돌아오고, 도시가 많고 군주의 매력이 높을수록 많이 돌아옵니다. 무장 한 사람은 한 턴에 한 가지 일만 합니다.</p>' +
-  '<h3>자동</h3><p>무장을 고르는 창의 <b>자동</b> 버튼은 그 일을 가장 잘하는 무장을 골라 줍니다. 한 번 더 누르면 한 명만 쓰는 편성으로 바뀝니다. 열 제목(통·무·지·정·매)을 누르면 그 능력으로 정렬합니다.</p>' +
-  '<h3>도시와 시설</h3><p>도시를 누르면 명령 창이 열립니다. 창 머리에 <b>그 도시에 있는 무장의 얼굴</b>이 보입니다(얼굴을 누르면 그 무장의 카드, 줄을 누르면 인재 탭). <b>건설</b> 탭을 열면 지도가 어두워지고 <b>지을 수 있는 빈 부지만 밝게</b> 번호와 함께 보입니다 — 밝은 칸이나 같은 번호의 줄을 누르고 시설을 고르면 됩니다(고른 자리는 붉은 테두리). 칸이 점선으로만 보이면 지금은 지을 수 없다는 뜻이고, 까닭(쉬는 무장·금·행동력)이 창에 적힙니다. <b>지은 시설</b>에도 같은 번호가 붙어 있고, 줄이나 지도에서 누르면 그 시설만 환해지고 <b>붉은 테두리와 붉은 이름표</b>가 붙습니다. 짓는 중인 시설은 비계를 두른 공사장으로 보입니다. 지은 시설은 <b>[레벨 올리기]</b>로 금과 시일을 들여 올립니다(최대 3 — 옆의 시설을 삼키지 않습니다). 조폐는 옆의 시장, 곡창은 옆의 농장 수입을 50% 늘립니다(한 곳에 둘까지). 금은 매월 초, 병량은 1·4·7·10월 초에 들어옵니다. <b>남의 성이 함락되면 시설의 일부가 싸움에 부서집니다</b> — 다 지은 시설 열 곳에 셋쯤(적어도 하나), 다만 둘은 반드시 남습니다. 주인 없는 성에 들어가 차지할 때는 부서지지 않습니다.</p>' +
-  '<p><b>시설의 레벨</b> — 지은 시설의 줄에는 <b>지금 레벨의 값</b>이 먼저 적혀 있습니다(시장 ' + MARKET_INC[1] + ' · ' + MARKET_INC[2] + ' · ' + MARKET_INC[3] + ', 농장 ' + fmt(FARM_INC[1]) + ' · ' + fmt(FARM_INC[2]) + ' · ' + fmt(FARM_INC[3]) + '). 시설을 누르면 옆 시설과 치안까지 넣은 <b>실제 수입</b>이 나옵니다. 병영·대장간·마구간은 레벨마다 징병량·생산량이 ×' + LV_MUL[1].toFixed(1) + ' · ×' + LV_MUL[2].toFixed(1) + ' · ×' + LV_MUL[3].toFixed(1) + '이고 <b>도시에서 가장 높은 한 곳만</b> 셉니다. <b>조폐·곡창·공방은 레벨이 없습니다</b>(레벨이 효과에 쓰이지 않아 적지 않고, 올릴 수도 없습니다). <b>레벨 올리기</b>는 어느 시설이나 Lv2 금 ' + fmt(upCost('market', 1)) + ' · Lv3 금 ' + fmt(upCost('market', 2)) + '이고 맡는 무장의 조건은 없습니다(0.38 에서 크게 올렸던 값 · 정치 조건을 0.39 에서 전으로 되돌렸습니다). 담당 무장이 끝날 때까지 묶이고, 그동안에도 지금 레벨로 돌아갑니다(시설 창에 얼마가 늘어나는지 적혀 있습니다). 0.35 까지의 흡수합병은 없앴습니다.</p>' +
-  '<p><b>병력 한도(v0.36 · 0.39 에서 값을 올렸습니다)</b> — 성마다 징병으로 모을 수 있는 병력에 위가 있습니다: 성의 크기(소 ' + fmt(TROOP_CAP.S) + ' · 중 ' + fmt(TROOP_CAP.M) + ' · 대 ' + fmt(TROOP_CAP.L) + ') × 병영 단계(Lv1 ×' + TROOP_CAP_LV[1] + ' · Lv2 ×' + TROOP_CAP_LV[2] + ' · Lv3 ×' + TROOP_CAP_LV[3] + ' — 가장 높은 한 곳) × <b>병영의 수</b>(다 지은 병영이 하나 더 있을 때마다 +' + Math.round(TROOP_CAP_MORE * 100) + '% — v0.39). 징병량(한 번에 뽑는 수)은 가장 높은 병영 한 곳만 셉니다. 한도에 차면 징병하지 못합니다(부대가 들어와 넘는 것은 됩니다).</p>' +
-  '<p><b>치안</b> — 금·병량 수입에 (50 + 치안 ÷ 2)%, 징병량에 (40 + 치안 × 0.6)%가 곱해지고, 20 아래면 징병할 수 없습니다. 징병할 때마다 10씩, 50을 넘으면 매월 1씩 내려가고 <b>순찰</b>로 올립니다. 거점 창의 치안 칸을 누르면 지금의 값이 나옵니다. 민란은 없습니다.</p>' +
-  '<h3>STATUS 창</h3><p>화면 아래에 늘 떠 있는 창입니다. 아무것도 고르지 않았을 때는 <b>지금 할 일</b>이 보이고, 줄을 누르면 그 거점이나 부대로 바로 갑니다. 거점이나 부대를 고르면 같은 자리에 그 정보와 명령이 나옵니다. 이름 아래의 +숫자는 금(매월)·병량(분기) 수입입니다. 오른쪽 ▾로 접을 수 있고, 맨 위 날짜 줄을 누르면 다시 펼쳐집니다.</p><p>아래 <b>목록</b> 단추는 거점·부대·무장·세력의 목록을 엽니다 — 부대 목록에는 내 부대의 위치와 상태, 그리고 가까이 있는 다른 세력의 부대가 나옵니다.</p>' +
-  '<h3>출진과 이동</h3><p>거점의 출진 탭에서 병과, 무장(주장과 부장 둘), 병력, 병량(' + days(DEPLOY_FOOD[0]) + '~' + days(DEPLOY_FOOD[DEPLOY_FOOD.length - 1]) + '치)을 정하면 부대가 성 앞에 나옵니다. <b>두 단계</b>입니다 — ① 병과와 무장을 고르고 [다음](병과를 고르면 무장이 <b>그 병과의 적성이 높은 차례</b>로 섭니다) ② 병력 · 병량과 <b>나갈 자리</b>를 정하고 [출진]. <b>도시 병량이 모자라면</b> 댈 수 없는 병량 칸이 흐려지고(누르면 얼마가 모자란지 말합니다), 하나도 댈 수 없으면 [있는 만큼 싣기]가 뜹니다 — 열흘치도 없으면 출진할 수 없습니다. ②단계에서는 창이 낮아지고 지도에 성 둘레 여섯 칸이 빛납니다(칸마다 방향과 땅이 적혀 있습니다): <b>지도의 칸을 누르면</b> 그 자리로 나갑니다. 고르지 않으면 길이 난 쪽으로 나갑니다(붉은 칸). 창병·극병·노병·기병은 무기 재고가 병력만큼 필요합니다. 부대 그림은 <b>빛깔로 병과를 가립니다</b> — 창병 푸른빛 · 극병 붉은빛 · 노병 초록빛 · 기병 누른빛(검병 · 충차 · 수송대는 먹빛). 부대를 누르면 이번 턴에 갈 수 있는 칸이 <b>파랗게</b> 보이고, 그 칸을 누르면 움직입니다. 적이나 적의 성을 누르면 공격합니다. 적 부대 옆 칸에 들어서면 그 턴에는 더 나아가지 못합니다. 자기 거점으로 들어가면 입성하고, 주인 없는 거점은 들어가면 차지합니다.</p>' +
-  '<h3>성역과 행군</h3><p>성 둘레 ' + ZONE_R + '칸(붓으로 두른 고리 안)은 그 성의 <b>성역</b>입니다. 성역을 드나들 때 멈추지 않습니다 — 이동력이 남아 있으면 그대로 나아가고, 닿으면 바로 칠 수 있습니다. 다만 <b>출진한 그 턴에는 거점과 시설을 칠 수 없습니다</b>(부대끼리는 싸울 수 있습니다). 성에서 나와 다른 성을 치기까지 가까운 성끼리는 20일, 대개는 30일 넘게 걸립니다.</p>' +
-  '<h3>관문과 능선</h3><p>관문(호관 · 호로관 · 함곡관 · 동관 · 무관 · 양평관 · 검각) 양옆으로는 <b>능선</b>이 이어집니다(지도에 좁은 산줄기로 그려져 있습니다). 능선은 넘을 수 없습니다 — 능선 너머의 칸은 바로 옆이어도 갈 수 없고 맞붙어 칠 수 없습니다(노병은 두 칸 거리에서 넘겨 쏘고, 계략은 넘어갑니다). <b>내 관문은 그냥 지나갑니다</b>(관문 칸에 서면 입성). <b>남의 관문은 빼앗아야</b> 지나고, 주인 없는 관문은 들어가면 내 것이 됩니다. 능선은 성의 부지와 성역을 지나지 않습니다(붙어 있는 시설은 능선과 상관없이 합쳐집니다). 능선은 관문에서 열 몇 칸까지 이어지므로 멀리 돌아가는 길이 남아 있는 곳도 있습니다(호로관은 보병으로 관문 길 32일 · 돌아가면 59일쯤). 호로관은 낙양의 동쪽을 모두 막습니다 — 허창에서 낙양으로 가는 길도 호로관을 지납니다. 장안에서 무관으로 가는 길은 동관을, 한중에서 검각으로 가는 길은 양평관을 지납니다.</p>' +
-  '<h3>성의 내구</h3><p>성과 관문의 내구는 <b>맞지 않은 지 ' + days(DUR_HEAL.wait) + '이 지나면</b> 턴마다 최대 내구의 ' + DUR_HEAL.pct + '%씩 저절로 돌아옵니다(대도시 ' + Math.round(MAX_DUR.L * DUR_HEAL.pct / 100) + ' · 관문 ' + Math.round(MAX_DUR.G * DUR_HEAL.pct / 100) + '). 공격을 받는 동안에는 돌아오지 않습니다 — 거점 창의 내구 옆에 다음 턴에 돌아올 양(+숫자)이나 <b>회복 멈춤</b>이 적혀 있습니다.</p>' +
-  '<h3>등용</h3><p>재야 · 포로 · 이웃한 다른 세력의 무장 모두 <b>한 사람에게 한 달에 한 번</b> 권할 수 있습니다. 포로를 고르면 그 창에서 <b>[해방] · [참수]</b>도 할 수 있습니다(한 번 더 묻습니다). 응할지는 달마다 한 번 정해집니다(같은 달에는 누가 권해도 군사의 ○×가 같습니다 — 권하는 무장에 따라 가능성은 달라집니다). <b>충성 100</b>인 무장은 누가 권해도 응하지 않습니다.</p>' +
-  '<h3>초반 보호</h3><p>판을 시작하면 한동안 다른 세력이 우리 <b>거점과 시설</b>을 먼저 치지 않습니다. 기간은 <b>시작할 때의 병력</b>으로 정해집니다 — 1만 미만이면 ' + months(PEACE_PLAYER[0][1]) + ', 2만 미만이면 ' + months(PEACE_PLAYER[1][1]) + ', 그 밖은 ' + months(PEACE_ALL) + '. 언제까지인지는 STATUS 창의 이름 옆 표에 보입니다(누르면 풀이).</p>' +
-  '<ul><li>들판의 부대끼리는 싸울 수 있고, 주인 없는 성은 누구나 차지합니다.</li><li><b>우리가 어떤 세력의 거점이나 시설을 먼저 치면</b> 그 세력에 대해서는 보호가 풀립니다(치기 전에 알려 줍니다). 다른 세력과의 보호는 그대로입니다.</li><li>처음 ' + months(PEACE_ALL) + '은 다른 세력끼리도 서로의 거점을 치지 않습니다.</li><li>보호가 끝난 뒤 ' + months(PEACE_RAMP) + '은 완충 기간입니다 — 한 번에 한 세력만 우리를 치러 오고, 출진에 필요한 병력 우위가 평소의 1.25배 대신 2배에서 시작해 차츰 내려옵니다.</li><li>0.8에서 하던 판을 이어 해도, 아직 그 기간 안이면 보호받습니다.</li></ul>' +
-  '<h3>수송과 보급</h3><p>거점의 출진 탭 <b>수송</b>으로 병력·금·병량·무기를 실은 수송대를 냅니다 — ① 호송 무장 ② <b>물자</b>(실을 것 — 호송 병력이 먹을 병량 80일치는 고르지 않아도 실립니다) ③ <b>어디로</b>: 지도에 우리 성과 들판의 우리 부대마다 이름과 걸리는 날수가 뜹니다. 누르고 [출발]하면 수송대가 그쪽으로 나와 <b>곧바로 행군</b>합니다(턴을 마칠 때마다 한 구간씩 알아서 갑니다). 아군 거점에 들어가면 실은 것이 그 거점에 합쳐집니다. <b>아군 부대의 옆 칸</b>에 가면 부대 창의 <b>보급</b>으로 병량과 병력을 넘길 수 있습니다(받는 부대 쪽에서는 <b>보급 받기</b>). 병력은 받는 주장의 지휘 한도까지이고, 창병·극병·노병·기병에게는 그 무기도 실어 와야 합니다. 보급한 수송대는 그 턴의 행동을 마칩니다.</p>' +
-  '<p><b>수송을 마친 뒤</b> — 머물지 · 돌아갈지는 떠날 때가 아니라 <b>수송이 끝났을 때</b> 묻습니다. 수송대가 우리 거점에 들어가면 창이 뜹니다(턴을 넘기는 사이에 닿았으면 내 차례가 돌아오자마자): <b>머문다</b>면 호송 무장은 그 거점에 남고, <b>돌아간다</b>면 떠나온 거점으로 걸어서 돌아갑니다(무장 [이동]과 같은 날수 · 행동력은 들지 않습니다). 부대에 보급한 뒤에도 묻습니다 — 남아서 더 나눠 주거나, 떠나온 거점으로 행군합니다. 떠나온 거점을 잃었으면 묻지 않습니다. 부대 창의 <b>귀환</b>은 수송대를 지금 떠나온 거점으로 행군시킵니다.</p>' +
-  '<h3>행군과 공격 명령</h3><p>부대를 고른 채 <b>파란 칸 밖의 땅을 누르면 곧바로 그곳으로 행군</b>합니다 — 이번 턴에 갈 수 있는 만큼 바로 가고, 턴을 마칠 때마다 한 구간씩 알아서 갑니다. 길은 적 부대의 바로 옆 칸(들어서면 그 턴의 이동이 끝납니다)을 되도록 피해 돕니다. 잘못 눌렀으면 <b>이동 취소</b>(제자리로 돌아오고 명령도 거둡니다). <b>닿지 않는 적 부대나 적의 성을 누르면 공격 명령</b>입니다: 다가가서, 턴을 마칠 때 닿으면 알아서 칩니다(주는 피해에서 받는 반격을 뺀 기대값이 가장 큰 수 — 군사의 추천 薦과 같습니다. 계략 · 일기토는 걸지 않습니다). <b>가는 길을 다른 적 부대가 막으면 그 부대를 칩니다</b>(한 번에 병력의 1/3 이상을 잃을 싸움은 걸지 않습니다 — 그때는 직접 명령하세요). 닿는 적을 누르면 전처럼 수를 직접 고릅니다. 도중에 직접 움직이거나 쳐도 되고, 부대 창의 <b>명령 취소</b>로 거둡니다. 내 성이나 빈 성으로 보내려면 그 성을 누르고 맨 위의 <b>이 성으로 행군</b>을 누르세요. 고른 부대의 갈 길은 <b>보랏빛</b>으로 보입니다 — 실선은 이번 턴에 가는 데까지, 점선은 그 뒤입니다(파란 칸은 이번 턴에 갈 수 있는 곳). 길 위에 다른 세력의 부대가 서 있으면 그 칸이 붉고 <b>적에게 막힘</b>이라고 뜹니다.</p>' +
-  '<h3>부장이 하는 일</h3><p>주장 한 명에 부장 둘까지 함께 나갑니다. <b>특기</b>는 세 사람의 것을 모두 쓰고, <b>지력</b>(계략과 그 방비 · 설전)과 <b>병과 적성</b>은 가장 높은 사람의 것을 씁니다. <b>공격 · 방어</b>는 주장의 무력 · 통솔과 세 사람 가운데 가장 높은 값을 ' + Math.round((1 - DEPUTY_K) * 100) + ' : ' + Math.round(DEPUTY_K * 100) + '으로 섞습니다(v0.41 — 전에는 70 : 30). 출진 창 아래와 부대 창의 <b>부대</b> 줄에 그 합이 나오고, 주장 혼자일 때보다 오른 값에는 ▲가 붙습니다. 쓸 수 있는 특기는 딱지로 늘어섭니다(누르면 풀이). 일기토는 주장만 나섭니다.</p>' +
-  '<h3>전투</h3><p>부대를 고르고 적을 누르면 공격·전법·계략 가운데 고를 수 있습니다. 전법은 기력을 쓰고, 병과 적성(C→S)이 높을수록 쓸 수 있는 전법이 늘고 잘 통합니다. 적성은 부대의 공격·방어에도 곱해집니다(C ×' + APT_MUL.C + ' ~ S ×' + APT_MUL.S + ') — 주장과 부장 가운데 가장 높은 적성을 씁니다. 무장 줄마다 능력치 아래에 <b>창 · 극 · 노 · 기 · 병기</b> 적성이 적혀 있습니다. 싸움의 결과(궤멸 · 밀려남 · 줄어든 병력 · 함락과 성의 빛깔)는 <b>치는 모습이 끝난 뒤에</b> 지도에 나타납니다.</p>' +
-  '<p><b>전법의 결과는 세 가지</b>입니다. <b>실패</b>하면 피해가 통상 공격의 ' + Math.round(TACTIC_K.failDmg * 100) + '%로 줄고 효과가 없으며 반격을 통상 공격의 ' + (TACTIC_K.failCounter / 0.55).toFixed(2).replace(/0$/, '') + '배로 받습니다. <b>성공</b>하면 전법의 피해와 효과가 들어가고 반격은 통상 공격만큼 받습니다(견인·관진, 멀리서 쏜 전법, 밀려나 떨어진 적은 반격하지 못합니다). <b>대성공</b>이면 피해가 ' + TACTIC_K.crit + '배가 되고 <b>효과 자체가 세집니다</b> — 격퇴·축출은 두 칸 밀어내고, 난진은 반드시 혼란시키고, 탈기는 기력을 30 깎는 식입니다. <b>성공률은 양쪽을 다 봅니다</b>: 내 병과 적성, 내 무력·통솔과 상대 통솔의 차이, 양쪽 병력, 상대의 병과 적성, 상대가 선 지형. 병력이 훨씬 많은 부대나 통솔이 높은 장수에게는 잘 통하지 않고, 병력 차만큼 피해도 줄어듭니다. <b>전법이 늘 이득은 아닙니다</b> — 무장이 상대보다 강할수록 이득이 크고, 약한 쪽이 쓰면 보통 공격보다 손해입니다. 대성공률은 적성·무력·(내 무력 − 상대 통솔)로 정해지며, 혼란은 상대의 지력·통솔이 높을수록 덜 걸립니다. 적을 고른 뒤 <b>전법 풀이</b>를 누르면 그 상대에 대한 확률과 효과, 그리고 전법마다 <b>기대 피해 · 받는 반격</b>을 보통 공격과 나란히 볼 수 있습니다.</p>' +
-  '<ul><li>창병은 기병에, 기병은 극병에, 극병은 창병에 강합니다.</li><li>노병은 두 칸 밖에서 반격 없이 쏩니다.</li><li><b>충차</b>는 성의 내구를 크게 깎습니다 — 한 번에 창병의 네댓 배(중도시의 내구 2,400이 네 번쯤이면 무너집니다). 싸움에는 약하지만 v0.35 부터는 쉽게 무너지지 않습니다(부대에게 받는 피해가 창병의 1.2배쯤 · 성의 반격은 절반) — 그래도 다른 부대로 지켜 주세요. 길에서는 보병보다 조금 느린 정도로 가고, 길 밖에서는 느립니다.</li><li>거점은 병력이나 내구가 0이 되면 함락됩니다.</li><li>출진 · 수송 창의 <b>나갈 자리</b>에서 성 둘레의 어느 칸으로 나갈지 고를 수 있습니다(고르지 않으면 길이 난 쪽부터).</li><li>시설이 선 칸도 지나가고 설 수 있습니다. 부대는 남의 시설을 치지 못합니다(v0.35) — 화계의 불이 태우거나 성이 떨어질 때 부서집니다.</li><li>숲·구릉의 부대는 피해를 덜 받고, 강 위의 부대는 약해집니다.</li></ul>' +
-  '<p><b>전법 열두 가지</b> — 이름만 보고 효과가 떠오르도록 한자 두 글자로 지었습니다.</p><ul>' + ['spear', 'halberd', 'bow', 'cav'].map(function (k) { return '<li><b>' + UNIT_TYPES[k].name + '</b> — ' + TACTICS[k].map(function (t) { return t.name + ' <i class="hj">' + t.han + '</i> ' + t.tag; }).join(' / ') + '</li>'; }).join('') + '</ul>' +
-  '<p><b>견인</b>은 한 칸 물러서며 적을 내가 섰던 자리로 끌어당깁니다 — 숲 · 언덕에 버틴 적을 끌어내거나, 아군이 둘러쌀 자리로 데려올 때 씁니다. 내 뒤가 막혔거나(산 · 부대 · 거점) 불타고 있으면 끌지 못합니다(피해와 반격 없음은 그대로).</p>' +
-  '<h3>물과 배(v0.45)</h3><p>강 · 호수 · 바닷가를 <b>배로</b> 다닙니다. 어느 부대든 물에 들면 저절로 배를 탑니다. 오르고 내리는 데 이동력이 들지만(길이 물을 건너는 <b>나루</b>에서는 적게), 타고 나면 <b>큰길의 두 배로 빠릅니다</b>. 바다는 뭍에서 ' + NAVY_K.coast + '칸까지만 나갑니다. 말과 수레, 누선은 큰길만큼만 갑니다.</p>' +
-  '<p>물 위에서는 <b>병과가 아니라 배와 수군 적성</b>으로 싸웁니다. 배는 셋입니다 — ' + ['s1', 's2', 's3'].map(function (k) { return '<b>' + SHIPS[k].name + '</b> <i class="hj">' + SHIPS[k].han + '</i> ' + SHIPS[k].desc; }).join(' / ') + '. 물고 물립니다: <b>몽충은 누선에, 누선은 주가에, 주가는 몽충에</b> 강합니다(+' + Math.round((NAVY_K.counter - 1) * 100) + '%). 몽충과 누선은 <b>나루가 있는 도시</b>(물이 두 칸 안)의 공방에서 만들고(금 ' + COST.s2 + ' · ' + COST.s3 + '), 출진할 때 고릅니다. 성에 돌아오면 다시 재고가 됩니다. 부대가 무너지면 배도 잃습니다.</p>' +
-  '<p><b>수군 적성</b>은 D · C · B · A · S 다섯입니다. 강동과 형주의 장수가 높고 북쪽 사람은 대개 D 입니다 — D 는 배의 전법을 쓰지 못합니다. 배의 전법은 셋: ' + TACTICS.ship.map(function (t) { return '<b>' + t.name + '</b> <i class="hj">' + t.han + '</i> ' + t.tag + (t.ship ? '(몽충 · 누선)' : ''); }).join(' / ') + '. 물 위의 <b>불</b>은 뭍보다 아프고 곁의 배로 옮겨 붙습니다 — 배를 붙여 세우지 마세요. 배에서 뭍의 적을 칠 때는 −' + Math.round((1 - NAVY_K.toLand) * 100) + '%(누선은 −' + Math.round((1 - NAVY_K.tower) * 100) + '%), 뭍에서 물 위의 적과 맞붙으면 −' + Math.round((1 - NAVY_K.fromLand) * 100) + '%입니다. 활은 그대로 닿습니다.</p>' +
-  '<h3>계략과 상태 이상</h3><p>부대는 기력을 써서 <b>화계·교란·위보</b>를 겁니다(성공률은 양쪽 지력의 차이로 정해집니다). <b>복병</b>은 숲·구릉에 선 부대가 곁의 적을 기습하는 것(통상 공격의 1.2배 · 반격 없음), <b>이간</b>은 적 부대가 곁의 제 편을 치게 하는 것, <b>진정</b>은 곁의 아군의 혼란·위보를 푸는 것입니다 — 쓸 수 있을 때 단추가 뜹니다. 걸린 부대는 지도에서 바로 알아볼 수 있습니다 — <b>머리 위에 색 딱지</b>가 뜨고(혼란은 쪽빛, 위보는 황토빛, 불길은 붉은빛) 딱지에 <b>남은 날수</b>가 적힙니다. 혼란·위보에 걸린 부대는 머리 위에 소용돌이가 돌고 빛이 바래며, 혼란이면 비틀거립니다.</p>' +
-  '<ul><li><b>혼란</b>: 움직이지도 싸우지도 못합니다. 받는 피해가 25% 늘고 반격하지 못하며, 전법이 더 잘 통합니다. 교란으로 걸면 20일, 전법(난진 등)으로 걸면 10일입니다.</li><li><b>위보</b>: 20일 동안 명령을 듣지 않고 가까운 자기 거점 쪽으로 물러납니다. 반격하지 못합니다.</li><li><b>불길</b>: 불 위에 머무는 부대는 턴마다 병력 250~400명과 기력 5를 잃습니다. 불 밖으로 옮기거나 <b>소화</b>로 끕니다.</li><li>이미 혼란·위보에 걸린 부대에는 교란·위보를 다시 걸 수 없습니다.</li><li>부대를 누르면 창 맨 위에 걸린 상태·남은 날수·효과가 적혀 있습니다. 내 부대가 걸리면 <b>지금 할 일</b>과 <b>지난 열흘의 일</b>에도 나옵니다.</li></ul>' +
-  '<h3>인재</h3><p>탐색으로 재야의 인재를 찾아 등용합니다. 사로잡은 적장도 등용할 수 있습니다. 포로로 잡힌 내 무장은 그 성을 되찾으면 구출되고, 적의 등용에 응해 넘어간 무장은 적의 무장입니다(사로잡으면 포로가 됩니다). 해가 바뀌면 새 인물이 세상에 나옵니다.</p>' +
-  '<p><b>옛 관계</b> — 등용은 누구를 보내느냐에 따라 달라집니다. 보내는 무장이 대상과 <b>직접 인연</b>(의형제·혈연·부부·인척·심복)이면 +' + TIES.bond + ', 대상의 <b>옛 주군</b>이면 +' + TIES.lord + ', 같은 주군과 인연으로 묶인 사이면 +' + TIES.kin + ', 옛 신하면 +' + TIES.vassal + ', <b>옛 동료</b>(같은 세력에 있던 적이 있다)면 +' + TIES.mate + '입니다(가장 큰 것 하나). 대상이 예전에 우리 세력을 섬겼다면 +' + TIES.home + '.</p>' +
-  '<p><b>멸망한 세력 출신</b>은 돌아갈 곳이 없어 더 잘 응합니다 — 포로는 전보다 +' + (15 + TIES.fallen) + '(포로라서 깎이던 15가 없어지고 +' + TIES.fallen + '), 재야는 +' + TIES.fallen + '. 그 세력의 군주였던 사람은 그대로입니다. 반대로 <b>옛 군주를 참수하면</b> 그 신하였던 무장들은 우리에게 ' + TIES.grudge + ', 그 군주와 인연이 있던 무장은 ' + TIES.grudgeCap + '% 아래입니다. 등용 창의 대상 줄에 출신과 가장 잘 권할 무장이, 무장을 고르는 표에 그 사이가, 아래에 더해진 까닭이 적혀 있습니다.</p>' +
-  '<p><b>다른 세력의 무장</b>도 등용할 수 있습니다 — 내 거점과 길로 바로 이어진 <b>이웃 거점에 머무는 무장</b>이 대상입니다(인재 → 등용). 응하면 <b>등용을 권한 성으로 옵니다 — 무장 이동과 같은 날수가 걸리고</b>, 오는 동안은 일하지 못합니다(v0.40 — 옆 성에 가둔 포로를 등용해도 같습니다. 0.39 까지는 그 자리에서 와 있었고, 옆 성의 포로는 가둔 성의 무장이 되었습니다). 성공률은 보내는 무장의 매력·정치, 두 군주의 매력 차이, 그리고 <b>대상의 충성</b>으로 정해집니다(옛 관계는 ' + Math.round(TIES.poach * 100) + '%만 셉니다). 제 주군과 인연이 있거나 충성이 ' + POACH.wall + ' 이상이면 응하지 않고(대상과 직접 인연이 있는 무장을 보내면 충성이 높아도 권할 수 있습니다), 군주와 출진 중인 무장에게는 권할 수 없습니다. 성공률은 <b>그 달에 응할 확률</b>입니다 — 다른 세력 무장의 마음은 달마다 한 번 정해지고, 한 무장에게는 한 달에 한 번 권할 수 있습니다. 거절한 무장은 충성이 ' + POACH.up + ' 오르고, 한 사람이 넘어가면 그 세력에 남은 무장들의 충성이 ' + POACH.tighten + '씩 오릅니다.</p>' +
-  '<p>다른 세력도 같은 규칙으로 <b>내 무장을 데려갑니다</b>(초반 보호 기간에는 권하지 않고, 무장이 ' + POACH_AI.spare + '명 이하인 세력의 무장에게도 권하지 않습니다). 위험한 무장이 있으면 지금 할 일에 "떠날 수 있는 무장"이 뜹니다 — <b>포상</b>으로 충성을 ' + POACH.wall + '까지 올리면 응하지 않습니다.</p>' +
-  '<h3>대화창</h3><p>명령을 내리면 맡은 무장이 화면 위쪽의 <b>대화창</b>에서 한마디 하고, 그 아래에 결과가 한 줄로 붙습니다(등용·포상은 상대가 답합니다). 잠깐 뒤 저절로 사라지고 누르면 바로 닫힙니다. 메뉴의 <b>대화창</b>으로 끌 수 있습니다 — 끄면 결과만 알림 줄로 나옵니다.</p>' +
-  '<h3>군단</h3><p>거점이 늘면 먼 곳은 <b>군단</b>에 맡길 수 있습니다. STATUS 창의 <b>+ 군단</b>(또는 거점 창의 <b>군단</b> 탭)에서 맡길 거점을 고르면 그 거점의 무장 가운데 한 사람이 <b>군단장</b>이 되어 다스립니다. 군단 창에서 <b>방침</b>을 줍니다 — <b>내정</b>(시설 · 치안, 병력은 지킬 만큼만) · <b>군비</b>(징병 · 병기 · 훈련) · <b>공격</b>(고른 거점을 친다) · <b>지원</b>(병력과 물자를 고른 내 거점으로 보낸다). <b>내정 방침의 군단은 성 밖으로 나가 싸우지 않습니다</b>(적이 오면 성이 스스로 막습니다). 군비 · 지원 방침에서는 군단 창의 <b>출격</b>에서 허용 · 금지를 고릅니다 — 허용이면 적 부대가 성 가까이 올 때 나가서 막습니다. 군단에 맡긴 거점에서도 <b>수송</b>은 직접 보낼 수 있습니다(거점 창의 수송 — 나간 수송대는 직할입니다).</p>' +
-  '<p>군단은 내가 <b>턴 종료</b>를 누른 직후, 다른 세력보다 먼저 움직입니다. 한 일은 <b>지난 열흘의 일</b>에 군단마다 한 줄로 나옵니다. 군단은 <b>제 행동력</b>을 따로 씁니다(턴마다 ' + CORPS_AP.base + ' + 도시 × ' + CORPS_AP.city + ' + 군단장의 매력 ÷ 5 + 지력이 ' + CORPS_LEAD.intFrom + '을 넘는 만큼 ÷ ' + CORPS_LEAD.intDiv + ') — 맡긴 도시는 내 행동력에서 빠집니다. 군단장의 통솔이 높으면 군단이 내는 부대의 기력이 오릅니다(' + CORPS_LEAD.ldrFrom + '을 넘는 만큼 ÷ ' + CORPS_LEAD.ldrDiv + ', +' + CORPS_LEAD.morMax + '까지).</p>' +
-  '<p><b>태수</b> — 성마다 그 성에 있는 무장 한 사람이 다스립니다(군주가 있으면 군주). 직접 임명하지 않으면 통솔 + 정치가 가장 높은 무장이 맡습니다. 태수의 <b>정치</b>는 금 · 병량 수입에, <b>통솔</b>은 성의 방어에 반영됩니다(70을 넘는 1마다 +' + (GOV_K.k * 100).toFixed(1) + '%, +' + Math.round(GOV_K.hi * 100) + '%까지 — 70 아래라고 깎이지는 않습니다). <b>매력</b>이 ' + GOV_K.chaOrder + ' 이상이면 징병으로 깎이는 치안이 덜합니다.</p>' +
-  '<p><b>관직(v0.36)</b> — <b>무관</b>(' + RANKS.slice(1).join(' → ') + ')과 <b>문관</b>(' + RANKS_CIV.slice(1).join(' → ') + ') 두 줄기입니다. ' + RANKS[RANK_FREE] + ' · ' + RANKS_CIV[RANK_FREE] + '까지는 공적 ' + RANK_STEP + '마다 저절로 오르고, 그 위는 <b>자리 수가 정해져 있어</b>([인재] 탭의 [관직]) 공적이 찬 사람을 임명합니다 — 자리 수는 위로 갈수록 적습니다(' + RANKS[4] + ' ' + RANK_SEATS[4] + ' … ' + RANKS[12] + ' ' + RANK_SEATS[12] + '). 관직에 오르면 무관은 통솔 · 무력, 문관은 지력 · 정치가 +' + RANK_BONUS[4] + ' ~ +' + RANK_BONUS[12] + ', 그리고 무관은 품계마다 지휘 한도 +' + RANK_CAP + '. [자동 임명]은 빈 자리를 공적 순으로 채우고(앉은 사람은 그대로), [달마다 자동]을 켜 두면 달이 바뀔 때마다 그렇게 합니다. 세력을 떠나면 자리는 사라집니다.</p>' +
-  '<p><b>임명의 한계(v0.39)</b> — <b>조정이 있는 동안</b>(' + COURT_END + '년 전이고, 황제를 칭한 세력이 없을 때)은 <b>군주의 작위가 임명할 수 있는 자리의 위를 정합니다</b>: ' + TITLES.slice().reverse().map(function (t) { return t[1] + ' → ' + RANKS[RANK_BY_TITLE[t[1]]] + ' · ' + RANKS_CIV[RANK_BY_TITLE[t[1]]]; }).join(' / ') + '. 도시가 늘어 작위가 오르면 조정의 사신이 와서 봉하고, 그때부터 더 높은 자리를 임명할 수 있습니다. 작위가 내려가도 이미 앉은 사람은 그대로입니다. 조정이 없으면 누구나 끝까지 임명합니다. 다른 세력도 같은 규칙을 따릅니다.</p>' +
-  '<p><b>보수(v0.36)</b> — 달마다 무장 한 사람에 금 ' + PAY_K.base + ' + ' + PAY_K.per + ' × 품계가 그 무장이 있는 도시에서 나갑니다(군주는 받지 않습니다 · 관문에 있거나 출진 · 이동 중이면 가장 가까운 내 도시). 금이 모자라면 품계가 높은 사람부터 받고, <b>못 받은 사람은 충성 −' + PAY_K.loy + '</b>.</p>' +
-  '<p><b>공적을 쌓는 길</b> — 싸움: 준 피해 25마다 1 · 부대 격파 150 · 함락 300(부장도 함께 오릅니다). 내정 · 외교 · 탐색: 명령마다 10 ~ 30, 등용 성공 60 ~ 100, 화친 80, 항복 권고 ' + YIELD_K.merit + '. <b>v0.41부터</b> 문관은 내정 · 외교 · 탐색의 공적이 ' + MERIT_K.civ + '배이고, <b>공사 · 연구에 묶여 있는 동안에도</b> 열흘마다 ' + MERIT_K.job + ', 자리를 맡은 사람은 달마다 <b>태수 ' + MERIT_K.gov + ' · 군사 ' + MERIT_K.adv + ' · 군단장 ' + MERIT_K.corps + '</b>이 오릅니다.</p>' +
-  '<p><b>포로(v0.36)</b> — 가둔 성에서 달마다 한 사람에 금 ' + CAPTIVE_K.keep + '. 오래 가둘수록 아주 드물게 달아납니다(달마다 가둔 달수 × ' + CAPTIVE_K.per + '% · 많아야 ' + CAPTIVE_K.hi + '%) — <b>그 성의 금이 떨어지면 달마다 ' + CAPTIVE_K.broke + '%</b>. 달아난 포로는 제 세력으로 돌아갑니다. 포로는 가둔 성뿐 아니라 <b>길로 이어진 옆 성에서도</b> 등용할 수 있습니다.</p>' +
-  '<p>군주의 <b>작위</b>는 도시 수를 따릅니다(' + TITLES.slice().reverse().map(function (t) { return t[1] + (t[0] ? ' ' + t[0] + '~' : ''); }).join(' · ') + ').</p>' +
-  '<p><b>공격</b>은 군단장이 이길 만하다고 볼 때만 나섭니다: 낼 수 있는 병력이 <b>(수비 + 가는 동안 늘어날 몫) × ' + CORPS_ATK.mul + ' + ' + fmt(CORPS_ATK.add) + '</b>을 넘고 행동력이 60 모였을 때(지키는 장수의 무력·통솔이 75를 넘으면 그만큼 더 — 100이면 1.5배). 수비에는 그 세력이 12칸 안에 내놓은 부대도 셉니다. 한번 나서면 남은 도시들도 뒤따라 보탭니다. 군단 창에 지금의 병력과 필요한 병력이 적혀 있습니다. 군단이 차지한 거점은 그 군단에 들고, 목표를 손에 넣으면 방침은 군비로 돌아갑니다. 먼저 치면 그 세력과의 초반 보호가 풀리는 것은 내가 칠 때와 같습니다.</p>' +
-  '<p>맡긴 거점과 군단의 부대에는 직접 명령할 수 없습니다. 거점 창 · 부대 창 · 군단 창의 <b>직할로</b>를 누르면 언제든 되돌아옵니다. 포로는 군단장이 풀어 주지 않습니다(등용만 권합니다).</p>' +
-  '<h3>군사(軍師)</h3><p>세력마다 군사를 한 사람 둡니다. <b>STATUS 창 맨 위</b>에 군사의 초상과 한마디가 있고, 그 옆의 <b>임명(바꾸기)</b> 단추로 고릅니다(무장 창의 <b>군사로 삼기</b>도 같습니다). 군사는 지금 가장 급한 일을 말해 주고 — 누르면 그 일로 갑니다 — 내 차례가 시작될 때도 대화창으로 알립니다. 급한 알림이 없을 때는 <b>헌책</b>(평소의 조언)을 하나씩 말하고, <b>다른 조언</b>을 누르면 다음 것을 듣습니다. 처음에는 지력이 가장 높은 무장이 맡고, 군주는 될 수 없습니다. 군사는 <b>등용과 계략을 하기 전에</b> 통할지 미리 말해 줍니다 — 무장을 고르는 표 아래와 부대 창에 초상과 함께 "통할 것입니다 / 어렵겠습니다", 단추에는 <i class="adv y">○</i>(통한다)·<i class="adv n">×</i>(어렵다). 맞힐 확률은 <b>군사의 지력 그대로</b>입니다(지력 84면 84%). 상대가 군사보다 똑똑하면 그 차이의 절반만큼 더 틀립니다(지력 70인 군사가 지력 90인 상대를 보면 60%). ' + ADVISE.min + '% 아래로는 내려가지 않고, 지력 100이라야 늘 맞습니다.</p>' +
-  '<p><b>헌책과 지력</b> — 헌책은 순찰·등용·탐색·포상·훈련·징병·건설·무기·거래·출진 가운데 지금 할 만한 일입니다. 군사의 지력이 높을수록 <b>정말 급한 것부터</b> 말하고(지력이 낮으면 순위가 뒤섞입니다), <b>알아채기 어려운 일</b>(숨은 인재 · 허술한 이웃 거점 · 무엇을 지을지)을 놓치지 않으며, 말이 자세합니다 — 지력 ' + COUNSEL.detail + ' 이상이면 숫자와 보낼 사람까지, ' + COUNSEL.some + ' 이상이면 무엇을 할지, 그 아래는 두루뭉술하게. 징병은 길로 이어진 이웃 세력의 병력이 우리보다 많을 때만 권합니다. 한 번 한 말은 ' + days(COUNSEL.keep) + ' 동안 맨 앞에 다시 세우지 않고, 같은 종류의 말(징병 · 건설 …)도 잇달아 하지 않습니다(급한 일은 예외).</p>' +
-  '<p><b>탐색</b>의 결과도 미리 정해져 있습니다(도시 · 턴 · 그 턴의 몇 번째인가). 탐색할 무장을 고르면 군사가 <b>오늘 숨은 인재를 만날지</b> 말해 줍니다. 숨은 인재가 있는 도시는 헌책으로 귀띔해 주는데, 있는지 없는지를 아는 것도 지력만큼만 맞습니다(달마다 정해집니다).</p>' +
-  '<p>등용과 계략의 성패는 <b>대상마다 미리 정해져 있습니다</b>(계략과 재야·포로 등용은 턴마다, 다른 세력 무장의 등용은 달마다). 그래서 그동안에는 누구에게 다시 물어도 답이 같고, 가장 잘하는 무장이 안 되면 누구도 안 됩니다. 군사를 바꿔 물어도 새로 알 수 있는 것은 없습니다 — 지력이 더 높은 군사의 말이 더 자주 맞을 뿐입니다.</p>' +
-  '<p><b>지력 ' + COUNSEL.deep + ' 이상의 군사</b>는(v0.41) 거점 하나의 일을 넘어 <b>형세</b>(누구와 화친하고 누구를 먼저 칠지) · <b>앞일</b>(적이 다음에 노리는 성, 병량이 바닥날 날) · <b>여러 수</b>(지금은 못 치는 성을 치기까지의 순서, 후방에 노는 병력, 주력에 맞는 연구)를 봅니다. ' + COUNSEL.sharp + ' 이상이면 적이 낼 병력까지 짚습니다. 적의 속내는 군사의 지력만큼 맞습니다.</p>' +
-  '<h3>시대</h3><p>새 판을 시작할 때 <b>아홉 시대</b> 가운데 하나를 고릅니다 — 184년 황건의 난 · 190년 반동탁 연합 · 194년 군웅할거 · 200년 관도대전 · 207년 삼고초려 · 219년 한중 쟁탈 · 221년 이릉대전 · 227년 출사표 · 234년 오장원. 고르는 화면의 지도에 그 해의 세력 판도가 보이고, 지도의 도시나 아래의 군주를 눌러 고릅니다. 시대마다 세력 · 땅 · 무장의 자리가 다릅니다. 그 해에 이미 세상을 떠난 사람은 나오지 않고, 아직 어린 사람은 <b>등장 연도</b>에 나옵니다. 예전 저장은 모두 194년 판입니다.</p>' +
-  '<h3>수명</h3><p>무장에게는 <b>태어난 해와 수명</b>이 있습니다(무장 창의 나이 — 태어난 해가 한 살인 세는나이). 사서에 병으로 · 늙어서 죽었다고 적힌 사람은 <b>역사의 그 해</b>에 세상을 떠납니다. 처형 · 전사 · 암살로 죽은 사람은 이 판에서 그 일을 겪지 않으므로 <b>역사보다 ' + LIFE.add + '년 더</b>, 그래도 ' + LIFE.min + '세가 안 되면 <b>' + LIFE.min + '세까지</b> 삽니다. 숨을 거두기 ' + LIFE.warn + '달쯤 앞서 <b>병석에 눕고</b>(알림), 출진 · 이동 중이면 거점에 돌아올 때까지 버팁니다. 태어난 해 · 죽은 해가 사서에 없는 사람이 많습니다 — 벼슬길과 싸움의 기록으로 어림했고, 그런 해에는 <b>추정</b>이라고 적었습니다. 예전 저장을 열면, 이미 수명이 지난 사람은 한꺼번에 떠나지 않고 ' + LIFE.old + '년에 걸쳐 차례로 떠납니다.</p>' +
-  '<p><b>수명 켬 · 끔</b> — 새 판을 시작할 때 <b>수명</b> 단추로 고르고, 판을 하는 중에도 <b>메뉴</b>에서 바꿉니다. 끄면 무장이 늙어 죽지 않고(가상의 아이도 태어나지 않습니다), 다시 켜면 이미 수명이 지난 사람은 ' + LIFE.old + '년에 걸쳐 차례로 떠납니다. 예전 저장은 켜진 채로 열립니다.</p>' +
-  '<h3>아이</h3><p>사서에 아버지가 적힌 사람(유선 · 조예 · 손등 …)은 <b>태어난 해에 알림</b>이 오고, 등장 연도가 되면 <b>아버지가 섬기는 세력</b>으로 옵니다(아버지가 벼슬하지 않으면 그 집안으로). 수명을 켠 판에서는 해가 바뀔 때 벼슬하는 무장(' + BIRTH.min + ' ~ ' + BIRTH.max + '세)에게서 <b>가상의 아이</b>도 태어납니다 — 한 해에 ' + BIRTH.p + '%(군주는 ' + BIRTH.lord + '%), 한 사람에게 ' + BIRTH.kids + '명까지. 성은 아버지의 성을 따르고, 능력 · 적성 · 특기는 아버지를 닮되 들쭉날쭉합니다. ' + BIRTH.grow + '년 뒤에 장성해 찾아옵니다. <b>아들과 딸</b>이 ' + BIRTH.boy + ' : ' + BIRTH.girl + ' 으로 태어납니다. 초상은 <b>공용 초상 ' + (POOL.n.reduce(function (a, b) { return a + b; }, 0) * 2) + '장</b>(남 · 여 절반씩) 가운데, 그 아이의 <b>가장 뛰어난 능력</b>(무력 · 통솔 · 지력 · 정치 · 매력)에 맞는 모습에서 아직 덜 쓰인 그림부터 고릅니다 — 무력이 으뜸이면 무기를 든 무인, 통솔이면 지휘하는 장수, 지력이면 책사, 정치면 문관, 매력이면 귀인의 모습입니다. 무장 창에 아버지와 자식이 적힙니다.</p>' +
-  '<h3>후계</h3><p>군주가 세상을 떠나면 <b>후계</b>가 뒤를 잇고 세력의 이름이 바뀝니다. 군주의 무장 창(STATUS 창의 초상)에서 <b>후계 정하기</b>, 또는 무장 창의 <b>후계로 세우기</b>로 미리 정할 수 있습니다 — 행동력은 들지 않고 언제든 바꿉니다. 정해 두지 않으면 <b>아들(나이순) → 형제 → 그 밖의 혈연(매력순) → 매력이 높은 무장</b>(통솔 · 정치도 조금 봅니다)의 차례입니다. 뒤를 이을 무장이 한 사람도 없으면 세력은 사라지고 그 땅은 주인 없는 땅이 됩니다.</p>' +
-  '<p><b>후계와 충성</b> — 새 군주가 선대와 <b>한집안</b>(혈연 · 의형제 · 부부)이면 선대의 인연이 그대로 이어집니다(의형제 · 심복은 <b>세신</b>이 됩니다 — 충성 100). 한집안이 아니면 인연이 끊겨, 선대의 <b>일가</b>(혈연 · 의형제 · 부부 · 인척)는 충성이 ' + HEIR.kin[0] + ' ~ ' + HEIR.kin[1] + ' 내리고, <b>심복</b>은 ' + HEIR.bondP + '%로 ' + HEIR.bond[0] + ' ~ ' + HEIR.bond[1] + ' 내립니다. 새 군주와 직접 인연이 있는 사람은 흔들리지 않습니다. 인연이 없던 무장은 <b>흔들릴 수도, 그대로일 수도</b> 있습니다 — ' + HEIR.base + '%에서 새 군주의 매력이 선대보다 낮은 만큼 늘고(1마다 ' + HEIR.cha + '%p), 미리 정해 둔 후계면 ' + HEIR.named + '%p 줄며, 새 군주보다 공적이 높은 사람은 ' + HEIR.merit + '%p 더합니다. 그렇게 흔들리면 ' + HEIR.drop[0] + ' ~ ' + HEIR.drop[1] + ' 내립니다. 새 군주의 매력이 선대보다 ' + HEIR.upAt + ' 넘게 높으면 오르는 사람도 있습니다. 후계를 고르는 창에 누가 뒤를 이으면 어떻게 될지 줄마다 적혀 있습니다.</p>' +
-  '<h3>무장 명부</h3><p>무장은 모두 ' + SCENARIO.officers.length + '명입니다(여성 ' + SCENARIO.women.length + '명 · v0.23에서 다른 시대의 사람 ' + (SCENARIO.officers.length - 425) + '명이 늘었습니다). 그 시대에 이미 세력에 있는 사람 말고는 <b>등장 연도</b>가 되어야 나옵니다: 재야의 사람은 그 도시에서 <b>탐색</b>으로 찾고, 군주의 집안사람과 <b>아버지가 벼슬하고 있는 사람</b>은 해가 바뀔 때 스스로 찾아옵니다(아버지가 섬기는 세력으로). 예전 판의 저장을 불러오면 새 무장이 그 판에 덧붙습니다 — 세력에 있던 사람은 그 세력이 살아 있으면 그 세력으로, 망했으면 그 도시의 재야로 갑니다.</p>' +
-  '<h3>무장 카드와 특기</h3><p>어느 창에서든 <b>무장의 얼굴을 누르면</b> 그 무장의 능력 · 병종 적성 · 특기 풀이 · 있는 곳이 겹쳐 뜹니다. ×나 바깥을 누르면 닫히고, 하던 일(무장 고르기 · 일기토 등)은 그대로 남습니다. 목록의 특기 이름 옆에는 무엇을 하는 특기인지 한 줄이 붙고, 무장을 고르는 표에는 줄마다 <b>병종 적성</b>(창 · 극 · 노 · 기 · 병기)과 특기가 함께 보입니다.</p>' +
-  '<p><b>병종 적성</b>은 부대의 공격 · 방어에 곱해집니다 — C ×' + APT_MUL.C + ' · B ×' + APT_MUL.B + ' · A ×' + APT_MUL.A + ' · S ×' + APT_MUL.S + '(주장 · 부장 가운데 가장 높은 적성). 전법은 C 하나 · B 둘 · A부터 셋을 쓰고, 높을수록 잘 통합니다.</p>' +
-  '<p><b>열전</b> — 무장 창과 무장 카드에는 그 사람이 누구인지 두세 문장이 붙습니다. 사서에 적힌 일을 바탕으로 했고, 연의나 민간 전승에만 나오는 사람 · 일은 그렇다고 적었습니다.</p>' +
-  '<h3>영상</h3><p>제목 화면의 그림이 움직입니다. <b>[새 게임]을 처음 누르면 첫 오프닝</b>이, 새 판을 시작하면 <b>그 시대의 영상</b>(아홉 시대마다 다릅니다 — 30초)이, 천하를 통일하면 <b>그 집안의 끝 영상</b>(조조 · 유비 · 손씨 · 원소 · 동탁 · 여포의 집안은 저마다, 그 밖은 함께 쓰는 영상)이 나옵니다. <b>화면을 누르면 건너뜁니다.</b></p>' +
-  '<p>이 영상들에는 <b>소리</b>가 있습니다 — 메뉴의 <b>효과음</b>이 켜져 있으면 소리가 나고 그동안 음악은 잦아듭니다. 영상은 처음 틀 때 인터넷에서 받습니다(받지 못하면 예전의 짧은 영상이 대신 나옵니다). 메뉴의 <b>영상</b>에서 끌 수 있고, 기기에서 「동작 줄이기」를 켜 두었으면 나오지 않습니다.</p>' +
-  '<p><button class="btn" type="button" data-a="intro">첫 오프닝 다시 보기</button></p>' +
-  '<h3>가늠 — 확률을 말로</h3><p>성공할 가능성은 숫자 대신 <b>매우 높음 · 높음 · 보통 · 낮음 · 매우 낮음</b>과 눈금 다섯 칸으로 보입니다. 가늠하는 이는 군사와 군주 가운데 지력이 높은 쪽입니다 — 그 지력이 ' + ODDS_FINE + ' 미만이면 <b>높음 · 보통 · 낮음</b> 셋으로만 어림합니다(눈금이 흐리게 보입니다).</p><p><b>싸움터에서는 그 부대의 부장이 헤아립니다</b>(부장이 없으면 주장이 스스로). 부장의 <b>지력</b>이 높을수록 계략이 통할지(○ ×)를 잘 맞히고 가능성을 또렷이 보며, <b>통솔</b>이 높을수록 예상 피해를 정확히 내다보고(통솔 ' + STAFF.errAt + ' 이상이면 그대로 · 낮으면 \'약 N\'이 실제와 벌어집니다) 어느 수가 가장 나은지를 바르게 짚습니다. 적을 고르면 뜨는 단추 가운데 <i class="rec" style="position:static;display:inline-flex;transform:none">薦</i>이 붙은 것이 <b>부장이 권하는 수</b>입니다(주는 피해에서 받는 반격을 뺀 기대값이 가장 큰 것 — 헤아림이 모자란 부장은 가끔 다른 수를 권합니다). 숫자로 보고 싶으면 <b>메뉴 → 확률 표시</b>. 어느 쪽으로 보든 규칙의 확률은 같습니다.</p>' +
-  '<h3>충성과 인연</h3><p>군주와 <b>인연</b>(의형제·혈연·부부·인척·심복)이 있는 무장은 충성이 100이고 내려가지 않습니다 — 무장 창의 충성 옆에 그 사이가 적혀 있습니다. 포로가 되어도 주군의 세력이 남아 있는 한 등용에 거의 응하지 않습니다. 그 밖의 무장은 군주의 매력에 따라 80~98 사이에 자리를 잡습니다. 새로 등용한 무장은 70~85에서 시작해 분기마다 2씩 오르고, 포상으로 올린 충성은 천천히 제자리로 돌아옵니다.</p>' +
-  '<h3>닫기(×)와 뒤로 가기</h3><p><b>×는 한 단계만 뒤로</b> 갑니다. 무장 정보를 닫으면 보던 목록으로, 무장 고르는 표를 닫으면 그 앞 창으로 돌아갑니다. 부대에서 대상이나 행군을 고르던 중이면 그것만 물립니다. 막 출진한 부대의 창을 닫으면 나온 성의 출진 탭으로 돌아갑니다.</p>' +
-  '<p>목록·기록·지난 열흘의 일에서 줄을 눌러 지도로 건너뛰면 왼쪽 위에 <b>‹ 목록</b> 같은 단추가 생깁니다. 누르면 보던 자리 그대로 다시 열립니다. 그렇게 열린 거점·부대 창은 ×로도 목록에 돌아갑니다.</p>' +
-  '<h3>조작</h3><p>끌어서 지도를 옮기고, 두 손가락으로 확대·축소합니다. 오른쪽 위 작은 지도를 누르면 그곳으로 건너뜁니다. 거점 이름표의 붉은 낙관 숫자는 아직 일하지 않은 무장 수입니다. 부대 이름표에는 주장의 얼굴이 붙습니다. <b>이름표를 눌러도</b> 그 성 · 부대를 고릅니다.</p>' +
-  '<p><b>부대가 몰려 있을 때</b> — 멀리 볼수록 이름표가 줄어듭니다(병력은 7.6만처럼 줄여 적고, 고른 부대만 끝자리까지 적습니다). 내 부대의 이름표는 <b>둥글고</b> 남의 부대는 <b>모납니다</b>. 부대를 고르면 그 둘레의 다른 이름표가 흐려집니다. 겹쳐서 가려진 부대는 <b>같은 자리를 다시 눌러</b> 다음 것으로 넘어가거나, <b>길게 눌러</b> 그 둘레의 부대 · 거점 목록에서 고르세요.</p>' +
-  '<p><b>화면 진단</b> — 멈춰 있을 때는 지도를 기기 해상도(3배까지)로 다시 그립니다. 흐리거나 느리면 메뉴의 화면 진단에서 해상도 · 그리는 시간을 보고, 거기서 끌 수 있습니다.</p>' +
-  '<h3>지형</h3><p>먹으로 짙게 그린 <b>산</b>과 바다 · 변경은 지나갈 수 없고, 그런 칸에는 <b>칸 줄이 없습니다</b>. 칸 줄이 보이는 곳은 모두 갈 수 있는 땅입니다. 빈 땅을 누르면 지형과 높이가 뜹니다.</p><p><b>높낮이 읽는 법</b> — 땅이 높을수록 <b>누런빛(대자빛)이 한 겹씩 짙어지고</b>, 겹이 바뀌는 곳에 가는 먹선(등고선)이 그어져 있습니다. 한 겹은 높이 3단 — 싸움에서 치는 높이 차의 끝(±' + Math.round(ELEV_K.step * ELEV_K.max * 100) + '%)입니다. 선 하나를 넘어 위에서 치면 높은 곳의 덕을 다 봅니다. <b>강 · 호수 · 바다는 쪽빛</b>입니다.</p><ul>' +
-  '<li><b>높낮이</b> — 칸마다 높이가 있습니다. 치는 칸이 맞는 칸보다 한 단 높을 때마다 주는 피해 <b>+' + Math.round(ELEV_K.step * 100) + '%</b>, 낮을 때마다 −' + Math.round(ELEV_K.step * 100) + '% (' + ELEV_K.max + '단까지). 반격에도 같습니다 — 높은 곳을 차지하면 덜 맞고 더 세게 받아칩니다.</li>' +
-  '<li><b>숲 · 구릉</b> — 이동이 느립니다. 그 위의 부대는 받는 피해 −15%. 숲 속의 부대를 화살로 쏘면 −15% 더. 숲에서는 기병 전법을 쓸 수 없고 불이 번집니다.</li>' +
-  '<li><b>기병</b> — 평지에서 평지의 적을 치면 +10%. 숲 · 구릉에서 치거나 숲 · 구릉의 적을 치면 −15%.</li>' +
-  '<li><b>강</b> — 건너는 데 이동력이 많이 듭니다(나루는 덜). 물 위에서는 공격 −30%, 받는 피해 +20%.</li>' +
-  '<li>부대 창에 선 칸의 지형과 높이가, 적 부대를 고르면 대상 창에 <b>그 싸움에 걸리는 지형의 값</b>이 적힙니다. 예상 피해에는 이미 들어 있습니다.</li></ul>' +
-  '<h3>지도</h3><p>실제 지형(고도·강·해안)과 거점의 실제 위치를 바탕으로 만들었습니다. 가까이 당기면 그 자리의 더 고운 그림을 받아 와 겹칩니다(인터넷이 없으면 본래 그림 그대로). 한 칸은 약 ' + MAPDATA.km + 'km입니다. 황하 하류는 후한 때의 물길을 따릅니다. 바탕 그림은 지도 전체가 한 장이라, 가장 크게 당기면 붓자국이 먹이 번진 듯 부드럽게 보입니다.</p>' +
-  '<h3>일기토</h3><p>무력 ' + DUEL_K.minWar + ' 이상의 주장끼리 붙어 싸우면 낮은 확률로 일기토가 벌어집니다. 옆의 적 부대를 누르고 <b>일기토</b>를 눌러 직접 걸 수도 있습니다(기력 ' + DUEL_K.ask + ' · 응하지 않으면 상대 기력 -' + DUEL_K.refuse + '). 약한 상대일수록 응하지 않습니다.</p>' +
-  '<p><b>AI 도 일기토를 걸어옵니다</b> — 주장의 무력이 ' + DUEL_K.aiMinWar + ' 이상이고 상대보다 ' + (-DUEL_K.aiLead) + ' 넘게 처지지 않을 때(' + DUEL_K.aiAsk + '%). 내 부대에 걸어오면 [지금 할 일]에 뜨고 내 차례에 답합니다: <b>받아들이면</b> 합마다 수를 직접 고르며 겨루고, <b>받지 않으면</b> 내 부대의 기력이 ' + DUEL_K.refuse + ' 내립니다(답하지 않고 턴을 넘겨도 같습니다). 두 부대가 떨어지면 없던 일이 됩니다.</p>' +
-  '<p>합마다 수를 하나 고릅니다 — <b>맹공</b>은 필살을 이기고, <b>필살</b>은 방어를 부수며(피해 1.6배), <b>방어</b>는 맹공을 받아칩니다. 피해는 두 사람의 무력 차로 정해지고, 합을 이기면 기세가 올라 더 세게 칩니다. 화면의 <b>기색</b>은 상대가 낼 수의 낌새입니다(맞을 확률이 적혀 있습니다 — 지력이 높을수록 잘 읽습니다). ' + DUEL_K.rounds + '합 안에 쓰러뜨리지 못하면 남은 힘으로 판정합니다.</p>' +
-  '<p>진 부대는 기력 -' + DUEL_K.morLose + ' · 병력 -' + Math.round(DUEL_K.loss * 100) + '%, 쓰러졌으면 기력 -' + DUEL_K.koMor + ' · 병력 -' + Math.round(DUEL_K.koLoss * 100) + '% · 혼란. 지켜보는 일기토는 [건너뛰기]로 결과만 볼 수 있습니다. AI끼리의 일기토와 내 군단의 일기토는 같은 규칙으로 저절로 판정됩니다.</p>' +
-  '<h3>설전</h3><p>등용할 때 보낼 무장을 고르고 <b>설전</b>을 누르면 주사위 대신 말로 겨룹니다(등용 확률 ' + DUEL_K.talkMin + '% 이상일 때). <b>도리</b>는 이해를, <b>이해</b>는 시세를, <b>시세</b>는 도리를 이깁니다. 피해는 지력 차로 정해지고, 응할 마음이 적은 상대일수록 오래 버팁니다. 이기면 합류하고, 지거나 비기면 거절한 것과 같습니다.</p>' +
-  '<p><b>싸움터의 설전</b>(v0.31) — 옆의 적 부대를 누르고 <b>설전</b>을 누르면 두 부대에서 지력이 가장 높은 사람끼리 겨룹니다(기력 ' + TALK_K.ask + ' · 응할 확률 = ' + TALK_K.accBase + ' + (상대 지력 − 내 지력) × ' + TALK_K.accK + '). 이기면 상대 부대 기력 -' + TALK_K.morLose + '(말문을 막으면 -' + TALK_K.koMor + ')에 ' + TALK_K.conf + '% 로 혼란, 지면 내 부대가 그만큼 잃습니다. 병력은 줄지 않습니다. AI 도 지력이 ' + TALK_K.aiMinInt + ' 이상이고 상대보다 ' + TALK_K.aiLead + ' 넘게 높을 때 걸어옵니다 — 내 차례에 답합니다.</p>' +
-  '<p><b>붙잡기</b>(v0.31) — 다른 세력이 우리 무장을 등용하는 데 성공해도 바로 떠나지 않습니다. 내 차례에 <b>군사</b>(없으면 그 성의 지력이 가장 높은 무장)가 권하러 온 사람과 설전을 벌여, 이기면 남습니다(충성 +' + TALK_K.holdLoy + '). 지거나 비기거나 보내 주면 떠납니다. 붙잡을 사람이 없으면 전처럼 바로 떠납니다. <b>포로</b>는 등용 창에서 포로 → 보낼 사람 → [설전]으로 설득할 수 있습니다.</p>' +
-  '<h3>보물과 명마</h3><p>천하에 ' + ITEMS.length + '가지가 있습니다. <b>무기</b>는 무력, <b>서책</b>은 지력 · 통솔 · 정치, <b>옥새</b>는 매력을 올리고(100을 넘을 수 있습니다), <b>명마</b>를 가진 사람은 부대가 궤멸하거나 성이 떨어져도 사로잡히지 않습니다(달아날 우리 거점이 있을 때). 한 사람이 갈래마다 하나씩 가집니다.</p>' +
-  '<p>시대마다 그 물건을 쥐고 있던 사람이 가지고 시작하고, 주인이 없는 것은 어느 도시에 숨어 있습니다 — 그 도시에서 <b>탐색</b>하면 ' + ITEM_K.find + '% 로 찾습니다(안력은 두 배 · 숨은 인재를 만나지 못했을 때). 보물을 가진 적장을 <b>사로잡으면</b> 보물고로 들어오고, 무장이 세상을 떠나면 제 세력의 보물고로(군주의 것은 뒤를 잇는 사람에게) 갑니다. 거점 창 [인재] 탭의 <b>[보물]</b> 또는 무장 카드에서 <b>하사</b>(충성 +' + ITEM_K.give + ')하고 <b>회수</b>(충성 −' + ITEM_K.take + ')합니다 — 행동력 ' + AP.reward + '.</p>' +
-  '<h3>결혼과 의형제</h3><p>같은 성에 머무는 우리 무장 둘을 맺어 줍니다 — 무장 카드의 <b>[인연 맺기]</b>(금 ' + TIE_K.gold + ' · 행동력 ' + TIE_K.ap + '). <b>의형제</b>는 두 사람 모두 공적 ' + TIE_K.merit + ' 이상(군주는 따지지 않습니다)이고 <b>' + TIE_K.sworn + '명까지 한 무리</b>(무리 안에서는 모두가 서로 형제 — v0.37), <b>혼인</b>은 남녀(' + TIE_K.age + '세부터)가 맺으며 수를 묶지 않습니다(아내에게는 남편이 한 사람). 혈연끼리는 맺지 않습니다. 맺는 자리에서는 두 사람이 말을 주고받습니다.</p>' +
-  '<p><b>신무장(v0.37)</b> — 새 판을 고르는 창의 <b>[신무장]</b>에서 무장을 직접 만듭니다(이름 · 초상 ' + CUSTOM_POR.length + '장 · 능력의 합 ' + CUSTOM_K.sum + ' 까지 · 적성 · 특기). 이 기기에 적어 두고, 켜 둔 사람이 새 판에서 내 군주의 성에 우리 무장으로 함께 시작합니다.</p>' +
-  '<ul><li>맺으면 두 사람의 충성이 100이 되고, 같은 세력에 있는 동안 100에 머물며 남의 등용에 응하지 않습니다. <b>군주와 맺으면 인연</b>이 됩니다.</li>' +
-  '<li><b>곁에서 거듦</b> — 내가 치는 적 부대를 칠 수 있는 자리에 의형제 · 부부의 부대가 있으면 한 번 거듭니다(그 부대 통상 공격의 ' + TIE_K.sup + '배, 반격 없음 · 행동을 쓰지 않습니다). 관우와 장비 같은 <b>역사의 의형제 · 부부</b>도 거듭니다. 혼란 · 위보에 걸린 부대와 수송대는 거들지 못합니다.</li>' +
-  '<li><b>부부의 아이</b> — 수명을 켠 판에서, 해마다 ' + TIE_K.wedP + '% 로 아이가 태어납니다(아내가 ' + TIE_K.wifeMax + '세까지 · 맺지 않은 무장은 ' + BIRTH.p + '%). 아이는 두 사람의 능력을 함께 닮고 ' + BIRTH.grow + '년 뒤 장성합니다.</li></ul>' +
-  '<h3>기술 연구</h3><p>거점 창 [내정] 탭의 <b>[연구]</b>. 세력마다 한 번에 하나씩 연구하고(금 · 행동력 ' + AP.develop + ' · 그 시설이 있는 도시에서 시작), <b>다섯 병종 모두 두 단계</b>입니다(v0.36). 1단계는 금 6,000, 2단계는 금 12,000에 그 시설이 <b>Lv2</b> 이상이어야 하고(대벽력거는 공방과 대장간 Lv2), <b>지력이나 정치가 ' + TECH_K.who[1] + '(2단계 ' + TECH_K.who[2] + ') 이상인 무장</b>이 맡아 끝날 때까지 그 일에 묶입니다. 마치면 그 세력의 그 병종이 모두 바뀝니다 — 이름과 모습도 달라집니다. AI 세력도 연구합니다.</p><ul>' +
-  TECHS.map(function (t) { return '<li><b>' + t.n + '</b> (' + UNIT_TYPES[t.type].name + ' → ' + t.unit + ') — ' + t.desc + ' · 금 ' + fmt(t.gold) + ' · ' + (t.turns * 10) + '일 · ' + FAC[t.fac].name + (t.flv ? (t.fac2 ? ' + ' + FAC[t.fac2].name : '') + ' Lv' + t.flv : '') + (t.need ? ' · ' + techDef(t.need).n + ' 다음' : '') + '</li>'; }).join('') + '</ul>' +
-  '<h3>계절 · 날씨 · 바람</h3><p>지도 왼쪽 위의 표가 지금의 계절 · 날씨 · 바람입니다(화살표 = 바람이 부는 쪽). 누르면 지금의 효과와 <b>열흘 뒤의 날씨</b>가 나옵니다.</p><ul>' +
-  '<li><b>겨울</b>(12 ~ 2월) — 행군이 느려집니다(이동력 ×' + WX_K.snowMp + '). 도착까지의 일수는 이것까지 셈한 값입니다.</li>' +
-  '<li><b>비 · 눈</b> — 불이 빨리 꺼지고 번지지 않습니다. 화계 성공률 −' + WX_K.rainFire + '.</li>' +
-  '<li><b>바람</b> — 등지고 지르는 화계는 세기마다 +' + WX_K.windFire + '(강풍 +' + (3 * WX_K.windFire) + '), 안고 지르면 그만큼 빠집니다.</li>' +
-  '<li><b>강풍</b> — 불이 꺼지지 않고 바람 부는 쪽 칸으로 번집니다(' + WX_K.galeSpread + '% · 숲 ' + WX_K.galeForest + '%). 내 부대와 시설도 탑니다.</li></ul>' +
-  '<h3>군자금 — 진 · 망루 · 독려 · 징발</h3><p>출진 창 ②의 <b>군자금</b>으로 싸우는 부대도 금을 싣습니다(성에 들어가면 그 성의 금이 됩니다 — 빈털터리 성을 빼앗았을 때 쓸 밑천). 금을 실은 부대의 창에 <b>[군자금]</b> 단추가 생깁니다.</p><ul>' +
-  '<li><b>진</b>(금 ' + WAR_K.camp + '): 부대가 선 칸에 칩니다. 안에 든 우리 부대는 받는 피해 −' + Math.round((1 - WAR_K.campDef) * 100) + '%, 차례마다 기력 +' + WAR_K.campMorale + '.</li>' +
-  '<li><b>망루</b>(금 ' + WAR_K.tower + '): 옆의 빈 땅에 섭니다(가장 가까운 적 쪽). 차례마다 ' + WAR_K.towerRange + '칸 안의 적 부대를 <b>모두</b> 쏘고(부대마다 −' + WAR_K.towerDmg[0] + ' ~ ' + WAR_K.towerDmg[1] + '), 그 칸은 누구도 지나지 못합니다. 개수에는 한도가 없고, 우리 망루끼리는 ' + WAR_K.towerGap + '칸을 띄웁니다.</li>' +
-  '<li><b>독려</b>(금 ' + WAR_K.cheer + '): 기력 +' + WAR_K.cheerM + '. <b>징발</b>(금 ' + WAR_K.forage + '): 병량 +' + (WAR_K.forage * WAR_K.forageK) + '. 턴에 한 번씩이고 행동을 쓰지 않습니다.</li></ul>' +
-  '<p><b>짓는 날(v0.41)</b> — 진도 망루도 성에서 ' + WAR_K.baseGap + '칸은 떨어져야 합니다. 부대에 <b>축성</b>이 있거나 가장 높은 지력이 ' + WAR_K.build[0][0] + ' 이상이면 바로 서고, ' + WAR_K.build[1][0] + ' 이상이면 열흘, ' + WAR_K.build[2][0] + ' 이상이면 스무 날, 그 아래면 한 달이 걸립니다. 짓는 동안에는 공사장이고 아무 일도 하지 않으며, <b>우리 부대가 한 칸 안에 있는 턴에만</b> 나아갑니다.</p>' +
-  '<p><b>부수기</b> — 진(내구 ' + WAR_K.campHp + ')도 망루(내구 ' + WAR_K.towerHp + ')도 옆에서 쳐서 부숩니다(노병은 두 칸, 반격 없음, 충차는 두 배). 진 안에 적 부대가 있으면 그 부대를 칩니다. 남의 진에는 들어설 수 없습니다. 지도의 진 · 망루를 누르면 주인 · 내구 · 하는 일이 뜨고, 내 것은 거기서 허물 수 있습니다. 세력이 무너지면 그 진 · 망루도 사라집니다.</p>' +
-  '<p><b>다른 세력도 진과 망루를 씁니다</b>(v0.38): 우리 부대가 다가가면 망루를 세우고, 지키러 나온 부대는 진을 칩니다. 가까이(여섯 칸)에서 지으면 기록에 적힙니다. 내 군단은 진 · 망루를 짓지 않습니다.</p>' +
-  '<p>진과 망루를 지으면 그 부대는 그 턴의 행동을 마칩니다. <b>성의 시설은 부대가 칠 수 없습니다</b>(v0.35 — 불이 태우는 것과 성이 떨어질 때 부서지는 것은 그대로).</p>' +
-  '<h3>불길과 큰 산</h3><p><b>불 칸을 지나가면</b> 칸마다 병력 −' + FIRE_K.pass + ' · 기력 −' + FIRE_K.passM + ', 불 칸에 멈추면 −' + FIRE_K.stop + '(차례를 마칠 때까지 머물면 전처럼 −250 ~ 400). 이 피해로는 전멸하지 않고, <b>이동을 취소하면 되돌아옵니다</b>. 화신은 다치지 않습니다. <b>노병은 큰 산 너머를 쏘지 못합니다</b>(두 칸 사이가 모두 산일 때) — 벽력거와 계략은 넘어갑니다.</p>' +
-  '<h3>외교</h3><p>거점 창의 탭 줄 맨 끝 <b>[외교]</b>(내정 · 출진 · 인재 · 건설 옆). 사신은 그 거점의 쉬는 무장이고, 금도 그 거점에서 나갑니다.</p><ul>' +
-  '<li><b>우호</b>(0~100, 처음 ' + DIP_K.rel0 + ') — 세력 사이의 값입니다. <b>친선</b>(금 ' + DIP_K.giftGold + ' · 행동력 ' + AP.gift + ')으로 ' + DIP_K.giftBase + ' + 사신의 정치 ÷ ' + DIP_K.giftPol + '만큼 오르고(한 세력에 턴마다 한 번), 칠 때마다 −' + DIP_K.hitRel + ', 거점을 빼앗으면 −' + DIP_K.fallRel + ' 더, 달마다 ' + DIP_K.rel0 + ' 쪽으로 ' + DIP_K.drift + '씩 돌아갑니다.</li>' +
-  '<li><b>정전</b>(' + (DIP_K.truceTurns * 10) + '일) · <b>동맹</b>(' + (DIP_K.allyTurns * 10) + '일, 우호 ' + DIP_K.allyRel + ' 이상) — 맺으면 그동안 서로의 부대 · 거점 · 시설을 칠 수 없고 계략도 걸 수 없으며, 서로의 무장에게 등용을 권하지 않습니다. AI 도 지킵니다.</li>' +
-  '<li><b>받아들일 확률</b> = 우호 + 바탕(정전 ' + DIP_K.truceBase + ' · 동맹 ' + DIP_K.allyBase + ') + 사신의 능력(정전은 정치, 동맹은 매력이 70을 넘는 만큼 × ' + DIP_K.envoyK + ') + 힘의 비(우리가 두 배면 +' + DIP_K.powK + ', 저쪽이 두 배면 −' + DIP_K.powK + ') + 저쪽이 다른 세력과 싸우는 중이면 ' + DIP_K.busy + '. 거절당하면 우호 −' + DIP_K.refuse + ', ' + (DIP_K.cool * 10) + '일 뒤에 다시 청할 수 있습니다.</li>' +
-  '<li><b>설전으로 담판</b> — 확률이 ' + DIP_K.talkMin + '% 이상이면 주사위 대신 말로 겨룰 수 있습니다. 상대는 저쪽의 군사(없으면 지력이 가장 높은 무장)이고, 받아들일 마음이 적을수록 오래 버팁니다.</li>' +
-  '<li><b>파기</b> — 그 세력과의 우호 −' + DIP_K.breakRel + ', 다른 모든 세력과의 우호 −' + DIP_K.breakOthers + ', ' + (DIP_K.breakCool * 10) + '일 동안 그 세력에 다시 청하지 못합니다. 깨는 순간부터 서로 칠 수 있습니다.</li>' +
-  '<li><b>항복 권고</b>(v0.31 · 행동력 ' + AP.treaty + ') — 도시가 하나만 남고 우리 병력이 그 ' + YIELD_K.ratio + '배 이상인 이웃 세력에게 권합니다. 받아들일 확률 = ' + YIELD_K.base + ' + (힘의 비 − ' + YIELD_K.ratio + ') × ' + YIELD_K.perRatio + '(+' + YIELD_K.powHi + '까지) + 사신의 매력이 70을 넘는 만큼 × ' + YIELD_K.envoyK + ', ' + YIELD_K.hi + '%까지. ' + YIELD_K.talkMin + '% 부터 설전으로 담판할 수 있습니다. 받아들이면 그 세력의 거점 · 부대 · 무장(군주 포함)이 모두 우리 것이 되고, 물리치면 우호 −' + YIELD_K.refuse + ', ' + (YIELD_K.cool * 10) + '일 뒤에 다시 권할 수 있습니다. AI 세력은 항복을 권하지 않습니다.</li>' +
-  '<li>AI 세력이 달이 바뀔 때 <b>정전 · 동맹을 청해 오기도</b> 합니다(약하거나 다른 싸움에 바쁜 세력, 우호가 높은 세력). [지금 할 일]에 뜨고, 그 턴 안에 답해야 합니다.</li>' +
-  '<li><b>출병 요청</b>(행동력 ' + AP.treaty + ') — <b>동맹</b>에게 그 동맹과 이웃한 세력 하나를 쳐 달라고 청합니다. 받아들이면 ' + (DIP_K.aimTurns * 10) + '일 동안 그 세력을 먼저 노립니다(우리 성에 원군이 들어오는 것은 아닙니다). 받아들일 확률 = 우호 + 바탕 ' + DIP_K.aimBase + ' + 사신의 매력(70을 넘는 만큼 × ' + DIP_K.envoyK + ') + 힘의 비 + 둘이 이미 싸우는 사이면 ' + DIP_K.aimWar + '. 거절당하면 우호 −' + DIP_K.aimRefuse + ', ' + (DIP_K.aimCool * 10) + '일 뒤에 다시.</li>' +
-  '<li><b>AI 끼리도 손을 잡습니다</b> — 병력이 ' + DIP_K.threat + '배 이상인 같은 이웃을 둔 세력끼리 달이 바뀔 때 ' + DIP_K.aiPact + '%로 정전하고, 정전 중이면 ' + DIP_K.aiPactUp + '%로 동맹으로 올립니다. 외교 창의 세력마다 누구와 협정을 맺었는지 적혀 있습니다.</li>' +
-  '<li><b>큰 세력과 연합</b> — 야심 있는 군주는 약한 이웃을 정해 여러 성의 병력을 모아 칩니다. 도시 하나만 남은 세력은 훨씬 큰 이웃에게 항복하기도 합니다. 한 세력이 너무 커지면(우리는 도시 ' + COAL_K.cities.normal + '개부터 — 쉬움 ' + COAL_K.cities.easy + ' · 어려움 ' + COAL_K.cities.hard + '. 둘째보다 ' + COAL_K.lead + '배는 많아야) 이웃들이 연합해 ' + (COAL_K.turns * 10) + '일 동안 그 세력을 먼저 노립니다. 한 세력씩 정전을 맺으면 빠집니다.</li></ul>' +
-  '<h3>역사의 갈림길</h3><p>때와 사람이 맞으면 삼국지의 큰 사건이 찾아옵니다(반동탁 연합 · 삼고초려 · 적벽 · 번성 · 오장원 … 스물다섯 가지). 내 세력의 일이면 내가 정하고, 남의 일이면 그들이 정합니다. 판이 역사와 다르게 흘렀으면 일어나지 않는 것도 있습니다. 묻는 창을 [나중에 정하기]로 닫아 두면 할 일에 남고, 턴을 넘기면 맨 아래 것으로 정해집니다.</p><h3>소리</h3><p><b>음성</b> — 무장이 중국어로 한마디 합니다(출진 · 공격 · 전법 · 대성공 · 실패 · 적 부대 궤멸 · 함락 · 퇴각 · 일기토 · 계략 · 명령 · 등용). 목소리는 다섯 갈래입니다: 맹장(무력 88 이상 · 지력 72 미만) · 군주 · 지장(무력 70 미만) · 무장 · 여장. 싸움에서는 내가 낀 싸움에만 나오고, 칸 위에 뜻이 잠깐 뜹니다. 메뉴의 [음성]으로 끌 수 있고, 효과음을 끄면 함께 꺼집니다.</p><p>효과음과 음악은 메뉴에서 따로 끌 수 있습니다. 음악은 형편에 따라 바뀝니다 — 평시에는 다섯 곡이 차례로 나오고, 다른 세력의 부대가 가까이 오면 긴장된 곡(두 곡)으로, 싸움이 벌어지면 전투 곡(네 곡)으로 넘어갑니다. <b>성을 치거나 내 성이 맞을 때</b>, 적이 내 성 코앞에 와 있을 때는 공성의 곡이, <b>일기토 · 설전</b> 화면에서는 일기토의 곡이 흐릅니다.</p>' +
-  '<h3>저장</h3><p>턴이 끝날 때와 화면을 떠날 때 저절로 저장됩니다(<b>자동</b>) — 제목 화면의 <b>이어하기</b>가 이것을 엽니다. 메뉴의 <b>저장</b>에서 번호 칸 ' + SAVE_SLOTS + '개에 따로 남길 수 있고(찬 칸은 한 번 더 눌러 덮어씁니다), <b>불러오기</b>에서 골라 엽니다. 새 게임을 시작하거나 다른 칸을 불러오면 하던 판은 <b>직전</b> 칸에 한 번 남습니다. 저장은 이 기기의 이 주소에만 남습니다.</p>' +
-  '<h3>긴 창</h3><p>창이나 아래 판의 내용이 화면보다 길면 아래 끝에 <b>둥근 큰 화살표</b>가 뜹니다. 밀어 올리거나 그 화살표를 누르면 내려갑니다.</p><h3>성의 내구 막대</h3><p>지도의 성 이름표 아래에 <b>내구 막대</b>가 있습니다 — 가득하면 종이 빛, 60% 아래로 누런빛, 30% 아래로 붉은빛입니다.</p><h3>이동과 등용의 창</h3><p><b>이동</b>(인재 → 이동): 보낼 곳을 목록에서 누르거나, <b>지도에서 우리 성을 눌러</b> 고른 뒤 [보낸다]. 지도에는 성마다 이름과 걸리는 날수가 뜹니다. 길을 떠난 무장의 상태에는 가는 곳이 적힙니다(허창으로 이동 중). <b>등용</b>: 위의 <b>정렬</b> 줄로 가능성 · 능력(다섯 능력치의 합) · 통솔 · 무력 · 지력 · 정치 · 매력 · 병종 적성(창 · 극 · 노 · 기 · 병기) 순으로 볼 수 있습니다.</p><h3>공유</h3><p>제목 화면과 메뉴의 <b>공유</b>를 누르면 주소와 QR이 적힌 창이 열립니다(<b>보내기</b>로 휴대폰의 공유 창). 주소만 보내면 받는 사람은 새 게임으로 시작합니다.</p><p><b>하던 판을 보내려면</b> 같은 창의 <b>세이브 파일 보내기</b>에서 판을 고르세요 — 공유 창에 파일로 싣거나, 파일로 저장하거나, 글자로 복사할 수 있습니다. 받는 사람은 <b>불러오기 → 파일에서 가져오기</b>(복사해 받았으면 <b>붙여넣기로 가져오기</b>)로 빈 저장 칸에 넣고 불러옵니다.</p>' +
-  '<h3>앱으로 설치</h3><p>첫 화면의 <b>이 폰에 앱으로 설치</b>를 누르세요. 앱 주소(<b>aaronkyung-a11y.github.io/chunhado</b>)를 안드로이드 크롬으로 열었다면 설치 창이 바로 뜨고, 아이폰 · 다른 브라우저에서는 손으로 하는 길(공유 → <b>홈 화면에 추가</b>)을 알려 줍니다. Claude 안에서 연 화면이라면 앱 주소를 알려 줍니다 — 설치는 그 주소에서만 됩니다. 설치하면 앱처럼 전체 화면으로 열리고, 한 번 연 뒤에는 인터넷이 없어도 됩니다. 저장은 여는 곳마다 따로라서, 다른 주소에서 하던 판은 넘어오지 않습니다.</p>' +
-  '<h3>무장이 묶이는 일</h3><p>대부분의 명령은 그 턴에 끝나서, 맡은 무장은 다음 턴에 다시 쓸 수 있습니다. <b>시설 건설</b>만은 여러 턴이 걸리고, 맡은 무장은 <b>완공될 때까지</b> 다른 명령도 출진도 이동도 못 합니다(무장 목록에 "○○ 건설 중"). 급하면 그 시설을 눌러 <b>공사 중단</b>을 하면 풀려납니다 — 들인 금은 돌아오지 않습니다. 성이 함락되면 짓다 만 시설은 버려집니다.</p>' +
-  '<h3>이번 판에 아직 없는 것</h3><p>기교·능력 연구, 진·요새 같은 야전 시설, 항구와 수군은 다음 판에서 넣습니다.</p></div>';
+  '<h3>목표와 한 턴</h3><p>도시 ' + cityCount() + '곳을 모두 차지하면 천하통일입니다. 한 턴은 열흘이고, 무장 한 사람은 한 턴에 한 가지 일을 합니다. 명령은 행동력을 씁니다.</p>' +
+  '<p>무엇을 할지 모르겠으면 아래의 <b>지금 할 일</b>을 누르세요. 새 판을 고를 때나 메뉴에서 <b>첫걸음</b>을 켜면 누를 곳을 하나씩 짚어 줍니다. 시작하고 몇 달은 다른 세력이 먼저 치지 않습니다.</p>' +
+  '<h3>도시 다스리기</h3><ul>' +
+  '<li><b>시설</b>: 시장은 금, 농장은 병량, 병영은 징병, 대장간 · 마구간 · 공방은 무기를 냅니다. 조폐는 곁의 시장을, 곡창은 곁의 농장을 키웁니다. 지은 뒤에는 레벨을 올립니다.</li>' +
+  '<li><b>치안</b>: 낮으면 수입과 징병이 줄고, 20 아래면 징병할 수 없습니다. 순찰로 올립니다.</li>' +
+  '<li><b>병력</b>: 성의 크기와 병영에 따라 한도가 있습니다. 훈련하면 기력이 올라 전법을 쓸 수 있습니다.</li>' +
+  '<li><b>태수</b>: 정치가 높으면 수입이, 통솔이 높으면 성의 방어가 늘어납니다.</li></ul>' +
+  '<h3>연구와 큰 공사</h3><p><b>연구</b>는 병종을 한 단계 올립니다. 세력에 하나씩 합니다. <b>큰 공사</b>는 금과 병량을 크게 들여 ' + GRANDS.map(function (d) { return d.n; }).join(' · ') + '을 세웁니다. 성을 빼앗기면 함께 넘어갑니다.</p>' +
+  '<h3>출진과 행군</h3><p>병과와 무장(주장 하나, 부장 둘까지), 병력과 병량을 정해 나갑니다. 부장의 특기와 높은 능력이 부대에 더해집니다.</p>' +
+  '<p>파란 칸을 누르면 움직이고, 먼 땅을 누르면 여러 턴에 걸쳐 행군합니다. 먼 적이나 적의 성을 누르면 다가가서 칩니다. 산과 능선은 넘지 못하고, 남의 관문은 빼앗아야 지나갑니다. 병량이 떨어지면 병사가 흩어지니 <b>수송</b>으로 보태세요.</p>' +
+  '<h3>싸움</h3><ul>' +
+  '<li><b>상성</b>: 창은 기병에, 기병은 극에, 극은 창에 강합니다. 노병은 두 칸 밖에서 반격 없이 쏘고, 충차는 성벽을 잘 부숩니다.</li>' +
+  '<li><b>전법</b>: 기력을 씁니다. 병과 적성이 높을수록 여러 가지를 잘 씁니다.</li>' +
+  '<li><b>계략</b>: 불을 지르고, 어지럽히고, 속입니다. 지력으로 겨룹니다.</li>' +
+  '<li><b>지형</b>: 높은 데서 치면 세고, 숲과 언덕에서는 덜 맞습니다. 바람이 세면 불이 번집니다.</li>' +
+  '<li><b>군자금</b>: 돈을 싣고 나가면 들판에 진과 망루를 세웁니다.</li>' +
+  '<li>성은 병력이나 내구가 0이 되면 떨어집니다. <b>薦</b>이 붙은 단추가 부장의 추천입니다.</li></ul>' +
+  '<h3>물과 배</h3><p>부대가 물에 들면 저절로 배를 탑니다. 물 위에서는 배와 <b>수군 적성</b>으로 싸웁니다. 몽충은 누선에, 누선은 주가에, 주가는 몽충에 강합니다. 몽충과 누선은 나루가 있는 도시의 공방에서 만들어 출진할 때 고릅니다.</p>' +
+  '<h3>일기토와 설전</h3><p>일기토는 무력이 높은 주장끼리 겨룹니다. 맹공은 필살을, 필살은 방어를, 방어는 맹공을 이깁니다. 설전은 지력으로 겨룹니다. 도리는 이해를, 이해는 시세를, 시세는 도리를 이깁니다.</p>' +
+  '<h3>사람 얻기</h3><p><b>탐색</b>으로 숨은 인재를 찾고 <b>등용</b>으로 부릅니다. 포로와 이웃 성의 무장도 부를 수 있습니다. 한 사람에게는 한 달에 한 번입니다. 가까운 사이인 무장을 보내면 잘 응합니다.</p>' +
+  '<p>충성이 낮으면 남의 부름에 응합니다. 포상과 보물로 올리세요. 공적이 쌓인 사람은 관직에 임명하면 능력이 오릅니다. 새 판을 고르는 창의 <b>신무장</b>에서 무장을 직접 만들 수도 있습니다.</p>' +
+  '<h3>사람 사이</h3><ul>' +
+  '<li><b>의형제와 부부</b>: 충성이 100이 되고, 곁에서 싸우면 거들어 줍니다.</li>' +
+  '<li><b>벗과 원수</b>: 벗이 부장이면 공격 · 방어 ' + pctTxt(REL_K.pair) + ', 원수가 한 부대면 ' + pctTxt(REL_K.rift) + ', 원수의 부대를 칠 때는 피해 ' + pctTxt(REL_K.rage) + '. 함께 이기면 가까워집니다.</li>' +
+  '<li><b>수명과 후계</b>: 군주가 세상을 떠나면 후계가 잇습니다. 군주의 창에서 미리 정할 수 있습니다. 수명은 메뉴에서 끌 수 있습니다.</li></ul>' +
+  '<h3>외교</h3><p>친선으로 우호를 올린 뒤 정전이나 동맹을 맺습니다. 동맹에는 출병을 청하고, 도시가 하나 남은 약한 이웃에는 항복을 권할 수 있습니다. 한 세력이 너무 커지면 이웃들이 <b>연합</b>해 칩니다.</p>' +
+  '<h3>이민족</h3><p>남만 · 강족 · 오환 · 산월이 지도의 끝에 삽니다. 마음이 사나우면 가까운 성을 칩니다. 선물로 달래고, 토벌해서 사로잡은 우두머리를 놓아주면 마음이 기웁니다. 마음이 100이 되거나 일곱 번 놓아주면 우리를 따릅니다.</p>' +
+  '<h3>군단</h3><p>먼 거점은 군단에 맡길 수 있습니다. 내정 · 군비 · 공격 · 지원 가운데 방침을 주면 군단장이 알아서 다스립니다. <b>직할로</b>를 누르면 되돌아옵니다.</p>' +
+  '<h3>군사(軍師)</h3><p>지금 급한 일을 말해 주고, 등용과 계략이 통할지 ○ × 로 미리 알려 줍니다. 지력만큼 맞습니다(지력 84면 84%).</p>' +
+  '<h3>때와 하늘</h3><ul>' +
+  '<li><b>계절과 날씨</b>: 겨울에는 행군이 느리고, 비와 눈은 불을 끕니다. 지도 왼쪽 위의 표를 누르면 지금의 효과가 나옵니다.</li>' +
+  '<li><b>역사의 갈림길</b>: 때와 사람이 맞으면 삼국지의 큰 사건이 찾아오고, 내 세력의 일은 내가 정합니다.</li>' +
+  '<li><b>하늘의 일</b>: 가뭄 · 홍수 · 메뚜기 · 역병이 들고 풍년도 옵니다. 수로와 상평창이 피해를 줄입니다.</li></ul>' +
+  '<h3>영상과 소리</h3><p>시대의 영상과 전투 장면은 화면을 누르면 넘어갑니다. 음악 · 효과음 · 음성 · 영상은 메뉴에서 따로 끕니다.</p><p><button class="btn" type="button" data-a="intro">첫 오프닝 다시 보기</button></p>' +
+  '<h3>저장과 설치</h3><p>턴이 끝날 때마다 저절로 저장됩니다. 메뉴의 <b>저장</b>에서 번호 칸 ' + SAVE_SLOTS + '개에 따로 남길 수 있습니다. 저장은 이 기기에만 남고, <b>공유</b>에서 파일로 옮길 수 있습니다.</p><p>첫 화면의 <b>이 폰에 앱으로 설치</b>를 누르면 인터넷이 없어도 할 수 있습니다.</p>' +
+  '<h3>조작</h3><p>끌어서 옮기고, 두 손가락으로 키웁니다. 작은 지도를 누르면 그곳으로 갑니다. 얼굴을 누르면 그 무장의 카드가 뜹니다. 부대가 겹쳐 있으면 같은 자리를 다시 누르거나 길게 누르세요. 느리거나 흐리면 메뉴의 <b>화면 진단</b>을 보세요.</p>' +
+  '</div>';
 /* 도움말은 제목만 보이게 접어 둔다(v0.9.2) — 누른 토막만 펼쳐진다 */
 function helpSections() {
   var body = HELP_HTML.replace(/^<div class="help">/, '').replace(/<\/div>$/, ''), parts = body.split('<h3>'), h = '<div class="help acc">';
@@ -4184,7 +4194,7 @@ function showMenu() {
   showDialog({
     render: function () {
       return dlgHead('메뉴 — ' + GAME_VERSION) + '<div class="dlg-b"><div class="cmds mnu-top"><button class="cmd" type="button" data-a="save"><b>저장</b></button><button class="cmd" type="button" data-a="load"><b>불러오기</b></button></div><div class="cmds mnu-rest">' +
-        '<button class="cmd" type="button" data-a="talk"><b>대화창 ' + (UI.talk === false ? '꺼짐' : '켜짐') + '</b></button><button class="cmd" type="button" data-a="snd"><b>효과음 ' + (UI.sound ? '켜짐' : '꺼짐') + '</b></button><button class="cmd" type="button" data-a="voi"><b>음성 ' + (UI.voice === false ? '꺼짐' : '켜짐') + '</b><small>' + (UI.sound ? '중국어' : '효과음이 꺼져 있음') + '</small></button><button class="cmd" type="button" data-a="mus"><b>음악 ' + (UI.music ? '켜짐' : '꺼짐') + '</b>' + (UI.music && BGM.mode === 'file' ? '<small>연주곡</small>' : (UI.music && BGM.mode === 'syn' ? '<small>만든 음악</small>' : '')) + '</button><button class="cmd" type="button" data-a="spd"><b>열흘 재생</b><small>' + SPEEDS[UI.pspeed][0] + '</small></button><button class="cmd" type="button" data-a="pct"><b>확률 표시</b><small>' + (UI.pct ? '숫자(%)' : '말로 가늠') + '</small></button><button class="cmd" type="button" data-a="vid"><b>영상 ' + (UI.video === false ? '꺼짐' : '켜짐') + '</b><small>제목 · 오프닝 · 끝</small></button><button class="cmd" type="button" data-a="help"><b>도움말</b></button><button class="cmd" type="button" data-a="share"><b>공유</b></button><button class="cmd" type="button" data-a="diag"><b>화면 진단</b><small>해상도 · 속도</small></button>' + feedbackBtn() +
+        '<button class="cmd" type="button" data-a="talk"><b>대화창 ' + (UI.talk === false ? '꺼짐' : '켜짐') + '</b></button><button class="cmd" type="button" data-a="snd"><b>효과음 ' + (UI.sound ? '켜짐' : '꺼짐') + '</b></button><button class="cmd" type="button" data-a="voi"><b>음성 ' + (UI.voice === false ? '꺼짐' : '켜짐') + '</b><small>' + (UI.sound ? '중국어' : '효과음이 꺼져 있음') + '</small></button><button class="cmd" type="button" data-a="mus"><b>음악 ' + (UI.music ? '켜짐' : '꺼짐') + '</b>' + (UI.music && BGM.mode === 'file' ? '<small>연주곡</small>' : (UI.music && BGM.mode === 'syn' ? '<small>만든 음악</small>' : '')) + '</button><button class="cmd" type="button" data-a="spd"><b>열흘 재생</b><small>' + SPEEDS[UI.pspeed][0] + '</small></button><button class="cmd" type="button" data-a="pct"><b>확률 표시</b><small>' + (UI.pct ? '숫자(%)' : '말로 가늠') + '</small></button><button class="cmd" type="button" data-a="vid"><b>영상 ' + (UI.video === false ? '꺼짐' : '켜짐') + '</b><small>제목 · 오프닝 · 끝</small></button><button class="cmd" type="button" data-a="warf"><b>전투 장면 ' + (UI.warf === false || UI.video === false ? '꺼짐' : '켜짐') + '</b><small>함락 · 궤멸</small></button><button class="cmd" type="button" data-a="chr"><b>천하의 기록</b><small>지도 · 연표</small></button><button class="cmd" type="button" data-a="help"><b>도움말</b></button><button class="cmd" type="button" data-a="gdm"><b>첫걸음 ' + (guideOf() ? '켜짐' : '꺼짐') + '</b><small>' + (guideOf() ? (G.guide.i + 1) + ' / ' + GUIDE.length : '처음 하는 분께') + '</small></button><button class="cmd" type="button" data-a="share"><b>공유</b></button><button class="cmd" type="button" data-a="diag"><b>화면 진단</b><small>해상도 · 속도</small></button>' + feedbackBtn() +
         '<button class="cmd" type="button" data-a="life"><b>수명 ' + (G.life === 1 ? '켜짐' : '꺼짐') + '</b></button>' +
         '<button class="cmd" type="button" data-a="title"><b>처음으로</b></button></div><p class="note dfm">난이도 <b>' + diffOf().name + '</b> — ' + diffText(G.diff) + '</p><p class="note">턴마다 자동 저장 · 저장 칸 ' + SAVE_SLOTS + '개 · 이 기기에만 남습니다(다른 기기로는 공유 → 세이브 파일 보내기)</p></div>';
     },
@@ -4196,6 +4206,9 @@ function showMenu() {
       voi: function () { UI.voice = UI.voice === false; if (UI.voice === false) voiceStop(true); saveOpts(); toast(UI.voice ? '음성 켬 — 무장이 중국어로 한마디 합니다' : '음성 끔', 2000); refreshDialog(); },
       mus: function () { UI.music = !UI.music; saveOpts(); if (UI.music) playBgm(bgmForState()); else stopBgm(); refreshDialog(); },
       spd: function () { UI.pspeed = (UI.pspeed + 1) % 4; saveOpts(); toast(UI.pspeed ? '열흘 재생: ' + SPEEDS[UI.pspeed][0] : '열흘 재생 끔 — 요약만', 2000); refreshDialog(); },
+      warf: function () { if (UI.video === false) return toast('영상이 꺼져 있습니다 — 영상부터 켜십시오'); UI.warf = UI.warf === false; saveOpts(); toast(UI.warf ? '전투 장면 켬 — 성이 떨어지거나 큰 부대가 무너질 때' : '전투 장면 끔', 2200); refreshDialog(); },      // v0.46
+      chr: function () { showChron(); },                            // v0.48
+      gdm: function () { if (guideOf()) { G.guide.off = 1; guideHide(); saveGame(); refreshDialog(); refreshSheet(); toast('첫걸음을 접었습니다'); return; } if (G.guide && G.guide.i < GUIDE.length) { delete G.guide.off; G.guide.c = {}; G.guide.t = G.turn; } else guideStart(); closeDialog(); clearSel(); HOME.open = true; showHome(); saveGame(); toast('첫걸음을 시작합니다'); },      // v0.47
       vid: function () { UI.video = UI.video === false; saveOpts(); toast(UI.video ? '영상 켬 — 제목 화면 · 첫 오프닝 · 시대의 영상 · 끝' : '영상 끔', 2200); refreshDialog(); },
       pct: function () { UI.pct = !UI.pct; saveOpts(); toast(UI.pct ? '확률을 숫자(%)로 보여 줍니다' : '확률을 말로 가늠해 보여 줍니다 — 높음 · 보통 · 낮음', 2400); refreshDialog(); refreshSheet(); },
       life: function () { var on = lifeSet(G.life !== 1); saveGame(); toast(on ? '수명 켬 — 무장이 제 수명에 세상을 떠나고 아이가 태어납니다' : '수명 끔 — 무장이 늙어 죽지 않습니다(아이도 태어나지 않습니다)', 2600); refreshDialog(); },
@@ -4240,7 +4253,7 @@ function showDiag() {
   }, true);
 }
 /* ---------- 저장 ---------- */
-function saveOpts() { try { localStorage.setItem('chunhado_opts', JSON.stringify({ sound: UI.sound, music: UI.music, pspeed: UI.pspeed, home: HOME.open, talk: UI.talk !== false, voice: UI.voice !== false, pct: !!UI.pct, tback: !!UI.tback, video: UI.video !== false, sharp: UI.sharp !== false })); } catch (e) { /* */ } }
+function saveOpts() { try { localStorage.setItem('chunhado_opts', JSON.stringify({ sound: UI.sound, music: UI.music, pspeed: UI.pspeed, home: HOME.open, talk: UI.talk !== false, voice: UI.voice !== false, pct: !!UI.pct, tback: !!UI.tback, video: UI.video !== false, warf: UI.warf !== false, sharp: UI.sharp !== false })); } catch (e) { /* */ } }
 function loadOpts() {
   try {
     var o = JSON.parse(localStorage.getItem('chunhado_opts') || '{}');
@@ -4250,6 +4263,7 @@ function loadOpts() {
     if (o.talk === false) UI.talk = false;
     if (o.voice === false) UI.voice = false;
     if (o.pct === true) UI.pct = true;                         // v0.18: 확률을 숫자로(기본은 말)
+    if (o.warf === false) UI.warf = false;                     // v0.46
     if (o.video === false) UI.video = false;                   // v0.19: 영상 끔
     if (o.sharp === false) UI.sharp = false;                   // v0.27: 멈췄을 때 기기 해상도로 다시 그리기를 끔
     if (o.tback === true) UI.tback = true;                     // v0.18.1: 수송 창의 '짐을 내린 뒤 돌아온다'
@@ -4430,7 +4444,7 @@ function spdK() { return SPEEDS[UI.pspeed][1] || 1; }
    명령을 기다리는 부대가 있으면 전처럼 늘 묻고, 위험(바닥나는 병량 · 코앞의 적 · 떠날 듯한 무장)만 있을 때는 새로 생긴 것이 있을 때만 묻는다 */
 function endRisks() {
   var f = G.player, out = [], us = directUnits(f), pend = pendingUnits();
-  if (histAsk()) out.push({ k: 'hist', t: '정하지 않은 역사의 갈림길', v: histAsk().E.n, go: ['hist'] });      // v0.44(100)
+  if (histAsk()) out.push({ k: 'hist', t: histAsk().E.tr ? '국경의 일' : histAsk().E.sky ? '하늘의 일' : histAsk().E.rep ? '답을 기다리는 사람의 일' : '정하지 않은 역사의 갈림길', v: histAsk().E.n, go: ['hist'] });      // v0.44(100)
   if (pend.length) out.push({ k: 'pend', n: pend.length, t: '명령을 기다리는 부대', v: pend.length + '부대', go: ['unit', pend[0].id] });
   us.filter(function (x) { return x.troops > 0 && x.type !== 'trans' && unitFoodTurns(x) <= 3; }).sort(function (x, y) { return unitFoodTurns(x) - unitFoodTurns(y); }).slice(0, 3).forEach(function (x) { var d = unitFoodTurns(x); out.push({ k: 'food' + x.id + (d <= 1 ? '!' : ''), t: uName(x) + '의 병량', v: d < 1 ? '바닥' : days(Math.floor(d)) + '치', hot: d <= 1, go: ['unit', x.id] }); });
   directBases(f).map(function (b) { return { b: b, e: enemyUnitsNear(f, b.c, b.r, 2) }; }).filter(function (x) { return x.e.length; }).slice(0, 3).forEach(function (x) { var t = 0; x.e.forEach(function (e) { t += e.troops; }); out.push({ k: 'near' + x.b.id, t: x.b.n + '에 닿은 적', v: x.e.length + '부대 ' + fmtK(t), hot: 1, go: ['base', x.b.id] }); });
@@ -4764,7 +4778,7 @@ function presentEvent(e, cb) {
   } else if (e.t === 'act') {
     if (e.f === G.player || e.tf === G.player) {                                          // 내가 얽힌 싸움이면 전투 음악으로 · v0.33(10): 성을 치는 싸움이면 공성곡(같은 열흘 안에서는 전투 → 공성으로만 바뀐다)
       var sg = !!(e.res && e.res.tbase >= 0);
-      if (UI.battleTurn !== G.turn) battleBgm(sg);      // v0.34(22): 같은 열흘 안에서는 곡을 바꾸지 않는다
+      warPre(); if (UI.battleTurn !== G.turn) battleBgm(sg);      // v0.34(22): 같은 열흘 안에서는 곡을 바꾸지 않는다
     }
     focusNear(e.tc, e.tr, pg(function () {
       var rec = e.res.duelRec, replay = !!(rec && e.res.duel && !P.skip && (e.f === G.player || e.tf === G.player));      // v0.24: 일기토를 다시 그려 보일 것이면 승패(말 · '일기토 패' 글씨)는 그 화면이 닫힌 뒤에
@@ -4783,6 +4797,7 @@ function presentEvent(e, cb) {
           return;
         }
         if (replay) { setCaption(e.f, resultMsg(e.name, e.res), capCls); duelLossFx(e.res, 0); }      // 연출 사이에 건너뛰기를 눌렀다 — 화면 없이 결과만
+        if (!e.res.fell && e.dead && warShow(warOfDead(e.dead, e.res.ploy === '화계' || e.res.tac === '화선'), pg(function () { pwait(300 * k, cb); }))) return;      // v0.46
         pwait((e.res.fell ? 200 : 700) * k, cb);
       }), function () { resultFx(e.res, replay); });   // 함락이면 바로 뒤에 함락 장면이 따로 나온다
       P.ans = UI.anims.slice(n0);
@@ -4790,6 +4805,7 @@ function presentEvent(e, cb) {
   } else if (e.t === 'fall') {
     b = G.bases[e.b];
     focus(b.c, b.r, pg(function () {
+      if (!e.film) { e.film = 1; if (warShow(warOfFall(e), pg(function () { presentEvent(e, cb); }))) return; }      // v0.46: 성이 떨어지는 장면을 먼저
       var mine = e.old === G.player;
       setCaption(e.by, e.old < 0 ? '<b>' + josa(facName(e.by) + '군', '이가') + ' 주인 없는 ' + josa(b.n, '을를') + ' 차지</b>' : '<b>' + josa(facName(e.by) + '군', '이가') + ' ' + josa(b.n, '을를') + (b.kind === 'gate' ? ' 점령' : ' 함락') + '!</b> (' + facName(e.old) + '군 → ' + facName(e.by) + '군)' + (e.lost ? ' · 시설 ' + e.lost + '곳 소실' : '') + (mine ? '<br>우리 거점을 잃었습니다' : ''), mine ? 'hit' : 'big');
       sfx('fall'); if (e.by === G.player) sfx('cheerlate');
@@ -4969,10 +4985,10 @@ function showOverDialog(win) {
       return '<div class="dlg-h"><h2>' + (win ? '천하통일' : '패망') + '</h2></div><div class="dlg-b">' +
         (win ? '<div class="card endc">' + (Lp ? sceneTag(Lp) : '') + '<div><p>' + dateStr() + ', ' + josa(Fp.name, '이가') + ' 천하를 하나로 만들었습니다.</p><p class="endt">' + (E ? E.t : ENDING_COMMON.replace('{n}', Fp.name)) + '</p></div></div>'
              : '<p>' + dateStr() + ', ' + Fp.name + ' 세력은 역사 속으로 사라졌습니다.</p>') + '</div>' +
-        '<div class="dlg-f"><div class="pv">' + fmt(G.turn * 10) + '일째</div><button class="btn pri" type="button" data-a="t">처음으로</button></div>';
+        '<div class="dlg-f"><div class="pv">' + fmt(G.turn * 10) + '일째</div><button class="btn" type="button" data-a="chr">천하의 기록</button><button class="btn pri" type="button" data-a="t">처음으로</button></div>';
     },
     lock: true,                                                    // 바깥을 눌러도 닫히지 않는다(닫히면 끝난 판에 갇힌다)
-    on: { t: function () { closeDialog(); cineHide(); UI.ending = null; G = null; UI.ret = null; hideSheet(); showTitle(); playBgm('title'); } }
+    on: { chr: function () { showChron(function () { setTimeout(function () { if (G && G.over && !MODAL) showOverDialog(win); }, 0); }); }, t: function () { closeDialog(); cineHide(); UI.ending = null; G = null; UI.ret = null; hideSheet(); showTitle(); playBgm('title'); } }
   });
 }
 
@@ -5091,7 +5107,7 @@ function flowCustomEdit(idx) {
   }, true);
 }
 function showFactionSelect() {
-  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, hist: UI.histPick !== false, diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
+  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, hist: UI.histPick !== false, guide: UI.guidePick !== undefined ? UI.guidePick : (!lsGet('chunhado_first') && !hasSave()), diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
   function load() {                                              // v0.23: 시대를 바꾸면 그 시대의 세력으로 다시 채운다(판은 건드리지 않는다)
     S = scenarioPeek(st.scen);
     info = S.factions.map(function (sf, i) {
@@ -5110,6 +5126,7 @@ function showFactionSelect() {
         '<p class="era-hint">' + (st.f >= 0 ? '<b>' + info[st.f].n + '</b> — ' + info[st.f].cities.join(' · ') : '지도의 도시나 아래의 군주를 눌러 고르세요') + '</p></div>';      // v0.32(6)
       h += '<button type="button" class="lifeb' + (st.life ? ' on' : '') + '" data-a="life" aria-pressed="' + (st.life ? 'true' : 'false') + '"><b>수명 ' + (st.life ? '켬' : '끔') + '</b><span>' + (st.life ? '무장이 제 수명에 세상을 떠나고, 아이가 태어납니다' : '무장이 늙어 죽지 않습니다 · 아이도 태어나지 않습니다') + '</span></button>';
       h += '<button type="button" class="lifeb' + (st.hist ? ' on' : '') + '" data-a="hist" aria-pressed="' + (st.hist ? 'true' : 'false') + '"><b>역사 ' + (st.hist ? '켬' : '끔') + '</b><span>' + (st.hist ? '때와 사람이 맞으면 삼국지의 큰 사건이 찾아와 갈림길을 묻습니다' : '역사 속 사건이 일어나지 않습니다') + '</span></button>';      // v0.44(100)
+      h += '<button type="button" class="lifeb' + (st.guide ? ' on' : '') + '" data-a="guide" aria-pressed="' + (st.guide ? 'true' : 'false') + '"><b>첫걸음 ' + (st.guide ? '켬' : '끔') + '</b><span>' + (st.guide ? '군사가 하나씩 시키고 누를 곳을 짚어 줍니다' : '안내 없이 시작합니다') + '</span></button>';      // v0.47(99)
       var cuN = customLoad().filter(function (x) { return x.on !== false; }).length, cuAll = customLoad().length;      // v0.37(14)
       h += '<button type="button" class="lifeb custb' + (cuN ? ' on' : '') + '" data-a="cust"><b>신무장 ' + cuN + '명</b><span>' + (cuAll ? (cuN ? '직접 만든 무장이 내 군주의 성에서 함께 시작합니다' : '만든 무장이 있으나 모두 꺼 두었습니다') + ' — 눌러서 만들기 · 고치기' : '무장을 직접 만들어 이 판에 내보냅니다 — 눌러서 만들기') + '</span></button>';
       h += '<div class="dfb" role="group" aria-label="난이도"><span class="dfl">난이도</span>';      // v0.30(13)
@@ -5125,10 +5142,11 @@ function showFactionSelect() {
       scen: function (el) { st.scen = el.getAttribute('data-v'); st.f = -1; UI.scenPick = st.scen; load(); sfx('ui'); refreshDialog(); },
       life: function () { st.life = !st.life; UI.lifePick = st.life; sfx('ui'); refreshDialog(); },
       hist: function () { st.hist = !st.hist; UI.histPick = st.hist; sfx('ui'); refreshDialog(); },
+      guide: function () { st.guide = !st.guide; UI.guidePick = st.guide; sfx('ui'); refreshDialog(); },      // v0.47
       diff: function (el) { st.diff = el.getAttribute('data-v'); UI.diffPick = st.diff; sfx('ui'); refreshDialog(); },
       f: function (el) { st.f = +el.getAttribute('data-v'); refreshDialog(); },
       cust: function () { flowCustom(); },
-      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff); if (!st.hist) G.histOff = 1; customAdd(customLoad().filter(function (x) { return x.on !== false; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
+      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff); if (!st.hist) G.histOff = 1; if (st.guide) guideStart(); customAdd(customLoad().filter(function (x) { return x.on !== false; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
     }
   });
 }

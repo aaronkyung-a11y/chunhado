@@ -35,7 +35,7 @@ def pick(pg, scen, lord):                                # 시대와 군주를 �
 def begin(pg, scen, lord):
     pick(pg, scen, lord); dtap(pg, '#modal [data-a=go]')
 def open_help_video(pg):                                 # 도움말은 접힌 목록이다 — '영상'을 눌러 편다
-    i = pg.evaluate('''() => { var ss = document.querySelectorAll('#modal summary'); for (var i = 0; i < ss.length; i++) if (ss[i].textContent.trim() === '영상') return i; return -1; }''')
+    i = pg.evaluate('''() => { var ss = document.querySelectorAll('#modal summary'); for (var i = 0; i < ss.length; i++) if (ss[i].textContent.trim() === '영상과 소리') return i; return -1; }''')
     assert i >= 0
     pg.locator('#modal summary').nth(i).scroll_into_view_if_needed(); pg.wait_for_timeout(150); dtap(pg, '#modal summary', i)
     pg.locator('#modal [data-a=intro]').scroll_into_view_if_needed(); pg.wait_for_timeout(200)
@@ -71,7 +71,7 @@ def steps(pg):
     pg.evaluate('closeDialog()'); pg.wait_for_timeout(200)
     tapsel(pg, '#tHelp'); pg.wait_for_timeout(300)
     hp = pg.evaluate('''() => { var b = document.querySelector('#modal [data-a=intro]'); return { btn: b ? b.textContent : '', txt: document.querySelector('#modal .dlg').textContent }; }''')
-    ok(hp['btn'] == '첫 오프닝 다시 보기' and '그 시대의 영상' in hp['txt'] and '그 집안의 끝 영상' in hp['txt'] and '효과음' in hp['txt'] and '소리는 없습니다' not in hp['txt'], '도움말의 영상: 첫 오프닝 · 시대의 영상 · 집안의 끝 영상 · 소리(효과음) — [첫 오프닝 다시 보기] 단추')
+    ok(hp['btn'] == '첫 오프닝 다시 보기' and '시대의 영상' in hp['txt'] and '효과음' in hp['txt'], '도움말의 영상 — [첫 오프닝 다시 보기] 단추')
     open_help_video(pg); dtap(pg, '#modal [data-a=intro]')
     c5 = playing(pg)
     ok(c5['name'] == 'intro' and c5['on'] and not c5['modal'], '[첫 오프닝 다시 보기] — 도움말이 닫히고 다시 돈다')

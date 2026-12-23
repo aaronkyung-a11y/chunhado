@@ -1,0 +1,56 @@
+{
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A lonely thatched cottage behind a brushwood fence at the end of a mountain path in morning mist, its gate slightly open, bamboo leaning over the roof. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges; the lower third stays pale and nearly empty. Black ink and gray wash only, plus exactly one accent color (plum-blossom red) on a few blossoms on one branch; everything else is black, gray and white. No people anywhere. Banners, scrolls and papers are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Inside a dim army tent: a low table with two wine cups, one tipped over and spilled, and two sheathed swords lying across each other between them, cold light from the tent flap. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges; the lower third stays pale and nearly empty. Black ink and gray wash only, plus exactly one accent color (vermilion red) on the tassels of two swords; everything else is black, gray and white. No people anywhere. Banners, scrolls and papers are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Night at a low writing table by an open round window: an unfolded blank letter, a brush resting on an inkstone, a small oil lamp, and beyond the window a wide river with one distant boat. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges; the lower third stays pale and nearly empty. Black ink and gray wash only, plus exactly one accent color (candle-flame orange) on the flame of one small oil lamp; everything else is black, gray and white. No people anywhere. Banners, scrolls and papers are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 3,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). Night in a barracks yard: large round wine jars and scattered cups around a low camp fire, spears stacked against a rack, the moon over the palisade. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges; the lower third stays pale and nearly empty. Black ink and gray wash only, plus exactly one accent color (ember orange) on the camp fire; everything else is black, gray and white. No people anywhere. Banners, scrolls and papers are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  },
+  {
+   "index": 4,
+   "params": {
+    "model": "auto",
+    "use_case": "illustration",
+    "aspect_ratio": "3:2",
+    "prompt": "East Asian ink-brush painting, late Han dynasty of China (around AD 200). A quiet study before dawn: tall shelves of rolled bamboo slips, a low table with an open blank bamboo scroll, two empty seat cushions facing each other, one lamp burning. Bold dry-brush strokes, layered gray ink wash, ink splatter, generous empty white paper around the scene and fading edges; the lower third stays pale and nearly empty. Black ink and gray wash only, plus exactly one accent color (candle-flame orange) on the flame of one lamp; everything else is black, gray and white. No people anywhere. Banners, scrolls and papers are blank. No writing, no letters, no seals, no signature, no border, no frame."
+   }
+  }
+ ],
+ "keys": [
+  "af_rec",
+  "af_feud",
+  "af_let",
+  "af_wine",
+  "af_teach"
+ ]
+}

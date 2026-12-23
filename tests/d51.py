@@ -94,7 +94,7 @@ def steps(pg):
     print('   ', t7)
     ok(all(t7[k] == [True, False] for k in ('home', 'mil', 'men', 'fac')) and t7['tabs'][-1].startswith('외교') and t7['fit'], '[외교]는 탭 줄의 맨 끝에 — 인재 탭의 명령 단추에는 없다 %s' % t7['tabs'])
     tapsel(pg, '#sheet .tabs [data-a=dip]'); pg.wait_for_timeout(400)
-    ok(head(pg).startswith('외교 — ') and pg.evaluate('''document.querySelectorAll('#modal .rows.dipl .row').length''') >= 1, '누르면 외교 창이 열린다(%s)' % head(pg))
+    ok(head(pg).startswith('외교 — ') and pg.evaluate('''document.querySelectorAll('#modal .rows.dipl .row[data-a=f]').length''') >= 1, '누르면 외교 창이 열린다(%s)' % head(pg))
     B.shot(pg, '7_dip', 200); pg.evaluate('closeDialog()')
 
     print('10 · 11. 연구 창 · 인연 맺기')

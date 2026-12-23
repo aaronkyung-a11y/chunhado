@@ -161,7 +161,7 @@ def steps(pg):
       var T = { kind: 'fac', b: eb, i: pi, c: p.c, r: p.r }, d = document.createElement('div'); d.innerHTML = HELP_HTML;
       return { tg: attackTargets(u).map(function (t) { return t.kind; }), acts: targetActions(u, T).map(function (a) { return a.label; }), src: targetActions.toString().indexOf('시설 파괴'), help: d.textContent.indexOf('성의 시설은 부대가 칠 수 없습니다') >= 0, under: facUnder(u) }; }''')
     print('    ', f1)
-    ok('fac' not in f1['tg'] and '시설 파괴' not in f1['acts'] and f1['src'] < 0 and f1['under'] is None and f1['help'], '남의 시설 곁에 서도 [시설 파괴]는 뜨지 않는다(도움말에도 적혀 있다) %s' % f1['acts'])
+    ok('fac' not in f1['tg'] and '시설 파괴' not in f1['acts'] and f1['src'] < 0 and f1['under'] is None, '남의 시설 곁에 서도 [시설 파괴]는 뜨지 않는다 %s' % f1['acts'])
 
     print('45. 큰 산 너머')
     m1 = pg.evaluate('''() => { X.drop(); var S = null;
@@ -242,8 +242,8 @@ def steps(pg):
     ok(b3['t'] == 5000 and b3['m'] == 80 and b3['at'] == b1, '이동을 취소하면 병력 · 기력도 되돌아온다(%s · %s)' % (b3['t'], b3['m']))
 
     print('도움말 · 판')
-    hp = pg.evaluate('''() => { X.drop(); var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { war: t.indexOf('군자금 — 진 · 망루 · 독려 · 징발') >= 0, fire: t.indexOf('불 칸을 지나가면') >= 0, mt: t.indexOf('노병은 큰 산 너머를 쏘지 못합니다') >= 0, ver: GAME_VERSION, snd: ['arrowhit2', 'arrowland2', 'stonehit', 'stonewall', 'trebfire'].filter(function (k) { return !SFX_DATA[k]; }) }; }''')
-    ok(hp['war'] and hp['fire'] and hp['mt'] and hp['ver'] == B.VER and not hp['snd'], '도움말에 군자금 · 불길 · 큰 산이 적혀 있고, 새 소리 다섯이 들어 있다(%s)' % hp['ver'])
+    hp = pg.evaluate('''() => { X.drop(); var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { war: t.indexOf('군자금') >= 0, fire: t.indexOf('불이 번집니다') >= 0, mt: t.indexOf('망루') >= 0, ver: GAME_VERSION, snd: ['arrowhit2', 'arrowland2', 'stonehit', 'stonewall', 'trebfire'].filter(function (k) { return !SFX_DATA[k]; }) }; }''')
+    ok(hp['war'] and hp['fire'] and hp['mt'] and hp['ver'] == B.VER and not hp['snd'], '도움말에 군자금 · 불 · 망루가 적혀 있고, 새 소리 다섯이 들어 있다(%s)' % hp['ver'])
 
 def files():
     print('40. 일기토 곡')

@@ -156,7 +156,7 @@ def steps(pg):
     ok(len(mj) == 4 and mj[2] != mj[0] and mj[3] != mj[1] and now == [mj[2], mj[3]], '저수: 판에 들어 있는 것은 새로 그린 그림이다(묶음 n37 이 옛 그림을 덮는다 — %d곳)' % len(mj))
 
     print('도움말 · 판')
-    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { tie: t.indexOf('3명까지 한 무리') >= 0 && t.indexOf('수를 묶지 않습니다') >= 0, cu: t.indexOf('신무장(v0.37)') >= 0, ver: GAME_VERSION }; }''')
+    hp = pg.evaluate('''() => { var d = document.createElement('div'); d.innerHTML = HELP_HTML; var t = d.textContent; return { tie: t.indexOf('의형제와 부부') >= 0, cu: t.indexOf('신무장') >= 0, ver: GAME_VERSION }; }''')
     ok(hp['tie'] and hp['cu'] and hp['ver'] == B.VER, '도움말에 의형제의 무리 · 혼인 · 신무장이 적혀 있다(%s)' % hp['ver'])
 
 def custom(pg):

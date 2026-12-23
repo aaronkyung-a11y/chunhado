@@ -126,7 +126,7 @@ def steps(pg):
       var n0 = voiceName(F('조운', 96, 76, y - 30), 'duel'), D = VOICE_DATA; D['@조운_duel'] = 'x'; D['elder_attack_1'] = 'x'; D['elder_attack_2'] = 'x'; var n = 0; for (var i = 0; i < 200; i++) if (voiceName(F('조운', 96, 76, y - 30), 'duel') === '@조운_duel') n++; var e = voiceName(F('아무개', 80, 50, y - 65), 'attack'); delete D['@조운_duel']; delete D['elder_attack_1']; delete D['elder_attack_2']; return { k: K0, n0: n0, n: n, e: e }; }'''); print('    ', vo)
     ok(vo['k'] == ['elder', 'youth', 'gen', 'young', 'wily', 'wild', 'tyrant'], '나이 · 성품에 따라 목소리 갈래가 나뉜다 %s' % vo['k']); ok(vo['n0'].startswith('gen_duel_') and 110 <= vo['n'] <= 185 and vo['e'].startswith('elder_attack_'), '새 묶음을 받기 전에는 본래 갈래로, 받은 뒤에는 이름난 무장이 제 대사를 한다(200번에 %d번)' % vo['n'])
 
-    print('도움말'); hp = pg.evaluate('() => { var d = document.createElement("div"); d.innerHTML = HELP_HTML; var t = d.textContent; return [t.indexOf("부장이 하는 일") >= 0, t.indexOf("짓는 날(v0.41)") >= 0, t.indexOf("공적을 쌓는 길") >= 0, t.indexOf("이상의 군사") >= 0, t.indexOf("undefined") < 0 && t.indexOf("NaN") < 0, t.indexOf("짓밟") < 0 && t.indexOf("들어서면 사라") < 0]; }'); ok(all(hp), '도움말: 부장 · 진과 망루 · 공적 · 군사 %s' % hp)
+    print('도움말'); hp = pg.evaluate('() => { var d = document.createElement("div"); d.innerHTML = HELP_HTML; var t = d.textContent; return [t.indexOf("부장의 특기") >= 0, t.indexOf("진과 망루") >= 0, t.indexOf("공적") >= 0, t.indexOf("군사(軍師)") >= 0, t.indexOf("undefined") < 0 && t.indexOf("NaN") < 0, t.indexOf("짓밟") < 0 && t.indexOf("들어서면 사라") < 0]; }'); ok(all(hp), '도움말: 부장 · 진과 망루 · 공적 · 군사 %s' % hp)
 
 def X_no_owner(t): return '부장' not in t.split('특기')[-1] if '특기' in t else True
 

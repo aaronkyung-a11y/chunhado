@@ -42,7 +42,7 @@ PREP = ("function boost(b) { b.troops = 900000; b.food = 9000000; b.gold = Math.
 print('0. 만든 판')
 html = open(os.path.join(B.ROOT, '..', 'dist', 'offline.html'), encoding='utf-8').read()
 ok(("var GAME_VERSION = '%s'" % B.VER) in html and 'var ITEMS = [' in html and 'var TIE_K = {' in html and 'var TALK_K = {' in html and 'var YIELD_K = {' in html and 'var TECHS = [' in html, '판 번호 %s · 보물 · 인연 · 설전 · 항복 권고 · 기술 연구의 표가 들어 있다' % B.VER)
-ok('<h3>보물과 명마</h3>' in html and '<h3>결혼과 의형제</h3>' in html and '<h3>기술 연구</h3>' in html and '<b>싸움터의 설전</b>' in html and '<b>붙잡기</b>' in html and '<b>항복 권고</b>' in html, '도움말에 보물 · 인연 · 기술 연구 · 싸움터의 설전 · 붙잡기 · 항복 권고가 적혀 있다')
+ok('<h3>사람 사이</h3>' in html and '<h3>연구와 큰 공사</h3>' in html and '<h3>일기토와 설전</h3>' in html, '도움말에 인연 · 연구 · 설전이 적혀 있다')
 sol = re.search(r'var SOLDIERS=(\{.*?\});\n', html)
 keys = sorted(json.loads(sol.group(1)).keys()) if sol else []
 ok(all(k in keys for k in ['bow1', 'bow2', 'cav1', 'spear1', 'halberd1', 'ram1', 'ram1_v']) and len(keys) == 19, '병사 그림에 새 병종 일곱 열쇠가 들어 있다(%d가지)' % len(keys))
@@ -250,7 +250,7 @@ def steps(pg):
       gotoBase(hb, 'home'); var b = document.querySelector('#sheet [data-a=tech]');
       return { btn: b ? b.textContent : '', sm: !!hasFac(hb, 'smithy'), st: !!hasFac(hb, 'stable'), ws: !!hasFac(hb, 'workshop'), gold: hb.gold, cmdsBottom: Math.round(document.querySelector('#sheet .cmds').getBoundingClientRect().bottom), barTop: Math.round($('bar') ? $('bar').getBoundingClientRect().top : innerHeight) }; }''')
     pg.wait_for_timeout(300)
-    ok('연구' in R0['btn'] and '상위 병종 · 10가지' in R0['btn'] and R0['sm'] and R0['cmdsBottom'] <= R0['barTop'], '[내정] 탭에 [연구] 단추("%s") — 명령 단추는 밀려 내려가지 않는다(단추 끝 %d ≤ 아래 줄 %d)' % (R0['btn'], R0['cmdsBottom'], R0['barTop']))
+    ok('연구' in R0['btn'] and '병종 10가지' in R0['btn'] and R0['sm'] and R0['cmdsBottom'] <= R0['barTop'], '[내정] 탭에 [연구] 단추("%s") — 명령 단추는 밀려 내려가지 않는다(단추 끝 %d ≤ 아래 줄 %d)' % (R0['btn'], R0['cmdsBottom'], R0['barTop']))
     tapsel(pg, '#sheet [data-a=tech]'); pg.wait_for_timeout(300)
     R1 = pg.evaluate('''() => { var rows = [].slice.call(document.querySelectorAll('#modal .row.tcr')); return { title: document.querySelector('#modal h2').textContent, rows: rows.map(function (r) { return [r.getAttribute('data-v'), r.querySelector('.nm').textContent, r.querySelector('.rt').textContent, r.querySelector('.tcc').textContent.replace(/[ \u00a0]+/g, ' ')]; }), fit: document.querySelector('#modal .dlg-b').scrollWidth <= document.querySelector('#modal .dlg-b').clientWidth + 1 }; }''')
     B.shot(pg, '4_tech', 200); print('    ', [(r[0], r[2]) for r in R1['rows']])
@@ -265,7 +265,7 @@ def steps(pg):
     t36 = pg.evaluate('$("toast").textContent'); pg.evaluate('() => { if (!MODAL) flowTech(G.bases[off(G.factions[G.player].lord).loc]); }'); pg.wait_for_timeout(400)
     R2 = pg.evaluate('''() => { var T = techOf(G.player), q = function (id) { var r = document.querySelector('#modal .row.tcr[data-v=' + id + '] .rt'); return r ? r.textContent : ''; }; return { cur: T.cur ? [T.cur.id, T.cur.left] : null, by: T.cur ? T.cur.by === W36 : false, rt: q('xbow'), rt2: q('pike'), sub: (document.querySelector('#sheet [data-a=tech]') || {}).textContent || '', gold: G.bases[off(G.factions[G.player].lord).loc].gold }; }''')
     R2['toast'] = t36; print('    ', R2)
-    ok(R2['cur'] == ['xbow', 12] and R2['by'] and '120일' in R2['rt'] and '남음' in R2['rt'] and '강노 중' in R2['rt2'] and '연구를 시작했습니다' in R2['toast'] and '노병 → 강노병' in R2['toast'] and '강노 · 120일 남음' in R2['sub'] and R0['gold'] - R2['gold'] == 6000, '맡을 무장을 고르면 연구가 시작된다(금 6,000 · 120일) — 다른 연구는 그동안 못 한다')
+    ok(R2['cur'] == ['xbow', 12] and R2['by'] and '120일' in R2['rt'] and '남음' in R2['rt'] and '강노 중' in R2['rt2'] and '연구를 시작했습니다' in R2['toast'] and '노병 → 강노병' in R2['toast'] and '120일 남음' in R2['sub'] and R0['gold'] - R2['gold'] == 6000, '맡을 무장을 고르면 연구가 시작된다(금 6,000 · 120일) — 다른 연구는 그동안 못 한다')
     clean(pg)
     N = pg.evaluate('() => { ' + PREP + ''' var hb = home(), E = foe(), P = pair('p', 'p'); drop(); EVQ.length = 0;
       var a = mk(hb, 'bow', 6000, P[0][0], P[0][1]), e = mk(E, 'bow', 6000, P[1][0], P[1][1]);

@@ -219,7 +219,7 @@ def steps(pg):
     print('5. 도움말')
     pg.evaluate('closeDialog(); showHelp()'); pg.wait_for_timeout(300)
     hp_ = pg.evaluate('document.querySelector("#modal").textContent')
-    need = ['맹공은 필살을 이기고', '기색', '도리는 이해를', '설전', '응하지 않으면']
+    need = ['맹공은 필살을', '도리는 이해를', '설전']
     ok(all(n in hp_ for n in need) and '직접 조작하는 일기토·설전' not in hp_, '도움말: %s' % [n for n in need if n not in hp_])
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)

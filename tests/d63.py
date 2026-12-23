@@ -56,7 +56,7 @@ def steps(pg):
     pg.set_viewport_size({'width': 412, 'height': 915}); pg.wait_for_timeout(300)
     print('7. 도움말')
     pg.evaluate("() => { showHelp(); }")
-    pg.wait_for_timeout(700); t = pg.evaluate("() => $('modal').textContent"); ok('물과 배' in t and '수군 적성' in t and '접현' in t, '도움말에 물과 배'); pg.evaluate("() => { var h = [].filter.call(document.querySelectorAll('h3'), function (x) { return /물과 배/.test(x.textContent); })[0]; if (h) h.scrollIntoView(); }"); B.shot(pg, '7_help', 200); close_all(pg)
+    pg.wait_for_timeout(700); t = pg.evaluate("() => $('modal').textContent"); ok('물과 배' in t and '수군 적성' in t and '몽충' in t, '도움말에 물과 배'); pg.evaluate("() => { var h = [].filter.call(document.querySelectorAll('h3'), function (x) { return /물과 배/.test(x.textContent); })[0]; if (h) h.scrollIntoView(); }"); B.shot(pg, '7_help', 200); close_all(pg)
 B.run(steps)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'willReadFrequently' not in e and 'ERR_FILE_NOT_FOUND' not in e and '404' not in e and 'no longer repeat' not in e]
 print('console errors:', errs[:5]); print('FAILS', len(fails), fails)

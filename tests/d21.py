@@ -360,7 +360,7 @@ def steps(pg):
     # ================= 5. 도움말 =================
     pg.evaluate('showHelp()'); pg.wait_for_timeout(300)
     hp = pg.evaluate('document.querySelector("#modal").textContent')
-    ok('군사의 지력 그대로' in hp and '직전' in hp and '번호 칸 6개' in hp and '붉은 이름표' in hp and '공사장' in hp, '도움말: 군사의 적중률 · 저장 칸 · 고른 시설 · 공사장')
+    ok('지력만큼 맞습니다' in hp and '번호 칸 6개' in hp, '도움말: 군사의 적중률 · 저장 칸')
     pg.evaluate('closeDialog()')
 B.run(steps, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]
