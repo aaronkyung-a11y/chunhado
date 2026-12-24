@@ -3870,7 +3870,7 @@ var HELP_HTML = '<div class="help">' +
   '<h3>물과 배</h3><p>부대가 물에 들면 저절로 배를 탑니다. 물 위에서는 배와 <b>수군 적성</b>으로 싸웁니다. 몽충은 누선에, 누선은 주가에, 주가는 몽충에 강합니다. 몽충과 누선은 나루가 있는 도시의 공방에서 만들어 출진할 때 고릅니다.</p>' +
   '<h3>일기토와 설전</h3><p>일기토는 무력이 높은 주장끼리 겨룹니다. 맹공은 필살을, 필살은 방어를, 방어는 맹공을 이깁니다. 설전은 지력으로 겨룹니다. 도리는 이해를, 이해는 시세를, 시세는 도리를 이깁니다.</p>' +
   '<h3>사람 얻기</h3><p><b>탐색</b>으로 숨은 인재를 찾고 <b>등용</b>으로 부릅니다. 포로와 이웃 성의 무장도 부를 수 있습니다. 한 사람에게는 한 달에 한 번입니다. 가까운 사이인 무장을 보내면 잘 응합니다.</p>' +
-  '<p>충성이 낮으면 남의 부름에 응합니다. 포상과 보물로 올리세요. 공적이 쌓인 사람은 관직에 임명하면 능력이 오릅니다. 새 판을 고르는 창의 <b>신무장</b>에서 무장을 직접 만들 수도 있습니다.</p>' +
+  '<p>충성이 낮으면 남의 부름에 응합니다. 포상과 보물로 올리세요. 공적이 쌓인 사람은 관직에 임명하면 능력이 오릅니다. 첫 화면의 <b>신무장</b>에서 무장을 직접 만들어 군주로 세우거나, 부하 · 재야로 내보낼 수 있습니다.</p>' +
   '<h3>사람 사이</h3><ul>' +
   '<li><b>의형제와 부부</b>: 충성이 100이 되고, 곁에서 싸우면 거들어 줍니다.</li>' +
   '<li><b>벗과 원수</b>: 벗이 부장이면 공격 · 방어 ' + pctTxt(REL_K.pair) + ', 원수가 한 부대면 ' + pctTxt(REL_K.rift) + ', 원수의 부대를 칠 때는 피해 ' + pctTxt(REL_K.rage) + '. 함께 이기면 가까워집니다.</li>' +
@@ -4095,7 +4095,7 @@ function saveShapeOk(g) {
   function num(v) { return typeof v === 'number' && isFinite(v); }
   var i, j, nf = g.factions.length, no = g.officers.length;
   if (!num(g.year) || !num(g.month) || !(g.xun === 0 || g.xun === 1 || g.xun === 2) || g.turn < 0 || g.player < 0 || g.player >= nf) return false;
-  if (g.bases.length > MAPDATA.bases.length || g.bases.length < BASES_OLD || !shapeFac(nf, scenarioPeek(g.scen).factions) || no < 1) return false;      // v0.20: 옛 저장은 거점이 적다(홍농이 없다) — 열 때 덧붙인다
+  if (g.bases.length > MAPDATA.bases.length || g.bases.length < BASES_OLD || !shapeFac(nf - g.factions.filter(function (f) { return f && f.cust; }).length, scenarioPeek(g.scen).factions) || no < 1) return false;      // v0.20: 옛 저장은 거점이 적다(홍농이 없다) — 열 때 덧붙인다
   for (i = 0; i < nf; i++) { var f = g.factions[i]; if (!f || typeof f.name !== 'string' || !f.name) return false; }
   for (i = 0; i < no; i++) { var o = g.officers[i]; if (!o || typeof o.n !== 'string' || !num(o.f) || o.f < -1 || o.f >= nf || !num(o.ldr) || !num(o.war) || !num(o.int) || !num(o.pol) || !num(o.cha)) return false; }
   for (i = 0; i < g.bases.length; i++) {
@@ -5020,7 +5020,8 @@ function enterWipe(big, sub) {
   var F = G.factions[G.player];
   cloudWipe({ covered: true, big: big || G.year + '년', sub: sub || (G.month + '월 ' + ['상순', '중순', '하순'][G.xun] + ' · ' + F.name + '군') }, null, null);
 }
-/* v0.37(14) 신무장: 직접 만든 무장들은 이 기기에 적어 둔다(판의 저장과 따로 — 'chunhado_custom'). 새 판을 시작할 때 켜 둔 사람들이 내 군주의 성에서 우리 무장으로 함께 시작한다(customAdd) */
+/* v0.37(14) 신무장: 직접 만든 무장들은 이 기기에 적어 둔다(판의 저장과 따로 — 'chunhado_custom'). 새 판을 시작할 때 켜 둔 사람들이 내 군주의 성에서 우리 무장으로 함께 시작한다(customAdd)
+   v0.54: 첫 화면의 [신무장]에서 따로 돌본다(새 판을 고르는 창과 시대와는 상관이 없다). 사람마다 자리(at)를 적어 두면 어느 시대로 시작하든 그대로 나온다 — 규칙은 core.js 의 custScen */
 function customLoad() {
   var L = []; try { L = JSON.parse(lsGet('chunhado_custom') || '[]'); } catch (e) { L = []; }
   if (!L || !L.length) return [];
@@ -5031,12 +5032,24 @@ function customNames() {                                           // 쓸 수 �
   var m = {}; scenarioList().forEach(function (s) { scenarioPeek(s.id).officers.forEach(function (o) { m[o.n] = 1; }); }); return m;
 }
 function customRow(x, i) {
-  return '<button class="row cur' + (x.on === false ? ' dim' : '') + '" type="button" data-a="ed" data-v="' + i + '">' + porTag({ por: x.por }) + '<span class="mid"><span class="nm">' + x.n + (x.sk ? ' <em>' + x.sk + '</em>' : '') + '</span>' + st5(x) + apt5(x) + '</span><span class="rt">' + (x.on === false ? '끔' : '<b class="hi">켬</b>') + '</span></button>';
+  return '<button class="row cur' + (x.on === false ? ' dim' : '') + '" type="button" data-a="ed" data-v="' + i + '">' + porTag({ por: x.por }) + '<span class="mid"><span class="nm">' + x.n + (x.sk ? ' <em>' + x.sk + '</em>' : '') + '</span>' + st5(x) + apt5(x) + '</span><span class="rt cu-w">' + custWord(x) + '</span></button>';
+}
+var CUST_AT = [['lord', '군주'], ['me', '내 부하'], ['serve', '다른 군주'], ['free', '재야'], ['rest', '쉼']];
+function custAt(x) { return x.on === false ? 'rest' : (x.at || 'me'); }
+function custWord(x) { var a = custAt(x); return a === 'lord' ? '군주' + (x.home ? ' · ' + x.home : '') : (a === 'serve' ? x.to + '의 부하' : (a === 'me' ? '내 부하' : (a === 'free' ? '재야' : '쉼'))); }
+function customOn() { return customLoad().filter(function (x) { return x.on !== false; }); }
+/* 어느 시대든 군주로 나오는 사람들(이른 시대부터) → [{n, por, y: 나오는 해들}] */
+var CUST_LORDS = null;
+function custLords() {
+  if (CUST_LORDS) return CUST_LORDS; var m = {}, out = [];
+  scenarioList().forEach(function (s) { var S = scenarioPeek(s.id), po = {}; S.officers.forEach(function (o) { po[o.n] = o.por; }); S.factions.forEach(function (f) { if (!m[f.n]) { m[f.n] = { n: f.n, por: po[f.n], y: [], c: 0 }; out.push(m[f.n]); } m[f.n].y.push(s.year); m[f.n].c = Math.max(m[f.n].c, f.cities.length); }); });
+  out.sort(function (a, b) { return (b.y.length - a.y.length) || (b.c - a.c); });
+  return (CUST_LORDS = out);
 }
 function flowCustom() {
   showDialog({
     render: function () {
-      var L = customLoad(), h = dlgHead('신무장 — ' + L.length + ' / ' + CUSTOM_K.n + '명') + '<div class="dlg-b"><p class="note">직접 만든 무장은 <b>이 기기에</b> 적어 둡니다. 새 판을 시작할 때 <b>켜 둔 사람</b>이 내 군주의 성에서 우리 무장으로 함께 시작합니다(' + CUSTOM_K.age + '세 · 충성 95). 이미 하고 있는 판에는 들어가지 않습니다.</p><div class="rows">';
+      var L = customLoad(), h = dlgHead('신무장 — ' + L.length + ' / ' + CUSTOM_K.n + '명') + '<div class="dlg-b"><p class="note">직접 만든 무장입니다. <b>어느 시대로 새 판을 시작하든</b> 정해 둔 자리로 나옵니다. 군주로 세우면 그 사람으로 천하를 시작할 수 있습니다. 하고 있던 판에는 들어가지 않습니다.</p><div class="rows">';
       L.forEach(function (x, i) { h += customRow(x, i); });
       if (!L.length) h += '<p class="note">아직 만든 무장이 없습니다.</p>';
       return h + '</div></div><div class="dlg-f"><div class="pv">능력의 합 ' + CUSTOM_K.sum + ' 까지 · 적성 점수 ' + CUSTOM_K.apt + ' 까지 · 초상 ' + CUSTOM_POR.length + '장</div><button class="btn pri" type="button" data-a="add"' + (L.length >= CUSTOM_K.n ? ' disabled' : '') + '>새로 만들기</button></div>';
@@ -5047,7 +5060,24 @@ function flowCustom() {
 function flowCustomEdit(idx) {
   var L = customLoad(), K = CUSTOM_K, ks = [['ldr', '통솔'], ['war', '무력'], ['int', '지력'], ['pol', '정치'], ['cha', '매력']], AN = ['창', '극', '노', '기', '병기'], bad = customNames();
   var usedP = {}; L.forEach(function (x, i) { if (i !== idx) usedP[x.por] = 1; });
-  var st = idx >= 0 ? JSON.parse(JSON.stringify(L[idx])) : { n: '', ldr: 70, war: 70, int: 70, pol: 70, cha: 70, apt: 'BBBBB', sk: '', por: CUSTOM_POR.filter(function (k) { return !usedP[k]; })[0] || CUSTOM_POR[0], on: true };
+  var st = idx >= 0 ? JSON.parse(JSON.stringify(L[idx])) : { n: '', ldr: 70, war: 70, int: 70, pol: 70, cha: 70, apt: 'BBBBB', sk: '', por: CUSTOM_POR.filter(function (k) { return !usedP[k]; })[0] || CUSTOM_POR[0], on: true, at: 'lord', home: '', col: -1 };
+  if (idx < 0 && lordsN()) st.at = 'me';      // 첫 사람은 군주로, 다음부터는 부하로 시작한다
+  function lordsN() { return L.filter(function (x, i) { return i !== idx && custAt(x) === 'lord'; }).length; }
+  function atNote() {
+    var a = custAt(st);
+    return a === 'lord' ? '세력을 세웁니다. 새 판을 고르는 창의 <b>군주 목록</b>에 나옵니다. 내가 고르지 않으면 맞수가 되어 천하를 다툽니다.'
+      : (a === 'me' ? '새 판에서 <b>내가 고른 군주</b>의 성에서 함께 시작합니다.'
+        : (a === 'serve' ? '그 군주를 섬깁니다. 그 시대에 없으면 뒤를 이은 집안을, 그것도 없으면 재야로 나옵니다.'
+          : (a === 'free' ? '어느 도시에 숨어 있습니다. <b>탐색</b>으로 찾아 등용합니다. 남이 먼저 데려갈 수도 있습니다.' : '판에 나오지 않습니다. 언제든 다시 내보낼 수 있습니다.')));
+  }
+  function atBox() {
+    var a = custAt(st), h = '<div class="sec">자리</div><div class="cu-at" role="group" aria-label="자리">' + CUST_AT.map(function (q) { return '<button type="button" data-a="at" data-v="' + q[0] + '" class="' + (a === q[0] ? 'on' : '') + '" aria-pressed="' + (a === q[0]) + '">' + q[1] + '</button>'; }).join('') + '</div><p class="note cu-ad">' + atNote() + '</p>';
+    if (a === 'lord') h += '<button class="row cu-pk" type="button" data-a="home"><span class="mid"><span class="nm">본거지 — ' + (st.home || '저절로') + '</span><span class="ds" style="white-space:normal">' + (st.home ? '주인이 있으면 떼어 받습니다. 그 세력의 본거지면 가까운 성에서 시작합니다' : '그 시대의 빈 성에서 시작합니다') + '</span></span><span class="rt"><b class="hi">고르기</b></span></button>' +
+      '<div class="cu-col" role="group" aria-label="세력의 색"><span>세력의 색</span><button type="button" class="au' + (st.col >= 0 ? '' : ' on') + '" data-a="col" data-v="-1">저절로</button>' + CUSTOM_COL.map(function (c, i) { return '<button type="button" data-a="col" data-v="' + i + '" class="' + (st.col === i ? 'on' : '') + '" style="background:' + inkTint(c) + '" aria-label="색 ' + (i + 1) + '"></button>'; }).join('') + '</div>';
+    if (a === 'serve') h += '<button class="row cu-pk" type="button" data-a="to"><span class="mid"><span class="nm">섬길 군주 — ' + (st.to || '없음') + '</span><span class="ds">' + (st.to ? toDs(st.to) : '눌러서 고릅니다') + '</span></span><span class="rt"><b class="hi">고르기</b></span></button>';
+    return h;
+  }
+  function toDs(n) { var q = custLords().filter(function (x) { return x.n === n; })[0]; return q ? q.y.join(' · ') + '년에 군주' : '내가 만든 군주'; }
   function sum() { return st.ldr + st.war + st.int + st.pol + st.cha; }
   function pts(a) { var n = 0; for (var i = 0; i < 5; i++) n += 'CBAS'.indexOf((a || st.apt).charAt(i)); return n; }
   function why() {
@@ -5057,12 +5087,20 @@ function flowCustomEdit(idx) {
     if (/[<>&"']/.test(n)) return '이름에 쓸 수 없는 글자가 있습니다';
     if (bad[n]) return josa(n, '은는') + ' 이미 있는 사람의 이름입니다';
     if (L.some(function (x, i) { return i !== idx && x.n === n; })) return josa(n, '은는') + ' 이미 만든 이름입니다';
+    if (custAt(st) === 'serve' && !st.to) return '섬길 군주를 고르세요';
     return '';
+  }
+  function pickTo() {
+    showDialog({ render: function () {
+      var h = dlgHead('섬길 군주') + '<div class="dlg-b"><div class="rows">';
+      L.forEach(function (x, i) { if (i !== idx && custAt(x) === 'lord') h += '<button class="row' + (st.to === x.n ? ' sel' : '') + '" type="button" data-a="t" data-v="' + x.n + '">' + porTag({ por: x.por }) + '<span class="mid"><span class="nm">' + x.n + '<small class="cu-tag">신무장</small></span><span class="ds">어느 시대든 나옵니다</span></span></button>'; });
+      custLords().forEach(function (x) { h += '<button class="row' + (st.to === x.n ? ' sel' : '') + '" type="button" data-a="t" data-v="' + x.n + '">' + porTag({ por: x.por }) + '<span class="mid"><span class="nm">' + x.n + '</span><span class="ds">' + x.y.join(' · ') + '년</span></span></button>'; });
+      return h + '</div></div>';
+    }, on: { t: function (el) { st.to = el.getAttribute('data-v'); sfx('ui'); backDialog(); } } }, true);
   }
   showDialog({
     render: function () {
-      var h = dlgHead(idx >= 0 ? '신무장 고치기' : '신무장 만들기') + '<div class="dlg-b cue"><div class="cu-top">' + sceneTag({ por: st.por }) + '<div class="cu-id"><label class="cu-lb">이름 <small>네 글자까지</small></label><input class="cu-nm" type="text" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" data-i="nm" value="' + (st.n || '').replace(/[<>&"']/g, '') + '" placeholder="이름">' +
-        '<button type="button" class="lifeb cu-on' + (st.on !== false ? ' on' : '') + '" data-a="on"><b>' + (st.on !== false ? '켬' : '끔') + '</b><span>' + (st.on !== false ? '새 판에 내보냅니다' : '새 판에 내보내지 않습니다') + '</span></button></div></div>' +
+      var h = dlgHead(idx >= 0 ? '신무장 고치기' : '신무장 만들기') + '<div class="dlg-b cue"><div class="cu-top">' + sceneTag({ por: st.por }) + '<div class="cu-id"><label class="cu-lb">이름 <small>네 글자까지</small></label><input class="cu-nm" type="text" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" data-i="nm" value="' + (st.n || '').replace(/[<>&"']/g, '') + '" placeholder="이름"><p class="note">' + K.age + '세로 나옵니다. 이 기기에 적어 둡니다.</p></div></div>' + atBox() +
         '<div class="sec">초상 <em class="cnt">' + (/^n37f/.test(st.por) ? '여' : '남') + '</em></div><div class="cu-pors">';
       CUSTOM_POR.forEach(function (k) { h += '<button type="button" data-a="por" data-v="' + k + '" class="' + (k === st.por ? 'on' : '') + (usedP[k] ? ' used' : '') + '" aria-label="초상 ' + k.slice(3) + '">' + porTag({ por: k }) + '</button>'; });
       h += '</div><div class="sec">능력 <em class="cnt" id="cuSum">' + sum() + ' / ' + K.sum + '</em></div>';
@@ -5081,7 +5119,20 @@ function flowCustomEdit(idx) {
         st[k] = v; var b1 = $('cuV_' + k), s1 = $('cuSum'); if (b1) b1.textContent = v; if (s1) s1.textContent = sum() + ' / ' + K.sum;
       },
       por: function (el) { st.por = el.getAttribute('data-v'); refreshDialog(); },
-      on: function () { st.on = st.on === false; refreshDialog(); },
+      at: function (el) {
+        var v = el.getAttribute('data-v'); if (v === 'lord' && lordsN() >= K.lords) return toast('군주는 ' + K.lords + '명까지입니다 — 다른 군주를 쉬게 하세요', 2400);
+        if (v === 'rest') st.on = false; else { st.on = true; st.at = v; }
+        sfx('ui'); refreshDialog(); if (v === 'serve' && !st.to) pickTo();
+      },
+      col: function (el) { st.col = +el.getAttribute('data-v'); refreshDialog(); },
+      home: function () {
+        showDialog({ render: function () {
+          var B = MAPDATA.bases.filter(function (b) { return b.k !== 'gate'; });
+          return dlgHead('본거지') + '<div class="dlg-b"><p class="note">지도나 이름을 누르세요. 비어 있는 시대에는 그대로, 주인이 있는 시대에는 그 성을 떼어 받아 시작합니다.</p><div class="cu-map">' + custMapHtml(st.home) + '</div><div class="cu-ct"><button type="button" data-a="c" data-v="" class="' + (st.home ? '' : 'on') + '">저절로</button>' +
+            B.map(function (b) { return '<button type="button" data-a="c" data-v="' + b.n + '" class="' + (st.home === b.n ? 'on' : '') + '">' + b.n + '</button>'; }).join('') + '</div></div>';
+        }, on: { c: function (el) { st.home = el.getAttribute('data-v') || ''; sfx('ui'); backDialog(); } } }, true);
+      },
+      to: function () { pickTo(); },
       apt: function (el) {
         var i = +el.getAttribute('data-v'), cur = 'CBAS'.indexOf(st.apt.charAt(i)), nx = (cur + 1) % 4, a2 = st.apt.slice(0, i) + 'CBAS'.charAt(nx) + st.apt.slice(i + 1);
         if (pts(a2) > K.apt) { a2 = st.apt.slice(0, i) + 'C' + st.apt.slice(i + 1); toast('적성 점수는 ' + K.apt + ' 까지입니다 — C 로 돌아갑니다', 1800); }
@@ -5094,28 +5145,41 @@ function flowCustomEdit(idx) {
       },
       del: function (el) {
         if (!el.getAttribute('data-c')) { el.setAttribute('data-c', '1'); el.textContent = '정말 지움?'; return; }
-        L.splice(idx, 1); customSave(L); sfx('miss'); backDialog();
+        var gone = L[idx].n; L.splice(idx, 1); L.forEach(function (x) { if (x.at === 'serve' && x.to === gone) { x.at = 'free'; delete x.to; } }); customSave(L); sfx('miss'); backDialog();
       },
       save: function () {
         var w = why(); if (w) return toast(w);
         var c2 = customClean(st); if (!c2) return toast('저장할 수 없는 값입니다');
         c2.on = st.on !== false;
-        if (idx >= 0) L[idx] = c2; else L.push(c2);
+        if (idx >= 0) { var was = L[idx].n; if (was !== c2.n) L.forEach(function (x) { if (x.at === 'serve' && x.to === was) x.to = c2.n; }); L[idx] = c2; } else L.push(c2);
         if (!customSave(L)) return toast('이 기기에 적어 둘 수 없습니다(저장 공간이 막혀 있습니다)', 3200);
         sfx('good'); toast(josa(c2.n, '을를') + ' 적어 두었습니다'); backDialog();
       }
     }
   }, true);
 }
+/* v0.54 본거지를 고르는 작은 지도: 도시마다 점 하나, 고른 도시는 붉은 고리와 이름 */
+function custMapHtml(sel) {
+  var WX = MAP3D.WX, WZ = MAP3D.WZ, dots = '', hits = '', lab = '';
+  MAPDATA.bases.forEach(function (b) {
+    if (b.k === 'gate') return; var p = hexCenter(b.c, b.r), on = b.n === sel, x = p[0].toFixed(1), y = p[1].toFixed(1);
+    dots += '<circle cx="' + x + '" cy="' + y + '" r="' + (on ? 7 : 5) + '" fill="' + (on ? '#b5332a' : '#fbf6ea') + '" stroke="#1b1a18" stroke-width="' + (on ? 2 : 1.2) + '"/>';
+    lab += '<text class="em-n" x="' + x + '" y="' + (p[1] + (on ? 18 : 14)).toFixed(1) + '" font-size="' + (on ? 13 : 9.5) + '" text-anchor="middle">' + b.n + '</text>';
+    hits += '<circle class="em-hit" cx="' + x + '" cy="' + y + '" r="13" fill="#000" fill-opacity="0" data-a="c" data-v="' + b.n + '"/>';
+  });
+  return '<svg class="eramap" viewBox="0 0 ' + WX.toFixed(1) + ' ' + WZ.toFixed(1) + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="본거지를 고르는 지도"><image href="' + MAP3D.mini + '" x="0" y="0" width="' + WX + '" height="' + WZ + '" preserveAspectRatio="none" opacity="0.92"/>' + dots + lab + hits + '</svg>';
+}
 function showFactionSelect() {
-  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, hist: UI.histPick !== false, guide: UI.guidePick !== undefined ? UI.guidePick : (!lsGet('chunhado_first') && !hasSave()), diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [];
+  var st = { f: -1, scen: UI.scenPick || '194', life: UI.lifePick !== false, hist: UI.histPick !== false, guide: UI.guidePick !== undefined ? UI.guidePick : (!lsGet('chunhado_first') && !hasSave()), diff: DIFF[UI.diffPick] ? UI.diffPick : 'normal' }, S = null, info = [], CD = customOn();
+  var order = [];
   function load() {                                              // v0.23: 시대를 바꾸면 그 시대의 세력으로 다시 채운다(판은 건드리지 않는다)
-    S = scenarioPeek(st.scen);
+    S = custScen(scenarioPeek(st.scen), CD, 0);                  // v0.54: 신무장이 얹힌 시대
     info = S.factions.map(function (sf, i) {
       var os = S.officers.filter(function (o) { return o.f === i; }), lord = null, tr = startTroops(i, S);
       os.forEach(function (o) { if (o.n === sf.n) lord = o; });
-      return { i: i, n: sf.n, color: sf.color, cities: sf.cities, cnt: os.length, lord: lord, troops: tr, peace: peaceFor(tr), desc: sf.desc || FACTION_DESC[sf.n] || '' };
+      return { i: i, n: sf.n, color: sf.color, cities: sf.cities, cnt: os.length, lord: lord, troops: tr, peace: sf.cust ? CUSTOM_K.calm : peaceFor(tr), desc: sf.desc || FACTION_DESC[sf.n] || '', cust: sf.cust };
     });
+    order = info.slice().sort(function (a, b) { return (b.cust ? 1 : 0) - (a.cust ? 1 : 0) || a.i - b.i; });      // 신무장 군주가 맨 앞에
   }
   load();
   showDialog({
@@ -5123,19 +5187,17 @@ function showFactionSelect() {
       var h = dlgHead('새 판 — ' + S.year + '년 ' + S.name) + '<div class="dlg-b era"><div class="scn">';
       scenarioList().forEach(function (x) { h += '<button type="button" class="scb' + (x.id === st.scen ? ' on' : '') + '" data-a="scen" data-v="' + x.id + '"' + (x.id === st.scen ? ' aria-pressed="true"' : '') + '><b>' + x.year + '</b><span>' + x.name + '</span></button>'; });
       h += '</div><div class="era-card"><div class="era-t"><b class="era-y">' + S.year + '<small>년</small></b><div class="era-nn"><span class="era-n">' + S.name + '</span><span class="era-h">' + S.han + '</span></div></div><p class="scsub">' + S.sub + '</p>' +
-        eraMapHtml(S, st.f) + '<div class="era-leg">' + info.map(function (x) { return '<button type="button" class="elg' + (st.f === x.i ? ' on' : '') + '" data-a="f" data-v="' + x.i + '"><i style="background:' + x.color + '"></i>' + x.n + '<small>' + x.cities.length + '</small></button>'; }).join('') + '</div>' +
+        eraMapHtml(S, st.f) + '<div class="era-leg">' + order.map(function (x) { return '<button type="button" class="elg' + (st.f === x.i ? ' on' : '') + '" data-a="f" data-v="' + x.i + '"><i style="background:' + x.color + '"></i>' + x.n + '<small>' + x.cities.length + '</small></button>'; }).join('') + '</div>' +
         '<p class="era-hint">' + (st.f >= 0 ? '<b>' + info[st.f].n + '</b> — ' + info[st.f].cities.join(' · ') : '지도의 도시나 아래의 군주를 눌러 고르세요') + '</p></div>';      // v0.32(6)
       h += '<button type="button" class="lifeb' + (st.life ? ' on' : '') + '" data-a="life" aria-pressed="' + (st.life ? 'true' : 'false') + '"><b>수명 ' + (st.life ? '켬' : '끔') + '</b><span>' + (st.life ? '무장이 제 수명에 세상을 떠나고, 아이가 태어납니다' : '무장이 늙어 죽지 않습니다 · 아이도 태어나지 않습니다') + '</span></button>';
       h += '<button type="button" class="lifeb' + (st.hist ? ' on' : '') + '" data-a="hist" aria-pressed="' + (st.hist ? 'true' : 'false') + '"><b>역사 ' + (st.hist ? '켬' : '끔') + '</b><span>' + (st.hist ? '때와 사람이 맞으면 삼국지의 큰 사건이 찾아와 갈림길을 묻습니다' : '역사 속 사건이 일어나지 않습니다') + '</span></button>';      // v0.44(100)
       h += '<button type="button" class="lifeb' + (st.guide ? ' on' : '') + '" data-a="guide" aria-pressed="' + (st.guide ? 'true' : 'false') + '"><b>첫걸음 ' + (st.guide ? '켬' : '끔') + '</b><span>' + (st.guide ? '군사가 하나씩 시키고 누를 곳을 짚어 줍니다' : '안내 없이 시작합니다') + '</span></button>';      // v0.47(99)
-      var cuN = customLoad().filter(function (x) { return x.on !== false; }).length, cuAll = customLoad().length;      // v0.37(14)
-      h += '<button type="button" class="lifeb custb' + (cuN ? ' on' : '') + '" data-a="cust"><b>신무장 ' + cuN + '명</b><span>' + (cuAll ? (cuN ? '직접 만든 무장이 내 군주의 성에서 함께 시작합니다' : '만든 무장이 있으나 모두 꺼 두었습니다') + ' — 눌러서 만들기 · 고치기' : '무장을 직접 만들어 이 판에 내보냅니다 — 눌러서 만들기') + '</span></button>';
       h += '<div class="dfb" role="group" aria-label="난이도"><span class="dfl">난이도</span>';      // v0.30(13)
       DIFF_ORDER.forEach(function (k) { h += '<button type="button" class="dfo' + (k === st.diff ? ' on' : '') + '" data-a="diff" data-v="' + k + '" aria-pressed="' + (k === st.diff ? 'true' : 'false') + '">' + DIFF[k].name + '</button>'; });
       h += '</div><p class="dfn" id="dfN">' + diffText(st.diff) + '</p><div class="rows">';
-      for (var i = 0; i < info.length; i++) {
-        var x = info[i], ct = x.cities.length > 4 ? x.cities.slice(0, 3).join('·') + ' 외 ' + (x.cities.length - 3) : x.cities.join('·');
-        h += '<button class="row' + (st.f === x.i ? ' sel' : '') + '" type="button" data-a="f" data-v="' + x.i + '">' + porTag(x.lord) + '<span class="mid"><span class="nm">' + x.n + ' <span class="chip" style="background:' + x.color + '">' + ct + '</span></span><span class="ds" style="white-space:normal">' + x.desc + '</span><span class="ds fs-st">병력 <b>' + fmt(x.troops) + '</b> · 초반 보호 <b' + (x.peace > PEACE_ALL ? ' class="ok"' : '') + '>' + months(x.peace) + '</b></span></span><span class="rt">무장<br><b>' + x.cnt + '</b></span></button>';
+      for (var i = 0; i < order.length; i++) {
+        var x = order[i], ct = x.cities.length > 4 ? x.cities.slice(0, 3).join('·') + ' 외 ' + (x.cities.length - 3) : x.cities.join('·');
+        h += '<button class="row' + (st.f === x.i ? ' sel' : '') + '" type="button" data-a="f" data-v="' + x.i + '">' + porTag(x.lord) + '<span class="mid"><span class="nm">' + x.n + ' <span class="chip" style="background:' + x.color + '">' + ct + '</span>' + (x.cust ? '<small class="cu-tag">신무장</small>' : '') + '</span><span class="ds" style="white-space:normal">' + x.desc + '</span><span class="ds fs-st">병력 <b>' + fmt(x.troops) + '</b> · 초반 보호 <b' + (x.peace > PEACE_ALL ? ' class="ok"' : '') + '>' + months(x.peace) + '</b></span></span><span class="rt">무장<br><b>' + x.cnt + '</b></span></button>';
       }
       return h + '</div></div><div class="dlg-f"><div class="pv">' + (st.f >= 0 ? '<b>' + info[st.f].n + '</b> · 도시 ' + info[st.f].cities.length + ' · 무장 ' + info[st.f].cnt + '명<br>병력 ' + fmt(info[st.f].troops) + ' · 초반 보호 ' + months(info[st.f].peace) + '(' + dateOfTurn(info[st.f].peace, S.year) + '까지)' : '시대와 군주를 고르세요') + '</div><button class="btn pri" type="button" data-a="go"' + (st.f < 0 ? ' disabled' : '') + '>시작</button></div>';
     },
@@ -5146,8 +5208,7 @@ function showFactionSelect() {
       guide: function () { st.guide = !st.guide; UI.guidePick = st.guide; sfx('ui'); refreshDialog(); },      // v0.47
       diff: function (el) { st.diff = el.getAttribute('data-v'); UI.diffPick = st.diff; sfx('ui'); refreshDialog(); },
       f: function (el) { st.f = +el.getAttribute('data-v'); refreshDialog(); },
-      cust: function () { flowCustom(); },
-      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff); if (!st.hist) G.histOff = 1; if (st.guide) guideStart(); customAdd(customLoad().filter(function (x) { return x.on !== false; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
+      go: function () { if (st.f < 0) return; if (!keepPrev() && st.lose !== 1) { st.lose = 1; toast('하던 판을 직전 칸에 남길 자리가 없습니다 — 그래도 시작하려면 한 번 더 누르세요(하던 판은 사라집니다)', 4200); return; } closeDialog(); newGame(st.f, undefined, st.scen, st.life, st.diff, CD); if (!st.hist) G.histOff = 1; if (st.guide) guideStart(); customAdd(CD.filter(function (x) { return x.at === 'me'; })); saveGame(); startGame(true); sfx('gong'); cinePlay('era_' + S.year, { cap: S.han, sub: S.year + '년 — ' + S.sub, sound: true, alt: 'opening' }, function () { enterWipe(S.han, S.year + '년 ' + S.name); showIntro(); }); }      // v0.19: 오프닝 영상(끄면 곧바로 다음 창) · v0.33(11): 그 시대의 영상(못 틀면 예전 오프닝)
     }
   });
 }
@@ -5171,7 +5232,7 @@ function eraMapHtml(S, sel) {
     if (f !== undefined && !gate) hits += '<circle class="em-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="13" fill="#000" fill-opacity="0" data-a="f" data-v="' + f + '"/>';
   }
   for (i = 0; i < S.factions.length; i++) {                     // 군주의 이름: 도시가 둘 이상인 세력과 고른 세력만(본거지 위에)
-    var Fc = S.factions[i]; if (Fc.cities.length < 2 && i !== sel) continue;
+    var Fc = S.factions[i]; if (Fc.cities.length < 2 && i !== sel && !Fc.cust) continue;
     var bi = baseByName(Fc.cities[0]); if (bi < 0) continue;
     labs += '<text class="em-f' + (i === sel ? ' on' : '') + '" x="' + pts[bi][0].toFixed(1) + '" y="' + (pts[bi][1] - 10).toFixed(1) + '" font-size="13" text-anchor="middle">' + Fc.n + '</text>';
   }
@@ -5181,7 +5242,7 @@ function showIntro() {
   var F = G.factions[G.player], L = off(F.lord);
   showDialog({
     render: function () {
-      return dlgHead(dateStr() + ' — ' + F.name) + '<div class="dlg-b"><div class="card">' + sceneTag(L) + '<div><p>' + ((SCENARIO.factions[G.player] && SCENARIO.factions[G.player].desc) || FACTION_DESC[F.n0 || F.name] || '') + '</p></div></div><div class="help"><ul>' +
+      return dlgHead(dateStr() + ' — ' + F.name) + '<div class="dlg-b"><div class="card">' + sceneTag(L) + '<div><p>' + (F.desc || (SCENARIO.factions[G.player] && SCENARIO.factions[G.player].desc) || FACTION_DESC[F.n0 || F.name] || '') + '</p></div></div><div class="help"><ul>' +
         '<li>아래 <b>지금 할 일</b>을 위에서부터 누르면 됩니다.</li>' +
         '<li><b>도시</b>를 누르면 명령이 열립니다. <b>부대</b>는 파란 칸으로 움직이고, 적을 누르면 공격합니다.</li>' +
         '<li>다 했으면 <b>턴 종료</b> — 열흘이 흐릅니다. 챙길 일이 남았으면 먼저 보여 줍니다.</li>' +
@@ -5221,6 +5282,7 @@ function boot(data) {
   titleVideo(true);                                           // v0.19: 처음 뜬 제목 화면
   $('tNew').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); if (introDue()) introPlay(showFactionSelect); else showFactionSelect(); });      // v0.33(46): 처음이면 첫 오프닝부터
   $('tCont').addEventListener('click', function () { audioInit(); if (loadGame()) { startGame(); toast(dateStr() + ' — 이어서 합니다'); } else toast('저장된 게임이 없습니다'); });
+  $('tCust').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); flowCustom(); });      // v0.54
   $('tLoad').addEventListener('click', function () { audioInit(); playBgm('title'); sfx('ui'); showSaves('load'); });
   $('tHelp').addEventListener('click', function () { audioInit(); playBgm('title'); showHelp(); });
   $('tShare').addEventListener('click', function () { audioInit(); sfx('ui'); shareGame(); });

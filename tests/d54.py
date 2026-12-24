@@ -161,10 +161,7 @@ def steps(pg):
 
 def custom(pg):
     print('14. 신무장')
-    tapsel(pg, '#tNew'); pg.wait_for_timeout(500)
-    c0 = pg.evaluate('''() => { var b = document.querySelector('#modal [data-a=cust]'); return b ? b.textContent : ''; }''')
-    ok('신무장 0명' in c0 and '눌러서 만들기' in c0, '새 판 창에 [신무장] 단추가 있다 [%s]' % c0)
-    dtap(pg, '#modal [data-a=cust]'); pg.wait_for_timeout(350)
+    tapsel(pg, '#tCust'); pg.wait_for_timeout(500)      # v0.54: 첫 화면의 [신무장]
     ok('신무장 — 0 / 30명' in head(pg) and pg.evaluate('!!document.querySelector("#modal [data-a=add]")'), '신무장 창: 아직 없다 · [새로 만들기]')
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(400)
     E0 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, pors: document.querySelectorAll('#modal .cu-pors button').length, shown: [].filter.call(document.querySelectorAll('#modal .cu-pors .por'), function (p) { return /url\\(/.test(getComputedStyle(p).backgroundImage); }).length, sliders: document.querySelectorAll('#modal input[type=range][data-i=st]').length, sum: document.querySelector('#cuSum').textContent, apt: [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join(''), why: document.querySelector('#cuWhy').textContent, big: !!document.querySelector('#modal .cu-top .por') })''')
@@ -183,6 +180,7 @@ def custom(pg):
     V = pg.evaluate('''() => ({ war: document.querySelector('#cuV_war').textContent, ldr: document.querySelector('#cuV_ldr').textContent, int: document.querySelector('#cuV_int').textContent, intv: document.querySelector('#modal input[data-v=int]').value, sum: document.querySelector('#cuSum').textContent, nm: document.querySelector('#modal .cu-nm').value })''')
     ok(V['war'] == '100' and V['ldr'] == '90' and V['int'] == '70' and V['intv'] == '70' and V['sum'] == '400 / 400' and V['nm'] == '홍길동', '능력의 합은 400 에서 멈춘다(무력 100 → 통솔은 90 까지 · 지력은 70 그대로) — 이름은 그대로 남는다')
     # 초상 · 적성 · 특기
+    dtap(pg, '#modal [data-a=at][data-v=me]')      # v0.54: 자리 — 내 부하(첫 사람은 군주로 시작한다)
     dtap(pg, '#modal .cu-pors button', 4); pg.wait_for_timeout(250)
     for i in range(2): dtap(pg, '#modal .cu-apt button', 3); pg.wait_for_timeout(150)      # 기: B → A → S
     dtap(pg, '#modal [data-a=sk]'); pg.wait_for_timeout(350)
@@ -204,14 +202,14 @@ def custom(pg):
     scan3(pg, '#modal .dlg', '신무장 목록')
     # 여자 초상으로 한 사람 더 → 꺼 둔다
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(350)
-    pg.locator('#modal .cu-nm').fill('춘향'); dtap(pg, '#modal .cu-pors button', 22); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=on]'); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
+    pg.locator('#modal .cu-nm').fill('춘향'); dtap(pg, '#modal .cu-pors button', 22); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=at][data-v=rest]'); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(350)
     pg.locator('#modal .cu-nm').fill('홍길동'); pg.wait_for_timeout(150); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(250)
     ok('이미 만든 이름' in toast(pg) and head(pg) == '신무장 만들기', '같은 이름으로 두 번 만들 수 없다')
-    pg.locator('#modal .cu-nm').fill('성춘'); dtap(pg, '#modal .cu-pors button', 25); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
-    pg.evaluate('backDialog()'); pg.wait_for_timeout(350)
-    c1 = pg.evaluate('''() => { var b = document.querySelector('#modal [data-a=cust]'); return b ? b.textContent : ''; }''')
-    ok('신무장 2명' in c1 and '새 판' in head(pg), '새 판 창으로 돌아오면 켜 둔 사람 수가 적힌다(셋 가운데 둘) [%s]' % c1)
+    pg.locator('#modal .cu-nm').fill('성춘'); dtap(pg, '#modal [data-a=at][data-v=me]'); dtap(pg, '#modal .cu-pors button', 25); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
+    pg.evaluate('backDialog()'); pg.wait_for_timeout(350); tapsel(pg, '#tNew'); pg.wait_for_timeout(500)
+    c1 = pg.evaluate('''() => customOn().map(function (x) { return x.n; })''')
+    ok(c1 == ['홍길동', '성춘'] and '새 판' in head(pg), '쉬는 사람을 빼고 둘이 나온다(셋 가운데) %s' % c1)
     B.shot(pg, '14_newgame', 150)
     # 새 판을 시작한다
     tapsel(pg, '#modal .row', 0); tapsel(pg, '#modal [data-a=go]'); pg.wait_for_timeout(700); tapsel(pg, '#modal [data-a=close]'); pg.wait_for_timeout(700)

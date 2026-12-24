@@ -542,6 +542,6 @@ function kidBio(o) {
 }
 function custBio(o) {                                                 // v0.37(14): 직접 만든 무장
   var ks = ['war', 'ldr', 'int', 'pol', 'cha'], top = 0, i; for (i = 1; i < 5; i++) if (o[ks[i]] > o[ks[top]]) top = i;
-  return o.by + '년생. 사서에는 이름이 전하지 않으나 ' + ['무예로', '용병술로', '지모로', '다스리는 솜씨로', '덕망으로'][top] + ' 이름을 떨쳤다.';
+  return o.by + '년생. 사서에는 이름이 전하지 않으나 ' + ['무예로', '용병술로', '지모로', '다스리는 솜씨로', '덕망으로'][top] + ' 이름을 떨쳤다.' + (typeof G !== 'undefined' && G && o.f >= 0 && G.factions[o.f] && G.factions[o.f].cust && G.factions[o.f].n0 === o.n ? ' 스스로 깃발을 올려 한 세력의 주인이 되었다.' : '');      // v0.54
 }
 function bioOf(o) { return (o && BIOS[o.n]) || (o && o.kid ? kidBio(o) : (o && o.cust ? custBio(o) : '')); }

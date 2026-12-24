@@ -629,7 +629,7 @@ function rivalPrey(f, N) {
 }
 function rivalYield(t, N) {                                                      // 도시 하나만 남은 약한 세력이 훨씬 큰 이웃에게 항복한다(이웃이 여럿이면 우호가 가장 높은 쪽)
   var K = RIVAL_K, pt = dipPower(t), best = -1, br = -1, k;
-  if (facCities(t).length > K.yieldCities || (G.peace && G.turn <= PEACE_ALL)) return false;
+  if (custCalm(t) || facCities(t).length > K.yieldCities || (G.peace && G.turn <= PEACE_ALL)) return false;
   for (k in N[t] || {}) { var x = +k; if (!dipFac(x) || (x === G.player && !G.aiOnly) || dipPower(x) < pt * K.yieldRatio) continue; if (relOf(t, x) > br) { br = relOf(t, x); best = x; } }
   if (best < 0 || rnd() * 100 >= K.yieldP) return false;
   facSurrender(t, best); return true;
@@ -739,10 +739,12 @@ function peaceWouldBreak(o) { return !!G.peace && o >= 0 && o !== G.player && G.
 /* 플레이어가 먼저 쳐서 보호가 풀린 세력(살아 있는 것만) */
 function peaceBroken() { var out = []; if (G.peace) for (var k in G.peace.broken) if (G.peace.broken[k] && G.factions[+k] && G.factions[+k].alive) out.push(+k); return out; }
 function peaceLeft() { return G.peace ? Math.max(0, G.peace.until - G.turn) : 0; }      // 플레이어의 보호가 몇 턴 남았나
+function custCalm(f) { var F = G.factions[f]; return !!F && !!F.cust && f !== G.player && G.turn <= CUSTOM_K.calm; }      // v0.54: AI 가 이끄는 신무장의 세력이 아직 첫 한 해인가
 /* AI 세력 f 가 owner 의 거점·시설을 '먼저' 쳐도 되는가 */
 function aiMayStrike(f, owner) {
   if (owner < 0 || owner === f) return true;
   if (pactOn(f, owner)) return false;                              // v0.14: 협정을 맺은 세력은 치지 않는다
+  if (custCalm(owner) || (custCalm(f) && !(owner === G.player && G.peace && G.peace.broken[f]))) return false;      // v0.54: 신무장이 막 세운 세력 — 첫 한 해는 남도 치지 않고, 저도 빈 성만 차지한다(내가 먼저 치면 내게는 되갚는다)
   var P = G.peace;
   if (!P) return true;                                             // 옛 저장: 보호 없음
   if (owner === G.player) return G.turn >= P.until || !!P.broken[f];
@@ -1566,11 +1568,14 @@ function scenTint(S) {
   if (S._tint) return S;
   S._tint = 1;
   for (var i = 0; i < S.factions.length; i++) {
-    var c = S.factions[i].color, v = parseInt(c.slice(1), 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
-    r = Math.round(r * 0.80 + 104 * 0.20); g = Math.round(g * 0.80 + 98 * 0.20); b = Math.round(b * 0.80 + 88 * 0.20);
-    S.factions[i].color = '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+    S.factions[i].color = inkTint(S.factions[i].color);
   }
   return S;
+}
+function inkTint(c) {
+  var v = parseInt(c.slice(1), 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  r = Math.round(r * 0.80 + 104 * 0.20); g = Math.round(g * 0.80 + 98 * 0.20); b = Math.round(b * 0.80 + 88 * 0.20);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
 scenTint(SCENARIO);
 /* ---------- 시대(v0.23) ---------- 명부(roster.js)의 scenarioMake(id) 가 시대 하나를 예전의 SCENARIO 꼴로 펼친다.
@@ -1598,11 +1603,13 @@ function diffText(k) {                                           // 고르는 �
   return '상대 세력의 수입 ' + pc(D.inc) + ' · 징병 ' + pc(D.draft) + ' · ' + (D.need > 1 ? '병력을 ' + Math.round((D.need - 1) * 100) + '% 더 모아야 치러 나섭니다' : '병력을 ' + Math.round((1 - D.need) * 100) + '% 덜 모으고도 치러 나섭니다') +
     (D.recruit || D.ploy ? ' · 내 등용 +' + D.recruit + '%p · 계략 +' + D.ploy + '%p' : '') + '. 전투의 셈은 같고, 나만 따로 노리지는 않습니다.';
 }
-function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 시대(없으면 194년 군웅할거) · life = false 면 수명을 끈 판 · v0.30: diff = 난이도(없으면 보통)
+function newGame(playerFaction, seed, scen, life, diff, cust) {      // v0.54: cust = 함께 나오는 신무장들(군주 · 다른 군주의 부하 · 재야 — '내 부하'는 판이 선 뒤 customAdd 가 넣는다)
+       // v0.23: scen = 시대(없으면 194년 군웅할거) · life = false 면 수명을 끈 판 · v0.30: diff = 난이도(없으면 보통)
   var i, j;
-  scenarioUse(scen);
+  seed = (seed === undefined ? (Date.now() & 0x7fffffff) : seed) | 0;
+  scenarioUse(scen); if (cust && cust.length) SCENARIO = custScen(SCENARIO, cust, seed);
   G = {
-    ver: 2, scen: SCENARIO.id, life: (life === false || life === 0) ? 0 : 1, year: SCENARIO.year, month: SCENARIO.month || 1, xun: 0, turn: 1, seed: (seed === undefined ? (Date.now() & 0x7fffffff) : seed) | 0,
+    ver: 2, scen: SCENARIO.id, life: (life === false || life === 0) ? 0 : 1, year: SCENARIO.year, month: SCENARIO.month || 1, xun: 0, turn: 1, seed: seed,
     player: playerFaction, factions: [], officers: [], bases: [], units: [], fires: {}, nextUnit: 1, log: [], over: null, aiOnly: false, corps: [], nextCorps: 1
   };
   G.diff = DIFF[diff] ? diff : 'normal';
@@ -1610,6 +1617,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   for (i = 0; i < SCENARIO.factions.length; i++) {
     var sf = SCENARIO.factions[i];
     G.factions.push({ id: i, name: sf.n, color: sf.color, lord: -1, ap: 80, alive: true, adv: -1, n0: sf.n, house: sf.house || sf.n, past: (sf.anc || []).slice(), heir: -1 });      // v0.23: n0 처음 이름 · house 집안 · past 앞선 군주들 · heir 정해 둔 후계
+    if (sf.cust) { G.factions[i].cust = 1; G.factions[i].desc = sf.desc; }      // v0.54: 신무장이 세운 세력(시대의 자료에는 없으니 소개도 판에 적어 둔다)
     if (sf.tt) G.factions[i].tt = sf.tt;                                  // v0.32: 시대가 준 작위(없으면 두지 않는다)
   }
   for (i = 0; i < MAPDATA.bases.length; i++) {
@@ -1644,6 +1652,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
     var o = { id: i, n: so.n, ldr: so.ldr, war: so.war, int: so.int, pol: so.pol, cha: so.cha, apt: so.apt, sk: so.sk || '', por: so.por,
       f: so.f, st: so.st || 'active', loc: baseByName(so.c), unit: null, loy: 100, merit: 0, acted: false, y: so.y || 0, j: so.j || null, capF: -1, dest: -1, eta: 0, pf: so.f };
     lifeInit(o, so);
+    if (so.cust) { o.cust = 1; o.grown = 1; if (so.sex) o.sex = so.sex; }      // v0.54
     if (o.f >= 0) {
       if (SCENARIO.factions[o.f].n === o.n) { G.factions[o.f].lord = i; o.merit = 2000; }
       else { o.merit = Math.max(0, (o.ldr + o.war - 120) * 20); }
@@ -1652,7 +1661,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   }
   itemsInit();                                                     // v0.31: 보물과 명마 — 충성을 매기기 전에 나눈다(옥새를 쥔 군주의 매력 +5 가 처음 충성에도 들도록. 뒤에 두면 그 세력의 무장은 '자리 잡는 값'보다 1 낮게 시작한다 — tests/loy8.js 가 잡았다)
   for (i = 0; i < G.officers.length; i++) { var lo = G.officers[i]; if (lo.f >= 0 && G.factions[lo.f].lord !== lo.id) lo.loy = loyNat(lo); }   // 군주가 정해진 뒤에 매긴다
-  G.peace = { until: 1 + peaceTurns(G.player), broken: {}, v: 2 };      // 초반 보호: until 턴부터 AI 가 플레이어의 거점을 칠 수 있다. v = 기간 표의 판(2 = v0.9.1 의 18/12/9턴)
+  G.peace = { until: 1 + (G.factions[G.player] && G.factions[G.player].cust ? CUSTOM_K.calm : peaceTurns(G.player)), broken: {}, v: 2 };      // 초반 보호: until 턴부터 AI 가 플레이어의 거점을 칠 수 있다. v = 기간 표의 판(2 = v0.9.1 의 18/12/9턴)
   for (i = 0; i < G.factions.length; i++) autoAdvisor(i);          // 군사: 처음에는 지력이 가장 높은 무장(군주 제외)
   for (i = 0; i < G.factions.length; i++) rankAuto(i); G.rk36 = 1;    // v0.36(50): 관직 — 처음의 공적대로 자리를 채운다
   titleInit();                                                          // v0.39(59): 처음의 작위 · 조정
@@ -1662,6 +1671,7 @@ function newGame(playerFaction, seed, scen, life, diff) {      // v0.23: scen = 
   REPORT = []; EVQ = [];
   phaseStart(G.player);
   REPORT = [];
+  if (SCENARIO.cust) scenarioUse(scen);                             // v0.54: 판이 선 뒤에는 본래의 시대 자료로(세이브를 열었을 때와 같게)
   return G;
 }
 
@@ -4578,7 +4588,83 @@ function customClean(x) {                                             // 정의 
   o.apt = a2; var sk2 = skNow(x.sk); o.sk = (sk2 && customSkills().indexOf(sk2) >= 0) ? sk2 : '';
   o.por = CUSTOM_POR.indexOf(x.por) >= 0 ? x.por : CUSTOM_POR[0];
   o.sex = /^n37f/.test(o.por) ? 'f' : 'm';
+  o.at = /^(lord|me|serve|free)$/.test(x.at || '') ? x.at : 'me';                                                        // v0.54: 자리(0.37 ~ 0.53 에 만든 사람은 '내 부하')
+  if (o.at === 'serve') { var to = typeof x.to === 'string' ? x.to.replace(/[<>&"']/g, '').slice(0, 6) : ''; if (to && to !== n) o.to = to; else o.at = 'free'; }
+  if (o.at === 'lord') { var hi = typeof x.home === 'string' ? baseByName(x.home) : -1; o.home = hi >= 0 && MAPDATA.bases[hi].k !== 'gate' ? x.home : ''; o.col = CUSTOM_COL[x.col] ? +x.col : -1; }
   return o;
+}
+/* ---------- v0.54 신무장의 자리 ----------
+   custOn(defs, S)  그 시대에 나올 신무장들(쉬는 사람 · 그 시대에 이름이 이미 있는 사람 · 겹친 이름은 뺀다)
+   custScen(S, defs, seed)  시대 자료 S 에 신무장을 얹은 새 자료(S 는 건드리지 않는다). 세력은 맨 뒤에, 사람도 맨 뒤에 붙으므로 본래의 번호는 그대로다.
+     군주   본거지(home)가 비어 있거나 '둘 이상을 가진 세력의 본거지가 아닌 성'이면 거기서, 아니면 가장 가까운 그런 성에서 일어선다(고르지 않았으면 빈 성 → 큰 성 → 가장 큰 세력의 성).
+            성을 내준 세력의 사람들은 그 세력의 가까운 성으로 옮긴다. 부하가 mates 보다 적으면 둘레의 재야가 따라나선다
+     부하   그 이름의 세력 → 뒤를 이은(또는 앞선) 집안의 세력 → 없으면 재야
+     재야   판의 씨앗으로 정한 도시에 숨어 있다(탐색으로 찾는다) */
+function custOn(defs, S) {
+  var used = {}, out = []; S.officers.forEach(function (o) { used[o.n] = 1; });
+  (defs || []).forEach(function (q) { if (!q || q.on === false || out.length >= CUSTOM_K.n) return; var x = customClean(q); if (!x || used[x.n]) return; used[x.n] = 1; out.push(x); });
+  return out;
+}
+function custDist(a, b) { var dx = Math.sqrt(3) * (a.c - b.c + 0.5 * ((a.r & 1) - (b.r & 1))), dy = 1.5 * (a.r - b.r); return dx * dx + dy * dy; }
+function custHome(S, x) {
+  var own = {}, L = [], B = MAPDATA.bases, h = x.home ? B[baseByName(x.home)] : null;
+  S.factions.forEach(function (f) { f.cities.forEach(function (n, j) { own[n] = { cap: j === 0, n: f.cities.length }; }); });
+  B.forEach(function (b) { var o = own[b.n]; if (b.k !== 'gate' && (!o || !o.cap)) L.push({ n: b.n, d: h ? custDist(b, h) : 0, e: o ? 1 : 0, z: -(MAX_DUR[b.sz] || 0), w: o ? -o.n : 0, k: strHash(x.n + '|' + b.n) >>> 0 }); });
+  L.sort(function (a, b) { return (a.d - b.d) || (a.e - b.e) || (a.z - b.z) || (a.w - b.w) || (a.k - b.k); });
+  return L.length ? L[0].n : '';
+}
+function custColor(S, x) {
+  if (x.col >= 0) return inkTint(CUSTOM_COL[x.col]);
+  function rgb(c) { var v = parseInt(c.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+  var best = '', bd = -1; CUSTOM_COL.forEach(function (c0) {
+    var c = inkTint(c0), a = rgb(c), m = 1e9; S.factions.forEach(function (f) { var b = rgb(f.color), dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2]; m = Math.min(m, 2 * dr * dr + 4 * dg * dg + 3 * db * db); });
+    if (m > bd) { bd = m; best = c; }
+  }); return best;
+}
+function custFac(S, to) {                                              // 그 이름의 세력 → 같은 집안의 세력(없으면 -1)
+  var i, h = houseName(to); for (i = 0; i < S.factions.length; i++) if (S.factions[i].n === to) return i;
+  for (i = 0; i < S.factions.length; i++) if (!S.factions[i].cust && ((S.factions[i].house || houseName(S.factions[i].n)) === h || (S.factions[i].anc || []).indexOf(to) >= 0)) return i;
+  return -1;
+}
+function custScen(S0, defs, seed) {
+  var L = custOn(defs, S0).filter(function (x) { return x.at !== 'me'; }), K = CUSTOM_K, S, k, i;
+  if (!L.length) return S0;
+  S = { cust: 1, _tint: 1 }; for (k in S0) if (S[k] === undefined) S[k] = S0[k];
+  S.factions = S0.factions.map(function (f) { var g = {}, q; for (q in f) g[q] = f[q]; g.cities = f.cities.slice(); return g; });
+  S.officers = S0.officers.slice();
+  function edit(i, v) { var g = {}, q; for (q in S.officers[i]) g[q] = S.officers[i][q]; for (q in v) g[q] = v[q]; S.officers[i] = g; }      // 본래의 자료를 건드리지 않게 베껴서 고친다
+  function so(x, f, c, st) {
+    var h = strHash('cust|' + x.n) >>> 0, by = S.year - K.age + 1, o = { n: x.n, ldr: x.ldr, war: x.war, int: x.int, pol: x.pol, cha: x.cha, apt: x.apt, sk: x.sk, por: x.por, f: f, c: c, y: S.year,
+      by: by, dy: by + K.life[0] + h % (K.life[1] - K.life[0] + 1), dm: 1 + (h >>> 8) % 12, cust: 1 };
+    if (st) o.st = st; if (x.sex === 'f') o.sex = 'f'; return o;
+  }
+  var lords = L.filter(function (x) { return x.at === 'lord'; }).slice(0, K.lords), add = [], cnt = {};
+  lords.forEach(function (x) {
+    var home = custHome(S, x), from = -1, st = K.start.filter(function (q) { return S.year >= q[0]; })[0][1]; if (!home) return;
+    S.factions.forEach(function (f, i) { if (f.cities.indexOf(home) > 0) from = i; });
+    if (from >= 0) {                                                   // 남의 성이면 떼어 받는다: 거기 있던 사람들은 그 세력의 가장 가까운 성으로
+      var F = S.factions[from], hb = MAPDATA.bases[baseByName(home)]; F.cities.splice(F.cities.indexOf(home), 1);
+      var nx = F.cities.slice().sort(function (a, b) { return custDist(MAPDATA.bases[baseByName(a)], hb) - custDist(MAPDATA.bases[baseByName(b)], hb); })[0];
+      for (var i = 0; i < S.officers.length; i++) if (S.officers[i].f === from && S.officers[i].c === home) edit(i, { c: nx });
+    }
+    var fi = S.factions.length; cnt[fi] = 0;
+    S.factions.push({ n: x.n, color: custColor(S, x), cities: [home], house: x.n, anc: [], start: st.slice(), cust: 1,
+      desc: (from >= 0 ? S.factions[from].n + '에게서 ' + josa(home, '을를') + ' 얻어 따로 섰다.' : '빈 성 ' + home + '에 깃발을 올렸다.') + ' 이름 없던 사람이 천하에 뜻을 둔다.' });
+    add.push(so(x, fi, home));
+  });
+  L.forEach(function (x) {
+    if (x.at === 'lord') return;
+    var f = x.at === 'serve' ? custFac(S, x.to) : -1, C;
+    if (f >= 0) { add.push(so(x, f, S.factions[f].cities[0])); if (cnt[f] !== undefined) cnt[f]++; return; }
+    C = MAPDATA.bases.filter(function (b) { return b.k !== 'gate'; }); add.push(so(x, -1, C[(strHash(x.n + '|' + (seed || 0)) >>> 0) % C.length].n, 'hidden'));
+  });
+  for (k in cnt) {                                                     // 부하가 적은 새 군주: 둘레의 재야가 따라나선다
+    var hb2 = MAPDATA.bases[baseByName(S.factions[k].cities[0])], P = [];
+    for (i = 0; i < S0.officers.length; i++) { var o = S.officers[i]; if (o.f < 0 && (o.st === 'hidden' || o.st === 'free') && !o.j && S.year - o.by >= 17 && o.dy > S.year + 3 && Math.max(o.ldr, o.war, o.int, o.pol, o.cha) <= K.mateMax && baseByName(o.c) >= 0) P.push({ i: i, l: o.y > S.year ? 1 : 0, d: custDist(MAPDATA.bases[baseByName(o.c)], hb2) }); }
+    P.sort(function (a, b) { return (a.l - b.l) || (a.d - b.d) || (a.i - b.i); }); P.slice(0, Math.max(0, K.mates - cnt[k])).forEach(function (q) { edit(q.i, { f: +k, c: S.factions[k].cities[0], st: 'active' }); });
+  }
+  S.officers = S.officers.concat(add);
+  return S;
 }
 function customSkills() { var out = [], k; for (k in SKILL_TAG) out.push(k); return out; }
 function customAdd(defs) {
