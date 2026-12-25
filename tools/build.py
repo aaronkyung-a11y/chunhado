@@ -198,7 +198,7 @@ PWA_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 #            아티팩트 판에는 미리보기 그림 하나(thumb.png — 페이지의 첫 8KB 안에 있어야 한다)
 ART_HEAD = '<link rel="artifact-thumbnail" href="thumb.png">'
 # v0.40.1: 아티팩트 판의 찾기용 풀이(<title> 바로 뒤 — 아티팩트를 찾을 때 이 글로 찾는다). 페이지에 보이는 것만 적는다
-ART_SEARCH = '<meta name="claude:search" content="삼국지 천하도는 모바일 턴제 전략 게임이다. 세력을 골라 거점을 다스리고 군대를 출진시켜 도시를 모두 차지하면 천하통일이다. 수묵화풍 3D 지도와 무장 초상, 시대별 영상과 음악이 나오고, 열면 로고 영상이 먼저 나온다. 삼국지 게임 · 역사 시뮬레이션 · 땅따먹기 전략 게임.">'
+ART_SEARCH = '<meta name="claude:search" content="삼국지 천하도는 모바일 턴제 전략 게임이다. 세력을 골라 거점을 다스리고 군대를 출진시켜 도시를 모두 차지하면 천하통일이다. 수묵화풍 3D 지도와 무장 초상, 시대별 영상과 음악이 나오고, 열면 5001 games 로고가 먼저 나온다. 삼국지 게임 · 역사 시뮬레이션 · 땅따먹기 전략 게임.">'
 PWA_JS = """<script>
 /* 앱(PWA): 서비스 워커를 등록한다(https 또는 내 컴퓨터에서만). v0.27: '앱으로 설치' 단추는 게임 코드(src/ui_panels.js 의 installGo)가 다룬다 — 어느 판에서나 첫 화면에 나온다 */
 (function () {

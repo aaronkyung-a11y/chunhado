@@ -10,6 +10,7 @@
    · v0.36: 이름은 그대로 두고 내용을 바꾼 곡 · 영상은 STALE 에 적는다 — 받아 둔 옛것을 한 번만 지우고 새것을 받는다(dropStale).
    · v0.40.1: 여는 순간의 로고 영상도 미리 받아 둔다(맨 먼저). 처음 틀 때에도 받아 둔다(keepWhole).
    · v0.40.2: 로고 영상의 파일이 video/aaronk.mp4 로 바뀌었다(화면을 통째로 덮는 세로 영상). 받아 둔 0.40.1 의 video/logo.mp4 는 지운다(STALE 의 logo402).
+   · v0.55.1: 로고가 5001 games 의 그림으로 바뀌어(화면 안에 들어 있다) 로고 영상은 받지 않는다. 받아 둔 video/aaronk.mp4 는 지운다(STALE 의 logo551).
    · 글꼴(Google Fonts): 받은 것을 저장해 두고 쓴다. */
 /* v0.52(12-23): manifest 의 앱 이름표(id)를 '/chunhado/' 로 바꿨다('./' 는 주소의 맨 위를 뜻해 같은 주소의 다른 앱과 겹친다). 이 파일이 바뀌면 설치 단계가
    아이콘 · manifest 를 새로 받아 덮어쓰므로 SHELL 의 번호는 그대로 둔다(올리면 __fresh 표시가 사라져 STALE 의 곡 · 영상을 다시 받는다).
@@ -26,12 +27,13 @@ var HOME = new URL('./', self.registration.scope).href;
 var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/favicon-48.png'];      // v0.55: 큰 아이콘 셋(0.9MB)은 미리 받지 않는다(쓰이면 shellFile 이 간직한다)
 var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5',
   'z_si', 'z_yu', 'z_yan', 'z_ji', 'z_you', 'z_bing', 'z_qing', 'z_xu', 'z_liang', 'z_yi', 'z_nan', 'z_jing', 'z_yang'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });      // v0.41(88): 주마다의 곡 13 (음성은 v0.55 부터 res/ 에)
-var VIDEO_FILES = ['aaronk', 'title', 'opening', 'win', 'lose', 'war_wall', 'war_gate', 'war_lost', 'war_rout', 'war_foot', 'war_cav', 'war_bow', 'war_ship', 'war_fire'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
+var VIDEO_FILES = ['title', 'opening', 'win', 'lose', 'war_wall', 'war_gate', 'war_lost', 'war_rout', 'war_foot', 'war_cav', 'war_bow', 'war_ship', 'war_fire'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 /* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
    묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
 var STALE = [['bgm35', BGM, ['bgm/duel.mp3']],
              ['vid37', VID, ['video/era_190.mp4', 'video/era_207.mp4', 'video/era_221.mp4', 'video/era_234.mp4']],      // vid37 = 0.37 에서 장면을 고친 시대 영상 네 편
-             ['logo402', VID, ['video/logo.mp4']]];      // logo402 = 0.40.1 의 로고 영상(0.40.2 부터 video/aaronk.mp4 를 쓴다 — 쓰지 않는 파일을 치운다)
+             ['logo402', VID, ['video/logo.mp4']],      // logo402 = 0.40.1 의 로고 영상(0.40.2 부터 video/aaronk.mp4 를 쓴다 — 쓰지 않는 파일을 치운다)
+             ['logo551', VID, ['video/aaronk.mp4']]];      // logo551 = 0.55 까지의 로고 영상(0.55.1 부터 로고는 화면 안의 그림이다)
 function dropStale() {
   return caches.open(SHELL).then(function (sh) {
     return STALE.reduce(function (p, s) {

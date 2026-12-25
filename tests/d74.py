@@ -43,7 +43,7 @@ def begin(pg, i=0):
 with sync_playwright() as p:
     print('A. 처음 열기'); br, c, pg = ctx(p); LOG.clear(); pg.goto(URL); usable(pg); pg.wait_for_function('R3.ready', timeout=60000); pg.wait_for_timeout(14000)
     ps = [x for x, n in LOG]; sz = {k: sum(n for x, n in LOG if x.startswith(k)) / 1e6 for k in ('index', 'res/', 'video/', 'bgm/', 'voice/', 'icons/')}; print('     ', {k: round(v, 2) for k, v in sz.items()})
-    ok(len(html.encode()) < 6e6, '화면(index.html) %.1f MB — 0.54 는 48 MB' % (len(html.encode()) / 1e6)); ok(not [x for x in ps if x.startswith('bgm/') or x.startswith('voice/')] and sz['video/'] < 1.5, '첫 화면에서는 음악 · 음성을 받지 않는다(영상은 제목 · 로고뿐)', ps[:60])
+    ok(len(html.encode()) < 6e6, '화면(index.html) %.1f MB — 0.54 는 48 MB' % (len(html.encode()) / 1e6)); ok(not [x for x in ps if x.startswith('bgm/') or x.startswith('voice/')] and sz['video/'] < 1.5, '첫 화면에서는 음악 · 음성을 받지 않는다(영상은 제목뿐)', ps[:60])
     ok(sum(1 for x in ps if x.startswith('res/')) < 60, '초상 · 장면은 받지 않는다: res/ %d개(지도 그림뿐)' % sum(1 for x in ps if x.startswith('res/')))
     n = pg.evaluate("() => [Object.keys(POR_URL).length, Object.keys(PIC_SCN).length, Object.keys(VOICE_DATA).length, Object.keys(SPRITES).length, Object.keys(SOLDIERS).length, Object.keys(TEX).filter(function (k) { return SPRITES[k]; }).length]"); print('     ', n); ok(n[0] >= 700 and n[2] == 528 and n[5] >= n[3], '초상 · 음성의 주소가 모두 있다', n)
     miss = pg.evaluate("(L) => { var h = {}, o = []; L.forEach(function (x) { h['res/' + x] = 1; }); for (var k in POR_URL) if (!h[POR_URL[k]]) o.push(k); for (k in PIC_SCN) if (!h[sceneUrl(k)]) o.push(k); for (k in VOICE_DATA) if (!h[VOICE_DATA[k]] || !VOICE_TEXT[k]) o.push(k); return o; }", L); ok(not miss, '주소마다 파일이 있다(%d개)' % len(L), miss[:5])

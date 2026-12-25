@@ -60,7 +60,7 @@ console.log('B 영상 파일');
   ok(sizes.every(s => s > 600000 && s < 4500000) && tot < 60e6, `크기 ${(Math.min(...sizes) / 1e6).toFixed(2)} ~ ${(Math.max(...sizes) / 1e6).toFixed(2)}MB · 모두 ${(tot / 1e6).toFixed(1)}MB`);
   ok(names.every(n => !fs.existsSync(path.join(VID, n + '.webm'))), '긴 영상은 mp4 만 둔다(webm 없음 — 못 트는 브라우저는 예전 영상)');
   const old = ['title', 'opening', 'win', 'lose'];
-  ok(old.every(n => fs.existsSync(path.join(VID, n + '.mp4')) && fs.existsSync(path.join(VID, n + '.webm'))) && fs.readdirSync(VID).filter(n => !/^war_/.test(n)).length === 16 + 8 + 1 && fs.readdirSync(VID).filter(n => /^war_.*mp4$/.test(n)).length === 9, `예전 네 편(mp4 · webm)은 그대로 — video/ 에 모두 ${fs.readdirSync(VID).length}개`);
+  ok(old.every(n => fs.existsSync(path.join(VID, n + '.mp4')) && fs.existsSync(path.join(VID, n + '.webm'))) && fs.readdirSync(VID).filter(n => !/^war_/.test(n)).length === 16 + 8 && fs.readdirSync(VID).filter(n => /^war_.*mp4$/.test(n)).length === 9, `예전 네 편(mp4 · webm)은 그대로 — video/ 에 모두 ${fs.readdirSync(VID).length}개`);
   const head = names.map(n => { const b = Buffer.alloc(4096), fd = fs.openSync(path.join(VID, n + '.mp4'), 'r'); fs.readSync(fd, b, 0, 4096, 0); fs.closeSync(fd); return b.indexOf('moov') >= 0 && (b.indexOf('mdat') < 0 || b.indexOf('moov') < b.indexOf('mdat')); });
   ok(head.every(x => x), '받으면서 바로 튼다(faststart — moov 가 앞에 있다)');
 }
@@ -84,7 +84,7 @@ console.log('D 서비스 워커 — 처음 틀 때 받아 두기');
 {
   const sw = fs.readFileSync(path.join(base, 'pwa', 'sw.js'), 'utf8'), m = /function keepWhole\(e, c, url, r, type\) \{[\s\S]*?\n\}/.exec(sw);
   ok(!!m && /media\(req, BGM, 'audio\/mpeg', e\)/.test(sw) && /'video\/mp4', e\)/.test(sw), '음악 · 영상의 답을 keepWhole 에 넘긴다');
-  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', /.test(sw) && /var VIDEO_FILES = \['aaronk', 'title', 'opening', 'win', 'lose', 'war_wall'/.test(sw), '미리 받아 두는 영상은 전과 같다(옛 네 편 — 긴 영상은 처음 틀 때) · 음악은 옛 여덟 곡이 앞(v0.34 부터 16곡을 모두 미리 받는다 — tests/v34.js)');
+  ok(/var BGM_FILES = \['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', /.test(sw) && /var VIDEO_FILES = \['title', 'opening', 'win', 'lose', 'war_wall'/.test(sw), '미리 받아 두는 영상은 전과 같다(옛 네 편 — 긴 영상은 처음 틀 때) · 음악은 옛 여덟 곡이 앞(v0.34 부터 16곡을 모두 미리 받는다 — tests/v34.js)');
   const run1 = (status, cr, len, bodyLen) => new Promise(res => {
     const puts = [], jobs = [];
     class Resp { constructor(buf, init) { this.buf = buf; this.status = init.status; this.h = init.headers || {}; } }

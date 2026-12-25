@@ -67,6 +67,7 @@ build/v052/_p.py build/v052/names.json build/v052/s1_names.py build/v052/apply.s
 src/isle.js build/v053/_p.py build/v053/isle.js build/v053/histart.js build/v053/s1_land.py build/v053/s2_isle.py build/v053/s3_fix.py build/v053/apply.sh tools/map53.py tools/bake53.py tools/isle53_prompt.py tools/isle53_make.py tools/make_pack53.py art/isle53/prompts.json art/isle53/faces.tsv tests/v53.js tests/d71.py
 build/v054/_p.py build/v054/s1_rule.py build/v054/s2_ui.py build/v054/apply.sh tests/v54.js tests/d72.py
 build/v055/_p.py build/v055/s1_rule.py build/v055/s2_ui.py build/v055/s3_net.py build/v055/apply.sh tests/v55.js tests/d73.py tests/d74.py tools/net55.py
+build/v0551/_p.py build/v0551/s1_logo.py build/v0551/apply.sh tools/logo551_make.py
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py

@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.abspath(__file__))
 URL = 'file://' + os.path.join(ROOT, '..', 'dist', os.environ.get('PAGE', 'offline.html'))   # 시험은 three.js를 넣은 판으로
 SHOTS = os.path.join(ROOT, 'shots2')
-VER = 'v0.55'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
+VER = 'v0.55.1'                                    # 지금 판의 번호 — 판 번호를 보는 시험들이 여기서 읽는다(v0.19~)
 errors = []
 # v0.55: 앱판(dist/pwa/)은 그림이 따로 된 파일이라 file:// 로는 지도에 못 쓴다(다른 출처로 친다) — 이 컴퓨터의 http 로 열어 준다(구간 요청에도 답한다). 서비스 워커는 막아 둔다(그것은 d13 · d74 가 본다)
 import http.server, threading
