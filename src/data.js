@@ -1,5 +1,5 @@
 /* ===== 천하도 — 정적 데이터 ===== */
-var GAME_VERSION = 'v0.54';
+var GAME_VERSION = 'v0.55';
 var SAVE_KEY = 'chunhado_save_v2';
 var FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScDCwaLuZ5m6TpVGFi9_PgMuohOMRTOMQyjCqONB5TcSc8UpA/viewform';      // v0.34(28): 의견 보내기(구글 설문 — 이름 · 메일을 묻지 않는다)
 var SHARE_URL = 'https://aaronkyung-a11y.github.io/chunhado/';      // 공유(v0.11)로 보내는 주소 — 누구나 열 수 있는 곳
@@ -344,9 +344,10 @@ var ITEM_K = { find: 30, give: 12, take: 20 };
 var TIE_K = { gold: 1000, ap: 20, merit: 1200, age: 15, sup: 0.25, wedP: 25, wifeMax: 45, momSk: 20, aiP: 30, aiGold: 3, sworn: 3 };      // v0.37(12): sworn = 의형제 한 무리의 사람 수
 /* v0.37(14) 신무장: 직접 만든 무장. n = 한 판에 내보낼 수 있는 수 · sum = 다섯 능력의 합의 위 · lo ~ hi = 능력 하나의 범위 · apt = 적성 점수의 합의 위(S 3 · A 2 · B 1 · C 0) · age = 새 판에서의 나이 · life = 수명(세는나이)의 범위
    por = 초상의 열쇠들(그림 묶음 n37 — 남 20 · 여 10). 특기는 CUSTOM_SK 가운데 하나(없어도 된다) */
-var CUSTOM_K = { n: 30, sum: 400, lo: 30, hi: 100, apt: 10, age: 25, life: [60, 75], lords: 5, mates: 4, mateMax: 84, calm: 36,
+var CUSTOM_K = { n: 30, sum: 400, lo: 30, hi: 100, apt: 12, by: 170, byLo: 120, byHi: 225, adult: 15, life: [60, 75], lords: 5, mates: 4, mateMax: 84, calm: 36,
   start: [[219, [18000, 3500, 34000, 2500]], [200, [14000, 2500, 24000, 2000]], [0, [10000, 1800, 18000, 1500]]] };
-/* v0.54: lords 한 판에 나오는 신무장 군주의 수 · mates 부하가 이보다 적으면 둘레의 재야가 따라나서 채운다(가장 높은 능력이 mateMax 까지인 사람) · calm 새로 선 세력은 이 턴까지 다른 세력과 서로 성을 치지 않는다(내가 그 군주면 초반 보호가 이만큼)
+/* v0.55: by 처음 놓이는 생년(194년에 25세) · byLo ~ byHi 고를 수 있는 생년 · adult 이 나이부터 나온다 · apt 적성 점수(수군까지 여섯의 합 — 0.54 까지는 다섯에 10)
+   v0.54: lords 한 판에 나오는 신무장 군주의 수 · mates 부하가 이보다 적으면 둘레의 재야가 따라나서 채운다(가장 높은 능력이 mateMax 까지인 사람) · calm 새로 선 세력은 이 턴까지 다른 세력과 서로 성을 치지 않는다(내가 그 군주면 초반 보호가 이만큼)
    start 시대가 [해]부터면 [병력, 금, 병량, 군마]로 시작한다
    세력의 색(먹 · 주황 · 연두 · 하늘 · 보라 · 분홍 · 남색 · 청록 · 자주 · 금) — 고르지 않으면 그 시대의 세력들과 가장 다른 색 */
 var CUSTOM_COL = ['#2b2b2b', '#dd7a22', '#8bb43a', '#5bb5d6', '#7a3fa0', '#e08aa6', '#27408b', '#0f8f7d', '#8e1f4f', '#d4a514'];

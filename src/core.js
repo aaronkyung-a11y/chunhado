@@ -1652,7 +1652,7 @@ function newGame(playerFaction, seed, scen, life, diff, cust) {      // v0.54: c
     var o = { id: i, n: so.n, ldr: so.ldr, war: so.war, int: so.int, pol: so.pol, cha: so.cha, apt: so.apt, sk: so.sk || '', por: so.por,
       f: so.f, st: so.st || 'active', loc: baseByName(so.c), unit: null, loy: 100, merit: 0, acted: false, y: so.y || 0, j: so.j || null, capF: -1, dest: -1, eta: 0, pf: so.f };
     lifeInit(o, so);
-    if (so.cust) { o.cust = 1; o.grown = 1; if (so.sex) o.sex = so.sex; }      // v0.54
+    if (so.cust) { o.cust = 1; o.grown = 1; if (so.sex) o.sex = so.sex; if (so.nav) o.nav = so.nav; }      // v0.54 · v0.55 수군
     if (o.f >= 0) {
       if (SCENARIO.factions[o.f].n === o.n) { G.factions[o.f].lord = i; o.merit = 2000; }
       else { o.merit = Math.max(0, (o.ldr + o.war - 120) * 20); }
@@ -4588,6 +4588,8 @@ function customClean(x) {                                             // 정의 
   o.apt = a2; var sk2 = skNow(x.sk); o.sk = (sk2 && customSkills().indexOf(sk2) >= 0) ? sk2 : '';
   o.por = CUSTOM_POR.indexOf(x.por) >= 0 ? x.por : CUSTOM_POR[0];
   o.sex = /^n37f/.test(o.por) ? 'f' : 'm';
+  p = 'CBAS'.indexOf(x.nav || 'C'); if (p < 0) p = 0; if (pts + p > K.apt) p = Math.max(0, K.apt - pts); o.nav = 'CBAS'.charAt(p);      // v0.55 수군 적성
+  var by = Math.round(+x.by); o.by = by >= K.byLo && by <= K.byHi ? by : K.by;                                          // v0.55 생년(적어 두지 않은 옛 정의는 170년)
   o.at = /^(lord|me|serve|free)$/.test(x.at || '') ? x.at : 'me';                                                        // v0.54: 자리(0.37 ~ 0.53 에 만든 사람은 '내 부하')
   if (o.at === 'serve') { var to = typeof x.to === 'string' ? x.to.replace(/[<>&"']/g, '').slice(0, 6) : ''; if (to && to !== n) o.to = to; else o.at = 'free'; }
   if (o.at === 'lord') { var hi = typeof x.home === 'string' ? baseByName(x.home) : -1; o.home = hi >= 0 && MAPDATA.bases[hi].k !== 'gate' ? x.home : ''; o.col = CUSTOM_COL[x.col] ? +x.col : -1; }
@@ -4600,9 +4602,13 @@ function customClean(x) {                                             // 정의 
             성을 내준 세력의 사람들은 그 세력의 가까운 성으로 옮긴다. 부하가 mates 보다 적으면 둘레의 재야가 따라나선다
      부하   그 이름의 세력 → 뒤를 이은(또는 앞선) 집안의 세력 → 없으면 재야
      재야   판의 씨앗으로 정한 도시에 숨어 있다(탐색으로 찾는다) */
+/* v0.55 나이: custAge(x, 해) 세는나이(0 이하면 아직 태어나지 않았다) · custDy(x) 수명이 다하는 해 · custPhase(x, 해) 'ok' 나온다 · 'kid' 아직 어리다(장성하면 온다) · 'dead' 이미 세상을 떠났다 */
+function custAge(x, y) { return y - x.by + 1; }
+function custDy(x) { return x.by + CUSTOM_K.life[0] + (strHash('cust|' + x.n) >>> 0) % (CUSTOM_K.life[1] - CUSTOM_K.life[0] + 1); }
+function custPhase(x, y) { return y >= custDy(x) ? 'dead' : (custAge(x, y) < CUSTOM_K.adult ? 'kid' : 'ok'); }
 function custOn(defs, S) {
   var used = {}, out = []; S.officers.forEach(function (o) { used[o.n] = 1; });
-  (defs || []).forEach(function (q) { if (!q || q.on === false || out.length >= CUSTOM_K.n) return; var x = customClean(q); if (!x || used[x.n]) return; used[x.n] = 1; out.push(x); });
+  (defs || []).forEach(function (q) { if (!q || q.on === false || out.length >= CUSTOM_K.n) return; var x = customClean(q); if (!x || used[x.n] || custPhase(x, S.year) === 'dead') return; used[x.n] = 1; out.push(x); });
   return out;
 }
 function custDist(a, b) { var dx = Math.sqrt(3) * (a.c - b.c + 0.5 * ((a.r & 1) - (b.r & 1))), dy = 1.5 * (a.r - b.r); return dx * dx + dy * dy; }
@@ -4634,10 +4640,12 @@ function custScen(S0, defs, seed) {
   S.officers = S0.officers.slice();
   function edit(i, v) { var g = {}, q; for (q in S.officers[i]) g[q] = S.officers[i][q]; for (q in v) g[q] = v[q]; S.officers[i] = g; }      // 본래의 자료를 건드리지 않게 베껴서 고친다
   function so(x, f, c, st) {
-    var h = strHash('cust|' + x.n) >>> 0, by = S.year - K.age + 1, o = { n: x.n, ldr: x.ldr, war: x.war, int: x.int, pol: x.pol, cha: x.cha, apt: x.apt, sk: x.sk, por: x.por, f: f, c: c, y: S.year,
-      by: by, dy: by + K.life[0] + h % (K.life[1] - K.life[0] + 1), dm: 1 + (h >>> 8) % 12, cust: 1 };
+    var h = strHash('cust|' + x.n) >>> 0, kid = custPhase(x, S.year) === 'kid', o = { n: x.n, ldr: x.ldr, war: x.war, int: x.int, pol: x.pol, cha: x.cha, apt: x.apt, sk: x.sk, por: x.por, nav: x.nav, f: f, c: c, y: S.year,
+      by: x.by, dy: custDy(x), dm: 1 + (h >>> 8) % 12, cust: 1 };
+    if (kid) { o.st = 'hidden'; o.y = x.by + K.adult - 1; if (f >= 0) o.j = S.factions[f].n; o.f = -1; }      // v0.55: 아직 어리다 — 숨어 있다가 장성하는 해에 섬길 군주에게(없으면 그 도시의 재야로)
     if (st) o.st = st; if (x.sex === 'f') o.sex = 'f'; return o;
   }
+  L.forEach(function (x) { if (x.at === 'lord' && custPhase(x, S.year) === 'kid') x.at = 'free'; });      // v0.55: 어린 군주는 세력을 세우지 못한다 — 장성하면 재야로 나온다
   var lords = L.filter(function (x) { return x.at === 'lord'; }).slice(0, K.lords), add = [], cnt = {};
   lords.forEach(function (x) {
     var home = custHome(S, x), from = -1, st = K.start.filter(function (q) { return S.year >= q[0]; })[0][1]; if (!home) return;
@@ -4649,13 +4657,13 @@ function custScen(S0, defs, seed) {
     }
     var fi = S.factions.length; cnt[fi] = 0;
     S.factions.push({ n: x.n, color: custColor(S, x), cities: [home], house: x.n, anc: [], start: st.slice(), cust: 1,
-      desc: (from >= 0 ? S.factions[from].n + '에게서 ' + josa(home, '을를') + ' 얻어 따로 섰다.' : '빈 성 ' + home + '에 깃발을 올렸다.') + ' 이름 없던 사람이 천하에 뜻을 둔다.' });
+      desc: custAge(x, S.year) + '세. ' + (from >= 0 ? S.factions[from].n + '에게서 ' + josa(home, '을를') + ' 얻어 따로 섰다.' : '빈 성 ' + home + '에 깃발을 올렸다.') + ' 이름 없던 사람이 천하에 뜻을 둔다.' });
     add.push(so(x, fi, home));
   });
   L.forEach(function (x) {
     if (x.at === 'lord') return;
     var f = x.at === 'serve' ? custFac(S, x.to) : -1, C;
-    if (f >= 0) { add.push(so(x, f, S.factions[f].cities[0])); if (cnt[f] !== undefined) cnt[f]++; return; }
+    if (f >= 0) { add.push(so(x, f, S.factions[f].cities[0])); if (cnt[f] !== undefined && custPhase(x, S.year) === 'ok') cnt[f]++; return; }
     C = MAPDATA.bases.filter(function (b) { return b.k !== 'gate'; }); add.push(so(x, -1, C[(strHash(x.n + '|' + (seed || 0)) >>> 0) % C.length].n, 'hidden'));
   });
   for (k in cnt) {                                                     // 부하가 적은 새 군주: 둘레의 재야가 따라나선다
@@ -4669,16 +4677,17 @@ function custScen(S0, defs, seed) {
 function customSkills() { var out = [], k; for (k in SKILL_TAG) out.push(k); return out; }
 function customAdd(defs) {
   if (!G || G.aiOnly || !defs || !defs.length) return 0;
-  var me = G.player, L = off(G.factions[me].lord), hb = (L.unit === null) ? G.bases[L.loc] : nearestOwnBase(me, UMAP[L.unit].c, UMAP[L.unit].r), used = {}, n = 0, i;
+  var me = G.player, L = off(G.factions[me].lord), hb = (L.unit === null) ? G.bases[L.loc] : nearestOwnBase(me, UMAP[L.unit].c, UMAP[L.unit].r), used = {}, n = 0, kid = 0, i;
   if (!hb || hb.owner !== me) return 0;
   for (i = 0; i < G.officers.length; i++) used[G.officers[i].n] = 1;
-  for (i = 0; i < defs.length && n < CUSTOM_K.n; i++) {
+  for (i = 0; i < defs.length && n + kid < CUSTOM_K.n; i++) {
     var x = customClean(defs[i]); if (!x || used[x.n]) continue;
-    var h = strHash('cust|' + x.n) >>> 0, by = G.year - CUSTOM_K.age + 1;
+    var ph = custPhase(x, G.year), h = strHash('cust|' + x.n) >>> 0; if (ph === 'dead') continue;      // v0.55
     var o = { id: G.officers.length, n: x.n, ldr: x.ldr, war: x.war, int: x.int, pol: x.pol, cha: x.cha, apt: x.apt, sk: x.sk, por: x.por, f: me, st: 'active', loc: hb.id, unit: null, loy: 95, merit: Math.max(0, (x.ldr + x.war - 120) * 20), acted: false,
-      y: G.year, j: null, capF: -1, dest: -1, eta: 0, pf: me, by: by, dy: by + CUSTOM_K.life[0] + h % (CUSTOM_K.life[1] - CUSTOM_K.life[0] + 1), dm: 1 + (h >>> 8) % 12, cust: 1, grown: 1 };
+      y: G.year, j: null, capF: -1, dest: -1, eta: 0, pf: me, by: x.by, dy: custDy(x), dm: 1 + (h >>> 8) % 12, nav: x.nav, cust: 1, grown: 1 };
     if (x.sex === 'f') o.sex = 'f';
-    G.officers.push(o); used[o.n] = 1; n++;
+    if (ph === 'kid') { o.st = 'hidden'; o.f = -1; o.y = x.by + CUSTOM_K.adult - 1; o.j = G.factions[me].n0 || facName(me); o.loy = 0; o.merit = 0; kid++; } else n++;      // v0.55: 장성하는 해에 우리 군에 온다
+    G.officers.push(o); used[o.n] = 1;
   }
   if (n) logMsg('직접 만든 무장 ' + n + '명이 ' + hb.n + '에서 우리 군에 가담했다', hb.c, hb.r, me, 1);
   return n;

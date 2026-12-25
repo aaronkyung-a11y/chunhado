@@ -20,13 +20,14 @@ var VOICE_PRI = { fall: 5, duel: 5, join: 4, rout: 4, great: 4, tactic: 3, ploy:
 var VOICE_KEY = { deploy: 'deploy', joined: 'join', draft: 'order', patrol: 'order', train: 'order', produce: 'order', develop: 'order', merge: 'order', move: 'order', trans: 'order', advisor: 'order', trade: 'order', corps: 'order', cdev: 'order', carm: 'order', catk: 'order', csup: 'order', envoy: 'order' };
 /* v0.41(88) 새 음성: 갈래 일곱(노장 elder · 젊은 무장 youth · 모사 wily · 젊은 책사 young · 폭군 tyrant · 부인 dame · 남만 wild)과 이름난 무장의 제 대사('@이름_상황').
    voice/voice41.json = { D: { 이름: mp3(base64) }, T: { 이름: [中文, 뜻] } }. 판이 열린 뒤 한 번 받는다 */
+/* v0.55 앱판: 한마디가 저마다 파일 하나다(VOICE_DATA 의 값 = 'res/<지문>.mp3', VOICE_FILES = 1) — 그 말을 할 때 받는다. 여기서는 voice41.json 을 받지 않는다 */
 var VOICE_MORE = { st: 0, url: 'voice/voice41.json' };
 var VOICE_BASE = { elder: 'gen', youth: 'gen', wily: 'sage', young: 'sage', tyrant: 'lord', dame: 'lady', wild: 'brave' };      // 새 묶음을 받기 전에 대신 쓰는 갈래
 var VOICE_WILY = { '가후': 1, '이유': 1, '사마의': 1, '정욱': 1, '법정': 1, '종회': 1, '허유': 1, '곽도': 1, '봉기': 1, '화흠': 1, '제갈각': 1, '사마소': 1, '손준': 1, '황호': 1, '만총': 1, '장송': 1 };
 var VOICE_TYRANT = { '동탁': 1, '원술': 1, '이각': 1, '곽사': 1, '장각': 1, '엄백호': 1, '조상': 1, '공손연': 1, '손호': 1, '하진': 1, '번조': 1, '장제': 1 };
 var VOICE_WILD = { '맹획': 1, '올돌골': 1, '맹우': 1, '타사대왕': 1, '목록대왕': 1, '대래동주': 1, '망아장': 1, '동도나': 1, '아회남': 1, '금환삼결': 1, '사마가': 1, '옹개': 1, '고정': 1, '악환': 1 };
 function voiceMore() {
-  if (VOICE_MORE.st || typeof fetch === 'undefined' || !/^http/.test(location.protocol)) return;
+  if (VOICE_MORE.st || typeof VOICE_FILES !== 'undefined' || typeof fetch === 'undefined' || !/^http/.test(location.protocol)) return;
   VOICE_MORE.st = 1;
   fetch(VOICE_MORE.url).then(function (r) { if (!r.ok) throw new Error('voice ' + r.status); return r.json(); }).then(function (o) {
     var k; for (k in o.D) VOICE_DATA[k] = o.D[k]; for (k in o.T) VOICE_TEXT[k] = o.T[k]; VOICE_MORE.st = 2;
@@ -62,15 +63,20 @@ function voiceOn() {
 function voiceBuf(name, cb) {
   var b = VOICE.buf[name]; if (b) { cb(b); return; }
   var d = VOICE_DATA[name]; if (!d) return;
+  function dec(ab) {
+    var pr = AC.decodeAudioData(ab, ok, bad);
+    if (pr && pr.catch) pr.catch(bad);
+  }
+  var ok, bad;
   try {
-    var bin = atob(d), u8 = new Uint8Array(bin.length), i;
-    for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    var ok = function (buf) {
+    ok = function (buf) {
       if (!VOICE.buf[name]) { VOICE.buf[name] = buf; VOICE.order.push(name); while (VOICE.order.length > VOICE_KEEP) delete VOICE.buf[VOICE.order.shift()]; }
       cb(buf);
-    }, bad = function () { /* 이 말은 건너뛴다 */ };
-    var pr = AC.decodeAudioData(u8.buffer, ok, bad);
-    if (pr && pr.catch) pr.catch(bad);
+    }; bad = function () { /* 이 말은 건너뛴다 */ };
+    if (d.slice(0, 4) === 'res/') { fetch(d).then(function (r) { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }).then(dec).catch(bad); return; }      // v0.55
+    var bin = atob(d), u8 = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    dec(u8.buffer);
   } catch (e) { /* */ }
 }
 function voiceStop(quick) {
@@ -106,6 +112,7 @@ function voiceSay(o, sit, opt) {
     VOICE.last[o.id + ':' + sit] = now;
     voiceBuf(name, function (buf) {
       if (tok !== VOICE.tok || VOICE.cur !== slot || !voiceOn()) return;           // 그 사이에 다른 말이 차지했다
+      if (performance.now() - now > delay + 1800) { VOICE.cur = null; return; }      // v0.55: 받느라 늦은 말은 하지 않는다(다음에는 받아 둔 것으로)
       var wait = Math.max(0, delay - (performance.now() - now)) / 1000, s = AC.createBufferSource(), g = AC.createGain();
       s.buffer = buf; g.gain.value = 0.95; s.connect(g); g.connect(sndBus()); s.start(AC.currentTime + wait);
       slot.s = s; slot.g = g; slot.end = performance.now() + (wait + buf.duration) * 1000;

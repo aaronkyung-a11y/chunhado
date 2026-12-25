@@ -164,9 +164,9 @@ def custom(pg):
     tapsel(pg, '#tCust'); pg.wait_for_timeout(500)      # v0.54: 첫 화면의 [신무장]
     ok('신무장 — 0 / 30명' in head(pg) and pg.evaluate('!!document.querySelector("#modal [data-a=add]")'), '신무장 창: 아직 없다 · [새로 만들기]')
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(400)
-    E0 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, pors: document.querySelectorAll('#modal .cu-pors button').length, shown: [].filter.call(document.querySelectorAll('#modal .cu-pors .por'), function (p) { return /url\\(/.test(getComputedStyle(p).backgroundImage); }).length, sliders: document.querySelectorAll('#modal input[type=range][data-i=st]').length, sum: document.querySelector('#cuSum').textContent, apt: [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join(''), why: document.querySelector('#cuWhy').textContent, big: !!document.querySelector('#modal .cu-top .por') })''')
+    E0 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, pors: document.querySelectorAll('#modal .cu-pors button').length, shown: [].filter.call(document.querySelectorAll('#modal .cu-pors .por'), function (p) { return /url\\(/.test(getComputedStyle(p).backgroundImage); }).length, sliders: document.querySelectorAll('#modal input[type=range][data-i=st]').length, sum: document.querySelector('#cuSum').textContent, apt: [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join(''), why: document.querySelector('#cuWhy').textContent, big: !!document.querySelector('#modal .cu-big .por') })''')
     print('    ', E0); B.shot(pg, '14_edit_new', 150)
-    ok(E0['head'] == '신무장 만들기' and E0['pors'] == 30 and E0['shown'] == 30 and E0['sliders'] == 5 and E0['sum'] == '350 / 400' and E0['apt'] == 'BBBBB' and '이름을 적으세요' in E0['why'] and E0['big'], '만드는 창: 초상 30장 · 능력 다섯(합 350 / 400) · 적성 · 특기 — 이름이 없으면 까닭을 적는다')
+    ok(E0['head'] == '신무장 만들기' and E0['pors'] == 20 and E0['shown'] == 20 and E0['sliders'] == 5 and E0['sum'] == '350 / 400' and E0['apt'] == 'BBBBBB' and '이름을 적으세요' in E0['why'] and E0['big'], '만드는 창: 초상 남 20장(v0.55: 여 10장은 옆 칸) · 능력 다섯(합 350 / 400) · 적성 여섯(v0.55 수군) · 특기 — 이름이 없으면 까닭을 적는다')
     scan3(pg, '#modal .dlg', '신무장 만들기')
     # 이름이 없으면 저장되지 않는다
     dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(250)
@@ -188,13 +188,14 @@ def custom(pg):
     dtap(pg, '#modal .row[data-a=s][data-v="기마"]'); pg.wait_for_timeout(350)
     E1 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, nm: document.querySelector('#modal .cu-nm').value, on: document.querySelector('#modal .cu-pors button.on').getAttribute('data-v'), apt: [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join(''), sk: document.querySelector('#modal .cu-sk .nm').textContent, war: document.querySelector('#cuV_war').textContent })''')
     print('    ', E1); B.shot(pg, '14_edit_filled', 150)
-    ok(E1['head'] == '신무장 만들기' and E1['nm'] == '홍길동' and E1['on'] == 'n37m05' and E1['apt'] == 'BBBSB' and E1['sk'] == '기마' and E1['war'] == '100', '초상 · 적성 · 특기를 골라도 적어 둔 이름과 능력이 남는다')
+    ok(E1['head'] == '신무장 만들기' and E1['nm'] == '홍길동' and E1['on'] == 'n37m05' and E1['apt'] == 'BBBSBB' and E1['sk'] == '기마' and E1['war'] == '100', '초상 · 적성 · 특기를 골라도 적어 둔 이름과 능력이 남는다')
     # 적성 점수의 위
-    for i in range(2): dtap(pg, '#modal .cu-apt button', 0); pg.wait_for_timeout(130)      # 창: B → A → S   (S S = 6 + B 셋 3 = 9)
+    for i in range(2): dtap(pg, '#modal .cu-apt button', 0); pg.wait_for_timeout(130)      # 창: B → A → S   (S S = 6 + B 넷 4 = 10)
     dtap(pg, '#modal .cu-apt button', 1); pg.wait_for_timeout(130)                         # 극: B → A (10)
-    dtap(pg, '#modal .cu-apt button', 2); pg.wait_for_timeout(200)                         # 노: B → A 는 11 → C 로
+    dtap(pg, '#modal .cu-apt button', 5); pg.wait_for_timeout(130)                         # 수군: B → A (12)
+    dtap(pg, '#modal .cu-apt button', 2); pg.wait_for_timeout(200)                         # 노: B → A 는 13 → C 로
     ap = pg.evaluate('''() => [].map.call(document.querySelectorAll('#modal .cu-apt button b'), function (b) { return b.textContent; }).join('')''')
-    ok(ap == 'SACSB' and '적성 점수는 10 까지' in toast(pg), '적성 점수(S 3 · A 2 · B 1)는 10 까지 — 넘으면 C 로 돌아간다 [%s]' % ap)
+    ok(ap == 'SACSBA' and '적성 점수는 12 까지' in toast(pg), '적성 점수(S 3 · A 2 · B 1)는 12 까지 — 넘으면 C 로 돌아간다 [%s]' % ap)
     dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     L1 = pg.evaluate('''() => ({ head: document.querySelector('#modal .dlg-h h2').textContent, rows: [].map.call(document.querySelectorAll('#modal .row.cur'), function (r) { return r.textContent; }), ls: JSON.parse(localStorage.getItem('chunhado_custom') || '[]') })''')
     print('    ', L1['head'], L1['rows'], L1['ls']); B.shot(pg, '14_list', 150)
@@ -202,11 +203,11 @@ def custom(pg):
     scan3(pg, '#modal .dlg', '신무장 목록')
     # 여자 초상으로 한 사람 더 → 꺼 둔다
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(350)
-    pg.locator('#modal .cu-nm').fill('춘향'); dtap(pg, '#modal .cu-pors button', 22); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=at][data-v=rest]'); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
+    pg.locator('#modal .cu-nm').fill('춘향'); dtap(pg, '#modal [data-a=sex][data-v=f]'); dtap(pg, '#modal .cu-pors button', 2); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=at][data-v=rest]'); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     dtap(pg, '#modal [data-a=add]'); pg.wait_for_timeout(350)
     pg.locator('#modal .cu-nm').fill('홍길동'); pg.wait_for_timeout(150); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(250)
     ok('이미 만든 이름' in toast(pg) and head(pg) == '신무장 만들기', '같은 이름으로 두 번 만들 수 없다')
-    pg.locator('#modal .cu-nm').fill('성춘'); dtap(pg, '#modal [data-a=at][data-v=me]'); dtap(pg, '#modal .cu-pors button', 25); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
+    pg.locator('#modal .cu-nm').fill('성춘'); dtap(pg, '#modal [data-a=at][data-v=me]'); dtap(pg, '#modal [data-a=sex][data-v=f]'); dtap(pg, '#modal .cu-pors button', 5); pg.wait_for_timeout(200); dtap(pg, '#modal [data-a=save]'); pg.wait_for_timeout(400)
     pg.evaluate('backDialog()'); pg.wait_for_timeout(350); tapsel(pg, '#tNew'); pg.wait_for_timeout(500)
     c1 = pg.evaluate('''() => customOn().map(function (x) { return x.n; })''')
     ok(c1 == ['홍길동', '성춘'] and '새 판' in head(pg), '쉬는 사람을 빼고 둘이 나온다(셋 가운데) %s' % c1)

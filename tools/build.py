@@ -4,6 +4,7 @@
   build.py --split    → dist/artifact/   : 아티팩트에 올리는 판(v0.17~). index.html(three.js는 CDN) + data/scenes.json(무장의 큰 그림) — 아티팩트의 페이지 하나는 16MiB 까지라서 떼어 냈다
   build.py --embed    → dist/offline.html: three.js까지 넣은 완전 단일 파일(오프라인·시험용)
   build.py --pwa      → dist/pwa/        : 앱으로 설치할 수 있는 판(GitHub Pages용). index.html(three.js 포함) + manifest·sw.js·아이콘·음악
+                                           v0.55: 초상 · 장면 · 지도 그림 · 음성은 화면에 넣지 않고 res/<지문>.webp · jpg · mp3 로 따로 둔다(쓸 때 받는다). res/list-<지문>.json = 그 목록
   음악(bgm/*.mp3)은 어느 판이든 HTML 옆의 bgm/ 폴더에서 읽는다. 없으면 코드로 만든 음악이 대신 나온다.
   영상(video/*.mp4 · *.webm — v0.19)도 HTML 옆의 video/ 폴더에서 읽는다. --pwa 와 --split 은 그 폴더를 같이 놓는다. 없으면 영상 없이 돈다."""
 import os, sys, re, base64, shutil
@@ -19,6 +20,11 @@ if split:                              # v0.45: 바탕 그림(2MB)도 떼어 낸
     import hashlib as _hl
     TERRAIN_F = 'data/terrain-%s.jpg' % _hl.sha256(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read()).hexdigest()[:8]
     terrain = "var TERRAIN_B64='', TERRAIN_URL='" + TERRAIN_F + "';\n"
+RES = {}                               # v0.55 앱판: res/ 에 둘 파일 {이름: 내용}
+def res_put(b, ext):
+    import hashlib as _h
+    n = _h.sha256(b).hexdigest()[:10] + '.' + ext; assert RES.get(n, b) == b; RES[n] = b; return n
+if pwa: terrain = "var TERRAIN_B64='', TERRAIN_URL='res/" + res_put(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read(), 'jpg') + "';\n"
 CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'isle.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
 CODE = [c for c in CODE if os.path.exists(os.path.join(src, c))]
 assets = rd('assets.js')
@@ -86,15 +92,32 @@ def obj_chunks(target, obj, decl=False, size=1200000):
         body = '{' + ','.join(g) + '}'
         out.append(('var %s=%s;' % (target, body)) if (i == 0 and decl) else ('/*ld*/(function(o){for(var k in o)%s[k]=o[k];})(%s);' % (target, body)))
     return '\n'.join(out)
-for _nm in (('PORTRAITS',) if split else ('PORTRAITS', 'SCENES')):
+if pwa:                                # v0.55: 그림은 res/ 로. 뒤의 묶음이 앞의 것을 덮는다(한 파일짜리 판과 같은 차례)
+    _pic = {'PORTRAITS': {}, 'SCENES': {}}
+    for _nm in ('PORTRAITS', 'SCENES'):
+        _mm = re.search(r'^var %s=(\{.*\});$' % _nm, assets, re.M); _pic[_nm].update(json.loads(_mm.group(1)))
+        assets = assets[:_mm.start()] + 'var ' + _nm + '={};' + assets[_mm.end():]
+    for _p in PACKS:
+        _o = json.loads(re.match(r'^var PACK_%s=(\{.*\});\s*$' % _p, rd('assets_%s.js' % _p), re.S).group(1)); _pic['PORTRAITS'].update(_o['por']); _pic['SCENES'].update(_o['scn'])
+    for _nm, _v in (('PORTRAITS', 'PIC_POR'), ('SCENES', 'PIC_SCN')):
+        assets += '\nvar ' + _v + '=' + json.dumps({k: res_put(base64.b64decode(b), 'webp')[:-5] for k, b in _pic[_nm].items()}, separators=(',', ':')) + ';'
+for _nm in (() if pwa else ('PORTRAITS',) if split else ('PORTRAITS', 'SCENES')):
     _mm = re.search(r'^var %s=(\{.*\});$' % _nm, assets, re.M); assert _mm, _nm
     assets = assets[:_mm.start()] + obj_chunks(_nm, json.loads(_mm.group(1)), True) + assets[_mm.end():]
-if not split:
+if pwa: pack_parts = []
+elif not split:
     pack_parts = []
     for _p in PACKS:
         _m = re.match(r'^var PACK_%s=(\{.*\});\s*$' % _p, rd('assets_%s.js' % _p), re.S); _o = json.loads(_m.group(1))
         pack_parts.append(('assets_%s.js' % _p, obj_chunks('PORTRAITS', _o['por']) + '\n' + obj_chunks('SCENES', _o['scn'])))
-parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', rd('sprites.js'))] + ([('soldiers.js', rd('soldiers.js'))] if os.path.exists(os.path.join(root, 'src', 'soldiers.js')) else []) + [('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', rd('voicedata.js'))] + [(n, rd(n)) for n in CODE]
+def res_uri(t):                        # v0.55: 글 속의 data:image/webp → 'res/…' (지도의 성 · 시설 · 병사 그림)
+    return re.sub(r'data:image/webp;base64,([A-Za-z0-9+/=]+)', lambda m: 'res/' + res_put(base64.b64decode(m.group(1)), 'webp'), t) if pwa else t
+def res_voice(t):                      # v0.55: 음성 한 마디마다 파일 하나. 새 음성(voice/voice41.json)도 여기서 함께
+    if not pwa: return t
+    D = json.loads(re.search(r'^var VOICE_DATA = (\{.*\});$', t, re.M).group(1)); T = json.loads(re.search(r'^var VOICE_TEXT = (\{.*\});$', t, re.M).group(1))
+    _o = json.load(open(os.path.join(root, 'voice', 'voice41.json'), encoding='utf-8')); D.update(_o['D']); T.update(_o['T'])
+    return 'var VOICE_FILES = 1;\nvar VOICE_DATA = ' + json.dumps({k: 'res/' + res_put(base64.b64decode(b), 'mp3') for k, b in D.items()}, ensure_ascii=False, separators=(',', ':')) + ';\nvar VOICE_TEXT = ' + json.dumps(T, ensure_ascii=False, separators=(',', ':')) + ';\n'
+parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', res_uri(rd('sprites.js')))] + ([('soldiers.js', res_uri(rd('soldiers.js')))] if os.path.exists(os.path.join(root, 'src', 'soldiers.js')) else []) + [('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', res_voice(rd('voicedata.js')))] + [(n, rd(n)) for n in CODE]
 js = '\n'.join('/* ==== file: ' + n + ' ==== */\n' + t for n, t in parts)
 # v0.27(49) 불러오는 막대: 그림 · 소리 자료(코드 앞의 토막들)는 저마다 <script> 하나로 나누고, 그 사이에 <script>LD(받은 %)</script> 를 끼운다 —
 #   페이지가 내려받아지는 대로 브라우저가 차례로 돌리므로 받은 만큼 막대가 찬다. 코드 파일들(CODE)은 전처럼 한 덩어리다(서로의 함수를 미리 쓰는 곳이 있다).
@@ -182,6 +205,7 @@ PWA_JS = """<script>
   // 앱으로 열렸을 때(전체 화면·독립 창)만: 휴대폰의 '뒤로'가 앱을 바로 끄지 않고 ×처럼 한 단계씩 물러나게 한다
   var inApp = false;
   try { inApp = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { /* */ }
+  window.INAPP = inApp;
   if (inApp && window.history && history.pushState) {
     var hold = function () { try { history.pushState({ app: 1 }, ''); } catch (e) { /* */ } };
     hold();
@@ -195,17 +219,28 @@ PWA_JS = """<script>
   }
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+  // v0.55: 앱으로 설치해 열었을 때만 그림 · 음성 · 영상 · 음악을 모두 미리 받아 둔다(데이터 절약 · 이동 통신이면 받지 않는다). 브라우저에서는 쓸 때마다 받아 간직한다
+  var c = navigator.connection || {}, sent = 0;
+  function warm(all) {
+    var w = navigator.serviceWorker.controller, t = all && !c.saveData && c.type !== 'cellular' ? 'warm' : 'lite', seen = []; if (!w || sent === t) return;
+    if (!window.R3 || !R3.ready) { setTimeout(function () { warm(all); }, 2000); return; }
+    try { seen = performance.getEntriesByType('resource').map(function (e) { return e.name; }).filter(function (u) { return /\\/res\\/[0-9a-f]+\\.(webp|jpg|mp3)$/.test(u); }); } catch (e) { /* */ }      // 서비스 워커가 맡기 전에 이 화면이 받은 그림 — 다시 받지 않게 알려 준다
+    sent = t; try { w.postMessage({ t: t, list: '__RESLIST__', seen: seen }); } catch (e) { /* */ }
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', function () { sent = 0; setTimeout(function () { warm(inApp); }, 3000); });
+  window.addEventListener('appinstalled', function () { warm(true); });
+  if (c.addEventListener) c.addEventListener('change', function () { warm(inApp); });      // 이동 통신 → 와이파이
   window.addEventListener('load', function () {
-    try {
-      navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
-        setTimeout(function () { try { if (reg.active) reg.active.postMessage('warm'); } catch (e) { /* */ } }, 6000);   // 화면이 뜬 뒤에 음악을 받아 둔다
-      }).catch(function () { /* 등록이 안 되어도 게임은 된다 */ });
-    } catch (e) { /* */ }
+    try { navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { setTimeout(function () { warm(inApp); }, 6000); }).catch(function () { /* 등록이 안 되어도 게임은 된다 */ }); } catch (e) { /* */ }      // 화면이 뜬 뒤에
   });
 })();
 </script>"""
 html = ld_fill(rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
 assert '<!--__PWA_HEAD__-->' in html and '<!--__PWA_JS__-->' in html
+RES_LIST = None
+if pwa:
+    _l = json.dumps(sorted(RES), separators=(',', ':')); import hashlib as _hh; RES_LIST = 'res/list-' + _hh.sha256(_l.encode()).hexdigest()[:10] + '.json'
+    assert PWA_JS.count('__RESLIST__') == 1; PWA_JS = PWA_JS.replace('__RESLIST__', RES_LIST)
 html = html.replace('<!--__PWA_HEAD__-->', PWA_HEAD if pwa else (ART_HEAD if split else '')).replace('<!--__PWA_JS__-->', PWA_JS if pwa else '')
 if split:
     assert html.count('<title>삼국지 천하도</title>\n') == 1
@@ -240,7 +275,10 @@ if pwa:
     for n in sorted(os.listdir(os.path.join(root, 'pwa', 'icons'))): shutil.copy(os.path.join(root, 'pwa', 'icons', n), os.path.join(d, 'icons', n))
     for n in sorted(os.listdir(os.path.join(root, 'bgm'))):
         if n.endswith('.mp3'): shutil.copy(os.path.join(root, 'bgm', n), os.path.join(d, 'bgm', n))
-    copy_video(d); copy_voice(d); copy_duel(d); copy_tiles(os.path.join(d, 'tiles'))
+    copy_video(d); copy_duel(d); copy_tiles(os.path.join(d, 'tiles'))
+    os.makedirs(os.path.join(d, 'res')); open(os.path.join(d, RES_LIST), 'w').write(_l)      # v0.55
+    for n in RES: open(os.path.join(d, 'res', n), 'wb').write(RES[n])
+    print('res', len(RES), 'files', sum(map(len, RES.values())), 'bytes')
     open(os.path.join(d, '.nojekyll'), 'w').close()                      # GitHub Pages: 파일을 그대로 내보내게
 else:
     out = os.path.join(root, 'dist', 'offline.html' if embed else 'index.html')

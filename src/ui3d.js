@@ -685,12 +685,19 @@ function flameTexture() {                                  // v0.28: 붓으로 �
 function loadAssets() {
   var k;
   for (k in PORTRAITS) POR_URL[k] = URL.createObjectURL(b64blob(PORTRAITS[k], 'image/webp'));
+  if (typeof PIC_POR !== 'undefined') for (k in PIC_POR) POR_URL[k] = 'res/' + PIC_POR[k] + '.webp';      // v0.55 앱판: 초상은 따로 된 파일 — 보일 때 받는다
   window.POR_BUILT = true;                                               // v0.24: 뒤늦게 오는 그림 묶음(아티팩트 판)은 이 뒤로는 제 손으로 주소를 만든다(tools/build.py 의 받아 오기)
   if (typeof TITLE_IMG === 'string' && TITLE_IMG) $('title').style.backgroundImage = 'url(' + TITLE_IMG + ')';      // v0.18: 만든 판에서는 CSS 에 들어 있다(첫 화면부터 그려지게 — tools/build.py)
   if (typeof HANJI_IMG === 'string') document.documentElement.style.setProperty('--hanji', 'url(' + HANJI_IMG + ')');
-  function img(src, done) { var im = new Image(); R3.loading++; im.onload = function () { done(im); R3.loading--; if (!R3.loading) { R3.ready = true; requestDraw(); } }; im.onerror = function () { R3.loading--; }; im.src = src; }
+  function img(src, done, n) {                                           // v0.55: 따로 된 파일이면 못 받았을 때 다시 받는다(0.7 · 1.4 · 2.8 … 5초 뒤에)
+    var im = new Image(); if (!n) R3.loading++;
+    im.onload = function () { done(im); R3.loading--; if (!R3.loading) { R3.ready = true; requestDraw(); } };
+    im.onerror = function () { if (/^res\//.test(src)) setTimeout(function () { img(src, done, (n || 0) + 1); }, Math.min(5000, 700 * Math.pow(2, n || 0))); else R3.loading--; };
+    im.src = src;
+  }
   function ground(done) {                                                // v0.45: 아티팩트 판은 바탕 그림을 따로 받는다(페이지 하나는 16MiB 까지) — 못 받으면 세 번까지 다시, 그래도 안 되면 바탕 없이 연다
     if (typeof TERRAIN_URL !== 'string') { img(URL.createObjectURL(b64blob(TERRAIN_B64, 'image/jpeg')), done); return; }
+    if (/^res\//.test(TERRAIN_URL)) { img(TERRAIN_URL, done); return; }      // v0.55 앱판
     var n = 0; R3.loading++;
     function fin(im) { if (im) done(im); R3.loading--; if (!R3.loading) { R3.ready = true; requestDraw(); } }
     (function go() { var im = new Image(); im.onload = function () { fin(im); }; im.onerror = function () { if (++n < 3) setTimeout(go, 700 * n); else fin(null); }; im.src = TERRAIN_URL + (n ? '?r=' + n : ''); })();
@@ -781,6 +788,7 @@ function gameWarm() {
   if (!G || WARM.g === G) return;
   WARM.g = G; clearTimeout(WARM.t);
   var os = G.officers, i = 0, g0 = G;
+  if (typeof PIC_POR !== 'undefined' && !window.INAPP) os = os.filter(function (o) { return (o.f >= 0 && o.f === G.player) || isLord(o) || o.unit !== null; });      // v0.55: 브라우저에서 열었으면 우리 무장 · 군주 · 나와 있는 부대만(나머지는 보일 때)
   (function step() {
     if (G !== g0) return;
     for (var n = 0; n < 24 && i < os.length; i++) { var o = os[i]; if (o.st !== 'dead' && POR_URL[o.por] && !IMG_KEEP[POR_URL[o.por]]) { imgKeep(POR_URL[o.por]); n++; } }
@@ -790,7 +798,7 @@ function gameWarm() {
 }
 /* 장면 초상(3:4): 처음 볼 때만 주소를 만든다. 장면이 없는 키는 '' */
 function sceneUrl(key) {
-  if (SCENE_URL[key] === undefined) SCENE_URL[key] = (typeof SCENES !== 'undefined' && SCENES[key]) ? URL.createObjectURL(b64blob(SCENES[key], 'image/webp')) : '';
+  if (SCENE_URL[key] === undefined) SCENE_URL[key] = typeof PIC_SCN !== 'undefined' ? (PIC_SCN[key] ? 'res/' + PIC_SCN[key] + '.webp' : '') : (typeof SCENES !== 'undefined' && SCENES[key]) ? URL.createObjectURL(b64blob(SCENES[key], 'image/webp')) : '';
   return SCENE_URL[key];
 }
 /* 초상 그림 객체: 처음 쓸 때 불러오고, 다 불러오면 부대 이름표를 다시 그린다 */
@@ -800,6 +808,7 @@ function porImg(key) {
     if (!POR_URL[key]) { POR_IMG[key] = null; return null; }
     im = POR_IMG[key] = new Image();
     im.onload = function () { im.ok = true; if (R3) { for (var id in R3.units) R3.units[id].sig = ''; } requestDraw(); };
+    im.onerror = function () { setTimeout(function () { if (POR_IMG[key] === im) { delete POR_IMG[key]; if (R3) { for (var id in R3.units) R3.units[id].sig = ''; } requestDraw(); } }, 4000); };      // v0.55: 못 받았으면 조금 뒤에 다시
     im.src = POR_URL[key];
   }
   return im && im.ok ? im : null;

@@ -169,7 +169,7 @@ def steps(pg):
     print('    공성:', sg)
     ok((sg['calm'] == 'tense' or sg['calm'].startswith('field')) and sg['field'] == ['battle', 'battle'] and sg['siege'] == ['siege', 'siege', True] and sg['keep1'] == 'battle' and sg['keep2'] == 'siege', '들판의 싸움은 전투곡 · 성을 치거나 막는 싸움은 공성곡(한 턴 동안 이어진다) · 싸움이 이어지는 동안에는 처음 튼 곡 그대로(v0.34)')
     ok(sg['near'] == 'siege' and sg['dist'] <= 2 and (sg['after'] == 'tense' or sg['after'].startswith('field')), '적이 내 성 두 칸 안에 오면 공성곡(거리 %d) — 물러가면 %s' % (sg['dist'], sg['after']))
-    dk = pg.evaluate('''async () => { stopBgm(); playBgm('field'); await new Promise(function (r) { setTimeout(r, 2600); }); var a = BGM.el, v0 = a ? a.volume : -1;
+    dk = pg.evaluate('''async () => { stopBgm(); playBgm('field'); for (var w = 0; w < 40 && !(BGM.el && Math.abs(BGM.el.volume - BGM.vol) < 0.03); w++) await new Promise(function (r) { setTimeout(r, 250); }); var a = BGM.el, v0 = a ? a.volume : -1;
       bgmDuck(0, 200); await new Promise(function (r) { setTimeout(r, 500); }); var v1 = a ? a.volume : -1, d1 = BGM.duck;
       stopBgm(); playBgm('tense'); await new Promise(function (r) { setTimeout(r, 2200); }); var v2 = BGM.el.volume, n2 = BGM.name;      // 줄인 채로 곡이 바뀌어도 줄인 대로
       bgmDuck(1, 200); await new Promise(function (r) { setTimeout(r, 600); }); return { mode: BGM.mode, v0: v0, v1: v1, d1: d1, v2: v2, n2: n2, v3: BGM.el.volume, d3: BGM.duck, vol: BGM.vol }; }''')
@@ -196,7 +196,7 @@ def small(pg):
 B.URL = 'file://' + os.path.join(DIST, 'pwa', 'index.html')
 B.run(steps, 390, 844, 2)
 B.run(small, 360, 640, 2)
-errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e]
+errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e and not ('404' in e and '/video/' in e)]
 print('오류 기록:', errs[:8])
 ok(len(errs) == 0, '오류 · 경고 기록이 없다(%d건 — 없는 영상 파일을 읽으려던 것은 뺀다)' % len(errs))
 print('\nd50: %d fail' % len(fails))

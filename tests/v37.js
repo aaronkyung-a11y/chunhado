@@ -150,7 +150,7 @@ console.log('E 신무장(14)');
     newGame(0, 11); G.aiOnly = true; out.watch = customAdd(defs); G.aiOnly = false; out.none = [customAdd([]), customAdd(null)];
     return out;`);
   ok(e.K.sum === 400 && e.K.n === 30 && e.pors === 30 && e.p0 === 'n37m01' && e.p29 === 'n37f10' && e.sks > 40, `신무장의 틀: 능력의 합 ${e.K.sum} · ${e.K.lo} ~ ${e.K.hi} · 적성 점수 ${e.K.apt} · 초상 ${e.pors}장 · 특기 ${e.sks}가지`);
-  ok(e.c1.n === '홍길동' && e.c1.ldr + e.c1.war + e.c1.int + e.c1.pol + e.c1.cha === 400 && e.c1.ldr === 100 && e.c1.cha === 30 && e.c1.apt === 'SSSBC' && e.c1.sk === '돌관' && e.c1.sex === 'm', `넘치는 값은 깎는다: 능력 ${[e.c1.ldr, e.c1.war, e.c1.int, e.c1.pol, e.c1.cha]} · 적성 ${e.c1.apt}`);
+  ok(e.c1.n === '홍길동' && e.c1.ldr + e.c1.war + e.c1.int + e.c1.pol + e.c1.cha === 400 && e.c1.ldr === 100 && e.c1.cha === 30 && e.c1.apt === 'SSSSC' && e.c1.nav === 'C' && e.c1.sk === '돌관' && e.c1.sex === 'm', `넘치는 값은 깎는다: 능력 ${[e.c1.ldr, e.c1.war, e.c1.int, e.c1.pol, e.c1.cha]} · 적성 ${e.c1.apt}`);
   ok(e.c2.ldr === 30 && e.c2.war === 30 && e.c2.cha === 100 && e.c2.apt === 'BBBBB' && e.c2.sk === '' && e.c2.por === 'n37m01', '모자라거나 틀린 값은 기본으로 돌린다(능력 30 · 적성 B · 특기 없음 · 첫 초상)');
   ok(e.bad.every(x => x === null), '이름이 없거나 네 글자가 넘거나 못 쓰는 글자가 있으면 받지 않는다');
   ok(e.n === 2 && e.a.n === '홍길동' && e.a.f && e.a.st === 'active' && e.a.loc && e.a.loy === 95 && e.a.age === 25 && e.a.life >= 60 && e.a.life <= 75 && e.a.cust === 1 && e.a.id && e.a.por === 'n37m03' && !e.a.woman && e.a.sk === '돌관' && e.a.idle && e.log, `새 판에 넣는다: 군주의 성에서 우리 무장으로(25세 · 충성 95 · 공적 ${e.a.merit}) — 이름이 겹치는 사람(군주 · 두 번째 홍길동)은 빼고 ${e.n}명`);

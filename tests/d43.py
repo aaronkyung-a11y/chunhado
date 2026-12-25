@@ -107,7 +107,7 @@ def steps2(pg):
     st = pg.evaluate('({ cfg: typeof window.HITILE, on: HT.on, def: !!(R3.tmat.defines && R3.tmat.defines.HITILE) })')
     ok(st == {'cfg': 'undefined', 'on': False, 'def': False}, '오프라인 한 장에서는 꺼져 있다(본래 그림 그대로) %s' % st)
 B.run(steps2, 390, 844, 2)
-print('7. 앱 판을 파일로 열면(file://) 조각을 청하지 않는다')
+print('7. 앱 판도 조각을 받아 쓴다(v0.55: 앱 판은 http 로 연다 — 그림이 따로 된 파일이라 file:// 로는 지도가 나오지 않는다)')
 B.URL = 'file://' + os.path.join(B.ROOT, '..', 'dist', 'pwa', 'index.html')
 def steps3(pg):
     n_err = len(B.errors); rq = []
@@ -116,7 +116,7 @@ def steps3(pg):
     pg.evaluate('jumpTo(126, 96, 2.2)'); pg.wait_for_timeout(2200)
     st = pg.evaluate('({ cfg: typeof window.HITILE, on: HT.on, n: Object.keys(HT.tex).length, fail: HT.fail, z: +cam.z.toFixed(1) })')
     bad = [e for e in B.errors[n_err:] if 'GPU stall' not in e and 'GL Driver' not in e and 'willReadFrequently' not in e and 'ERR_FILE_NOT_FOUND' not in e]
-    ok(st == {'cfg': 'object', 'on': False, 'n': 0, 'fail': 0, 'z': 2.2} and not rq and not bad, '파일로 연 앱 판: 조각을 청하지 않고(요청 %d) 오류도 없다 %s %s' % (len(rq), st, bad[:1]))
+    ok(st['cfg'] == 'object' and st['on'] and st['n'] > 0 and st['fail'] == 0 and rq and not bad, '앱 판: 가까이 당긴 자리의 조각을 받고(요청 %d) 오류가 없다 %s %s' % (len(rq), st, bad[:1]))
 B.run(steps3, 390, 844, 2)
 errs = [e for e in B.errors if 'GPU stall' not in e and 'GL Driver' not in e and 'ERR_FILE_NOT_FOUND' not in e and 'willReadFrequently' not in e and 't4-' not in e and 'Failed to load resource' not in e and 'net::ERR_FAILED' not in e]
 print('console errors:', errs[:6])

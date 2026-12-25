@@ -4,15 +4,25 @@
    · 나오는 때: 내가 싸워서 도시를 얻거나 잃었을 때는 늘, 군사 WARF_K.min 이 넘는 부대가 나와의 싸움에서 궤멸했을 때는 가끔(같은 장면은 WARF_K.gap 턴을 사이에 두고, 열흘 재생 한 번에 WARF_K.per 편까지).
    · 누르면 곧바로 넘어간다. 메뉴에서 끌 수 있고(UI.warf), 영상을 껐거나 '동작 줄이기'가 켜졌거나 제때 받지 못하면 조용히 건너뛴다.
    규칙은 하나도 바꾸지 않는다 — 어느 부대가 어떻게 무너졌는지는 core.js 의 destroyUnit 이 DEADQ 에 적어 둔다. */
-var WARF_K = { min: 5000, gap: 3, per: 2, wait: 2200, hue: 6, vol: 0.8 }, WARF_FIX = { lost: 1, fire: 1, rout: 1 }, WARF = { last: {}, turn: -1, n: 0, pre: false, on: false };
+var WARF_K = { min: 5000, gap: 3, per: 2, wait: 2200, hue: 6, vol: 0.8 }, WARF_FIX = { lost: 1, fire: 1, rout: 1 }, WARF = { last: {}, turn: -1, n: 0, pre: false, on: false, got: {}, q: [] };
 var WARF_ALL = ['gate', 'wall', 'lost', 'cav', 'foot', 'bow', 'fire', 'ship', 'rout'];
 function warOk() { return UI.warf !== false && typeof cinePlay === 'function' && videoOk() && !(UI.play && UI.play.skip); }
-/* 싸움이 벌어지면 아홉 편을 차례로 받아 둔다(한 판에 한 번 · 데이터 절약이 켜져 있으면 받지 않는다) */
-function warPre() {
-  if (WARF.pre || UI.warf === false || !videoOk() || !/^http/.test(location.protocol)) return;
+/* 싸움이 벌어지면 그 싸움에 쓰일 만한 장면을 받아 둔다(데이터 절약이 켜져 있으면 받지 않는다).
+   v0.55: 0.54 까지는 첫 싸움에서 아홉 편(7MB)을 다 받았다 — 이제 그 싸움의 것만: 내가 성을 치면 성벽(충차면 성문) · 내가 부대를 치면 그 병과 · 내 성이 맞으면 함락 · 내 부대가 맞으면 패주 */
+function warNeed(res, f, tf) {
+  var u = res && res.aid !== undefined ? UMAP[res.aid] : null, base = !!(res && res.tbase >= 0), wetU = !!(u && typeof afloat === 'function' && afloat(u)), arm = u ? warArm(u.type, wetU) : 'foot';
+  if (f === G.player) return base ? [u && u.type === 'ram' ? 'gate' : 'wall', arm] : [arm];
+  return tf === G.player ? [base ? 'lost' : 'rout'] : [];
+}
+function warPre(res, f, tf) {
+  if (UI.warf === false || !videoOk() || !/^http/.test(location.protocol)) return;
   var c = navigator.connection; if (c && c.saveData) return;
-  WARF.pre = true; var i = 0;
-  (function nx() { if (i >= WARF_ALL.length) return; var u = 'video/war_' + WARF_ALL[i++] + '.mp4'; fetch(u).then(function (r) { return r.ok ? r.blob() : null; }).then(function () { setTimeout(nx, 300); }).catch(function () { /* 다음에 */ }); })();
+  warGet(warNeed(res, f, tf));
+}
+function warGet(ks) {
+  ks.forEach(function (k) { if (WARF.got[k] || WARF_ALL.indexOf(k) < 0) return; WARF.got[k] = 1; WARF.q.push(k); });
+  if (WARF.pre || !WARF.q.length) return; WARF.pre = true;
+  (function nx() { var k = WARF.q.shift(); if (!k) { WARF.pre = false; return; } fetch('video/war_' + k + '.mp4').then(function (r) { return r.ok ? r.blob() : null; }).then(function () { nx(); }).catch(function () { delete WARF.got[k]; WARF.pre = false; }); })();
 }
 function warHue(hex) {
   var v = parseInt(String(hex).slice(1), 16), r = (v >> 16) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
@@ -45,9 +55,9 @@ function warShow(W, done) {
   if (!W || !warOk()) { if (done) done(false); return false; }
   if (WARF.turn !== G.turn) { WARF.turn = G.turn; WARF.n = 0; }
   if (!W.must && (WARF.n >= WARF_K.per || (WARF.last[W.k] !== undefined && G.turn >= WARF.last[W.k] && G.turn - WARF.last[W.k] < WARF_K.gap))) { if (done) done(false); return false; }
-  var o = W.o >= 0 ? off(W.o) : null, url = o ? POR_URL[o.por] : '', called = false;
+  var o = W.o >= 0 ? off(W.o) : null, url = o ? POR_URL[o.por] : '', called = false, seen = false;
   WARF.on = true;
-  function fin(sk) { if (called) return; called = true; WARF.on = false; if (done) done(!sk); }
-  cinePlay('war_' + W.k, { cap: W.cap, sub: warFix(W.sub), sound: true, war: { filter: warFilter(W.k, W.f), tint: !WARF_FIX[W.k], por: url, n: o ? o.n : '', color: G.factions[W.f] ? G.factions[W.f].color : '' }, played: function () { WARF.n++; WARF.last[W.k] = G.turn; } }, fin);
+  function fin(sk) { if (called) return; called = true; WARF.on = false; if (!seen && /^http/.test(location.protocol)) { delete WARF.got[W.k]; warGet([W.k]); } if (done) done(!sk); }      // v0.55: 제때 못 받아 건너뛴 장면은 다음을 위해 받아 둔다
+  cinePlay('war_' + W.k, { cap: W.cap, sub: warFix(W.sub), sound: true, war: { filter: warFilter(W.k, W.f), tint: !WARF_FIX[W.k], por: url, n: o ? o.n : '', color: G.factions[W.f] ? G.factions[W.f].color : '' }, played: function () { seen = true; WARF.n++; WARF.last[W.k] = G.turn; } }, fin);
   return true;
 }

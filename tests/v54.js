@@ -19,7 +19,7 @@ console.log('A 신무장이 없으면 0.53 과 똑같다');
 }
 console.log('B 아홉 시대');
 for (const y of ERAS) {
-  const r = run(N, P + `var D = [X('가람', 'lord', { home: '신야', col: 1 }), X('나래', 'lord'), X('다온', 'serve', { to: '가람' }), X('라온', 'serve', { to: '조조' }), X('마루', 'free'), X('바론', 'me'), X('사라', 'lord', { on: false })];
+  const r = run(N, P + `var D = [X('가람', 'lord', { home: '신야', col: 1 }), X('나래', 'lord'), X('다온', 'serve', { to: '가람' }), X('라온', 'serve', { to: '조조' }), X('마루', 'free'), X('바론', 'me'), X('사라', 'lord', { on: false })]; D.forEach(function (x) { x.by = ${y} - 24; });      
     var S0 = scenarioPeek('${y}'), h = JSON.stringify(S0), n = S0.factions.length, n0 = S0.officers.length; newGame(n, 4, '${y}', true, 'normal', D); customAdd(D.filter(function (x) { return x.at === 'me'; }));
     var g = offByName('가람'), F = G.factions[n], bad = invariants ? invariants() : [], dup = own(custScen(S0, D, 4)), d2 = 0; for (var k in dup) if (dup[k].indexOf('+') > 0) d2++;
     return { same: JSON.stringify(S0) === h && !SCENARIO.cust && SCENARIO === S0, nf: G.factions.length - n, lord: F.lord === g.id && F.name === '가람' && F.cust === 1 && F.lord >= n0, city: facCities(n).map(function (b) { return b.n; }).join(), idx: S0.officers.every(function (o, i) { return G.officers[i].n === o.n; }),

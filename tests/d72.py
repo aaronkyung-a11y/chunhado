@@ -20,7 +20,7 @@ def both(pg, nm, sel='#modal .dlg'):
     for w, h in ((360, 740), (412, 915)):
         pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(400); o = pg.evaluate(OVER, sel); ok(not o, '%s — %d 폭에서 넘치는 글이 없다 %s' % (nm, w, o)); B.shot(pg, '%s_%d' % (nm, w), 150)
 def make(pg, nm, por, at):
-    dtap(pg, '#modal [data-a=add]'); pg.locator('#modal .cu-nm').fill(nm); dtap(pg, '#modal .cu-pors button', por); dtap(pg, '#modal [data-a=at][data-v=%s]' % at)
+    dtap(pg, '#modal [data-a=add]'); pg.locator('#modal .cu-nm').fill(nm); (dtap(pg, '#modal [data-a=sex][data-v=f]') if por >= 20 else None); dtap(pg, '#modal .cu-pors button', por % 20); dtap(pg, '#modal [data-a=at][data-v=%s]' % at)
 def steps(pg):
     print('1. 첫 화면')
     t = pg.evaluate("() => [].map.call(document.querySelectorAll('.t-menu .t-row button'), function (b) { return b.textContent; })"); ok(t == ['새 게임', '이어하기', '신무장', '불러오기', '도움말', '공유'], '첫 화면의 단추 %s' % t); both(pg, '1_title', '.t-menu')
@@ -36,7 +36,7 @@ def steps(pg):
     make(pg, '길동', 6, 'serve'); dtap(pg, '#modal [data-a=t][data-v="조조"]'); dtap(pg, '#modal [data-a=save]')
     make(pg, '도사', 9, 'free'); pg.evaluate("document.querySelector('#modal .dlg-b').scrollTop = 0"); both(pg, '2_free'); dtap(pg, '#modal [data-a=save]')
     make(pg, '벗이', 11, 'me'); dtap(pg, '#modal [data-a=save]'); make(pg, '쉬리', 13, 'rest'); dtap(pg, '#modal [data-a=save]')
-    dtap(pg, '#modal [data-a=add]'); pg.locator('#modal .cu-nm').fill('여왕'); dtap(pg, '#modal .cu-pors button', 25); dtap(pg, '#modal [data-a=at][data-v=lord]'); dtap(pg, '#modal [data-a=save]')
+    dtap(pg, '#modal [data-a=add]'); pg.locator('#modal .cu-nm').fill('여왕'); dtap(pg, '#modal [data-a=sex][data-v=f]'); dtap(pg, '#modal .cu-pors button', 5); dtap(pg, '#modal [data-a=at][data-v=lord]'); dtap(pg, '#modal [data-a=save]')
     print('3. 목록'); L = pg.evaluate("() => [].map.call(document.querySelectorAll('#modal .cur .cu-w'), function (x) { return x.textContent; })"); ok(L == ['군주 · 신야', '경호빈의 부하', '조조의 부하', '재야', '내 부하', '쉼', '군주'], '일곱 사람의 자리 %s' % L); both(pg, '3_list')
     ls = pg.evaluate("JSON.parse(localStorage.getItem('chunhado_custom')).map(function (x) { return [x.n, x.on, x.at, x.to || '', x.home || '', x.col === undefined ? '' : x.col].join(':'); })"); print('     ', ls)
     pg.evaluate('backDialog()'); pg.wait_for_timeout(300); ok(pg.evaluate("!MODAL && !document.getElementById('title').classList.contains('off')"), '닫으면 첫 화면')

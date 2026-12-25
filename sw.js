@@ -14,15 +14,19 @@
 /* v0.52(12-23): manifest 의 앱 이름표(id)를 '/chunhado/' 로 바꿨다('./' 는 주소의 맨 위를 뜻해 같은 주소의 다른 앱과 겹친다). 이 파일이 바뀌면 설치 단계가
    아이콘 · manifest 를 새로 받아 덮어쓰므로 SHELL 의 번호는 그대로 둔다(올리면 __fresh 표시가 사라져 STALE 의 곡 · 영상을 다시 받는다).
    화면(index.html, 48MB)은 이미 받아 둔 것이 있으면 설치 단계에서 다시 받지 않는다 — 바뀌었는지는 열 때마다 page() 가 묻는다 */
+/* v0.55(12-25): 그림 · 음성이 화면(index.html)에서 나와 res/<지문>.webp · jpg · mp3 로 따로 있다. 쓸 때 받아 RES 에 간직한다(이름에 지문이 있어 바뀌면 새로 받는다).
+   · 페이지가 { t: 'warm' | 'lite', list: 'res/list-<지문>.json' } 을 보낸다. warm(앱으로 설치해 열었고 데이터 절약 · 이동 통신이 아닐 때) = 그림 · 음성 · 영상 · 음악을 모두 미리 받는다. lite(브라우저) = 미리 받지 않는다.
+   · 둘 다 목록이 바뀌었으면 쓰지 않게 된 옛 그림을 치운다(resTidy). 옛 페이지의 'warm'(글자)은 받지 않는다 — 다음에 열 때 새 화면으로 바뀐다 */
+var RES = 'chunhado-res-1';
 /* v0.42: 일기토 · 설전의 움직이는 그림(duel/*.webp)은 미리 받지 않고 처음 쓸 때 받아 둔다. 이름에 내용의 지문이 있어 바뀌면 새로 받는다 */
 var DUEL = 'chunhado-duel-1';
 var HISTC = 'chunhado-hist-1';      // v0.44(100): 역사의 갈림길 그림(hist/*.webp) — 같은 방식
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
-var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png'];
+var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/favicon-48.png'];      // v0.55: 큰 아이콘 셋(0.9MB)은 미리 받지 않는다(쓰이면 shellFile 이 간직한다)
 var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5',
-  'z_si', 'z_yu', 'z_yan', 'z_ji', 'z_you', 'z_bing', 'z_qing', 'z_xu', 'z_liang', 'z_yi', 'z_nan', 'z_jing', 'z_yang'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; }).concat([new URL('voice/voice41.json', self.registration.scope).href]);      // v0.41(88): 주마다의 곡 13 · 새 음성 묶음
-var VIDEO_FILES = ['aaronk', 'title', 'opening', 'win', 'lose'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
+  'z_si', 'z_yu', 'z_yan', 'z_ji', 'z_you', 'z_bing', 'z_qing', 'z_xu', 'z_liang', 'z_yi', 'z_nan', 'z_jing', 'z_yang'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });      // v0.41(88): 주마다의 곡 13 (음성은 v0.55 부터 res/ 에)
+var VIDEO_FILES = ['aaronk', 'title', 'opening', 'win', 'lose', 'war_wall', 'war_gate', 'war_lost', 'war_rout', 'war_foot', 'war_cav', 'war_bow', 'war_ship', 'war_fire'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });
 /* v0.36: 이름은 그대로인데 내용을 바꾼 곡 · 영상 [표시의 이름, 묶음, 파일들] — 받아 둔 옛것을 지운다. 한 번만(SHELL 에 __fresh/<이름> 을 남긴다).
    묶음의 번호(BGM · VID)를 올리면 다른 곡 · 영상까지 다 다시 받게 되어, 바뀐 파일만 지운다. bgm35 = 0.35 에서 바꾼 일기토 곡(그때 빠뜨렸다) */
 var STALE = [['bgm35', BGM, ['bgm/duel.mp3']],
@@ -49,12 +53,47 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf('chunhado-') === 0 && k !== SHELL && k !== BGM && k !== FONT && k !== VID && k !== TILE && k !== DUEL && k !== HISTC; }).map(function (k) { return caches.delete(k); }));
-  }).then(dropStale).then(function () { return self.clients.claim(); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('chunhado-') === 0 && k !== SHELL && k !== BGM && k !== FONT && k !== VID && k !== TILE && k !== DUEL && k !== HISTC && k !== RES; }).map(function (k) { return caches.delete(k); }));
+  }).then(dropStale).then(resMove).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('message', function (e) {
-  if (e.data === 'warm') e.waitUntil(dropStale().then(function () { return warm(VID, VIDEO_FILES); }).then(function () { return warm(BGM, BGM_FILES); }));      // v0.36: 바뀐 곡의 옛것을 먼저 지운다
+  var d = e.data; if (!d || !d.t) return;
+  var job = dropStale().then(function () { return d.list ? resTidy(d.list) : null; });      // v0.36: 바뀐 곡의 옛것을 먼저 지운다
+  if (d.seen && d.seen.length) job = job.then(function () { return resGet(d.seen, 'force-cache'); });
+  if (d.t === 'warm') job = job.then(function () { return d.list ? resWarm(d.list) : null; }).then(function () { return warm(VID, VIDEO_FILES); }).then(function () { return warm(BGM, BGM_FILES); });
+  e.waitUntil(job);
 });
+/* v0.55 res/ — 그림 · 음성 파일 */
+function resUrl(n) { return new URL('res/' + n, self.registration.scope).href; }
+function resList(list) { return fetch(new URL(list, self.registration.scope).href).then(function (r) { if (!r.ok) throw new Error('list ' + r.status); return r.json(); }); }      // ['<지문>.webp', …]
+function resTidy(list) {                                         // 목록에 없는 옛 파일을 지운다 — 목록이 바뀐 뒤 한 번만
+  var mark = new URL('__' + list, self.registration.scope).href;
+  return caches.open(SHELL).then(function (sh) {
+    return sh.match(mark).then(function (hit) {
+      if (hit) return;
+      return resList(list).then(function (L) {
+        var ok = {}; L.forEach(function (n) { ok[resUrl(n)] = 1; });
+        return caches.open(RES).then(function (c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return !ok[k.url]; }).map(function (k) { return c.delete(k); })); }); });
+      }).then(function () { return sh.keys(); }).then(function (ks) { return Promise.all(ks.filter(function (k) { return k.url.indexOf('/__res/') > 0; }).map(function (k) { return sh.delete(k); })); })
+        .then(function () { return sh.put(mark, new Response('1', { headers: { 'Content-Type': 'text/plain' } })); });
+    });
+  }).catch(function () { /* 다음에 */ });
+}
+function resWarm(list) { return resList(list).then(function (L) { return resGet(L.map(resUrl)); }).catch(function () { /* */ }); }      // 모두 미리 받는다. 끊기면 다음에 열 때 이어서
+function resGet(us, how) {                                       // 없는 것만, 한 번에 여섯씩. how = 'force-cache' 이면 브라우저가 이미 받은 것을 그대로 옮긴다
+    return caches.open(RES).then(function (c) {
+      return c.keys().then(function (ks) {
+        var have = {}, todo; ks.forEach(function (k) { have[k.url] = 1; }); todo = us.filter(function (u) { return !have[u] && u.indexOf(self.registration.scope + 'res/') === 0; });
+        function one() { var u = todo.shift(); if (!u) return Promise.resolve(); return fetch(u, how ? { cache: how } : {}).then(function (r) { if (r && r.status === 200) return c.put(u, r); }).catch(function () { /* */ }).then(one); }
+        return Promise.all([one(), one(), one(), one(), one(), one()]);
+      });
+    }).catch(function () { /* */ });
+}
+function resMove() {                                             // 0.54 의 서비스 워커가 화면 묶음(SHELL)에 넣어 둔 res/ 파일을 제자리로
+  return Promise.all([caches.open(SHELL), caches.open(RES)]).then(function (cs) {
+    return cs[0].keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /\/res\/[0-9a-f]+\.(webp|jpg|mp3)$/.test(k.url); }).map(function (k) { return cs[0].match(k).then(function (r) { return cs[1].put(k, r); }).then(function () { return cs[0].delete(k); }); })); });
+  }).catch(function () { /* */ });
+}
 
 /* 음악을 미리 받아 둔다. 이미 있는 곡은 건너뛰고, 한 곡씩 차례로. 실패해도 괜찮다 — 틀 때 인터넷에서 받는다 */
 function warm(name, files) {
@@ -160,6 +199,8 @@ self.addEventListener('fetch', function (e) {
       return;
     }
     if (/\/tiles\/t4-[0-9a-f]+\/[0-9]+_[0-9]+\.webp$/.test(url.pathname)) { e.respondWith(tile(req)); return; }
+    if (/\/res\/[0-9a-f]+\.(webp|jpg|mp3)$/.test(url.pathname)) { e.respondWith(caches.open(RES).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }      // v0.55
+    if (/\/res\/list-[0-9a-f]+\.json$/.test(url.pathname)) return;
     if (/\/duel\/[^/]+\.webp$/.test(url.pathname)) { e.respondWith(caches.open(DUEL).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }
     if (/\/hist\/[^/]+\.webp$/.test(url.pathname)) { e.respondWith(caches.open(HISTC).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }
     if (/\/voice\/[^/]+\.json$/.test(url.pathname)) { e.respondWith(caches.open(BGM).then(function (c) { return c.match(req.url).then(function (hit) { return hit || fetch(req).then(function (r) { if (r && r.status === 200) c.put(req.url, r.clone()); return r; }); }); })); return; }      // v0.41(88)

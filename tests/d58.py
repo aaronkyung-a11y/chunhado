@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 import browser as B
 SHOTS = os.path.join(ROOT, 'shots58'); os.makedirs(SHOTS, exist_ok=True)
-PWA = 'file://' + os.path.normpath(os.path.join(ROOT, '..', 'dist', 'pwa', 'index.html'))
+PWA = B.url_of('file://' + os.path.normpath(os.path.join(ROOT, '..', 'dist', 'pwa', 'index.html')))      # v0.55: http 로
 ONE = 'file://' + os.path.normpath(os.path.join(ROOT, '..', 'dist', 'offline.html'))
 fails = []
 def ok(cond, msg):

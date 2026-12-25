@@ -13,6 +13,8 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind'
 URL = 'http://127.0.0.1:%d/' % PORT
 errors = []
 idx = os.path.join(PWA, 'index.html'); orig = open(idx, 'rb').read()
+import re
+LIST = re.search(rb"res/list-[0-9a-f]+\.json", orig).group(0).decode(); WARM = "{ t: 'warm', list: '%s' }" % LIST; NRES = len(json.load(open(os.path.join(PWA, LIST))))      # v0.55
 try:
     time.sleep(0.8)
     with sync_playwright() as p:
@@ -47,20 +49,24 @@ try:
         ca = pg.evaluate('''async () => { var out = {}; var ks = await caches.keys(); for (var i = 0; i < ks.length; i++) { var c = await caches.open(ks[i]); out[ks[i]] = (await c.keys()).map(function (r) { return r.url.replace(location.origin, ''); }); } return out; }''')
         print('  저장:', {k: len(v) for k, v in ca.items()})
         sh = ca.get('chunhado-shell-2', [])
-        check('화면·manifest·아이콘 5개가 저장됨', '/' in sh and '/manifest.webmanifest' in sh and len([x for x in sh if x.startswith('/icons/')]) == 5, sh)
-        # 음악 미리 받기: 화면이 뜨고 6초 뒤에 시작한다
+        check('화면·manifest·아이콘이 저장됨(v0.55: 큰 아이콘은 미리 받지 않는다)', '/' in sh and '/manifest.webmanifest' in sh and '/icons/icon-192.png' in sh, sh)
+        # v0.55: 브라우저에서 열었을 때는 미리 받지 않는다. 앱으로 열었을 때(페이지가 warm 을 보낸다)만 그림 · 음성 · 영상 · 음악을 모두 받는다
+        pg.wait_for_timeout(9000); n0 = pg.evaluate('''async () => { var o = []; for (var k of ['chunhado-bgm-1', 'chunhado-video-1', 'chunhado-res-1']) { var c = await caches.open(k); o.push((await c.keys()).length); } return o; }''')
+        check('v0.55: 브라우저에서 열었을 때는 음악 · 영상을 미리 받지 않는다', n0[0] == 0 and n0[1] <= 2 and n0[2] < 80, n0)
+        pg.evaluate('async () => { (await navigator.serviceWorker.ready).active.postMessage(' + WARM + '); }')
         n = 0
-        for i in range(120):
+        for i in range(240):
             n = pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); return (await c.keys()).length; }''')
-            if n >= 30: break
+            if n >= 29: break
             pg.wait_for_timeout(1000)
-        check('음악 29곡과 새 음성을 모두 미리 받아 둠(v0.41 — 0.40 까지는 16곡)', n == 30, n)
+        nr = pg.evaluate('''async () => { var c = await caches.open('chunhado-res-1'); return (await c.keys()).length; }''')
+        check('앱으로 열면 음악 29곡과 그림 · 음성 %d개를 모두 미리 받아 둠(v0.55)' % NRES, n == 29 and nr == NRES, [n, nr])
         # v0.36: 이름은 그대로인데 내용이 바뀐 곡(0.35 의 일기토 곡) — 받아 둔 옛것을 한 번만 지우고 새것을 받는다(dropStale)
         DUEL = os.path.getsize(os.path.join(PWA, 'bgm', 'duel.mp3'))
         ST = '''async (drop) => { var sh = await caches.open('chunhado-shell-2'), c = await caches.open('chunhado-bgm-1'), mark = new URL('__fresh/bgm35', location.href).href, u = new URL('bgm/duel.mp3', location.href).href;
           if (drop >= 1) await c.put(u, new Response('old duel', { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '8' } }));      // 0.34 때 받아 둔 옛 곡인 셈
           if (drop === 2) await sh.delete(mark);                                                                                                         // 0.35 까지의 폰: 표시가 없다
-          if (drop >= 1) { var reg = await navigator.serviceWorker.ready; reg.active.postMessage('warm'); }
+          if (drop >= 1) { var reg = await navigator.serviceWorker.ready; reg.active.postMessage({ t: 'warm', list: '' }); }
           var hit = await c.match(u), n = hit ? (await hit.arrayBuffer()).byteLength : -1;
           return { mark: !!(await sh.match(mark)), n: n, keys: (await c.keys()).length }; }'''
         def duel_wait(want, sec):
@@ -71,38 +77,38 @@ try:
                 pg.wait_for_timeout(500)
             return r
         s0 = pg.evaluate(ST, 0)
-        check('v0.36: 처음 깔린 폰 — 표시(__fresh/bgm35)가 남고 일기토 곡은 지금의 것(%d바이트)' % DUEL, s0['mark'] and s0['n'] == DUEL and s0['keys'] == 30, s0)
+        check('v0.36: 처음 깔린 폰 — 표시(__fresh/bgm35)가 남고 일기토 곡은 지금의 것(%d바이트)' % DUEL, s0['mark'] and s0['n'] == DUEL and s0['keys'] == 29, s0)
         pg.evaluate(ST, 2); s1 = duel_wait(DUEL, 60)
-        check('v0.36: 옛 곡을 받아 둔 폰(표시 없음) — 다음에 열면 옛것을 지우고 새 곡을 받는다(8 → %d바이트), 표시를 남긴다' % DUEL, s1['mark'] and s1['n'] == DUEL and s1['keys'] == 30, s1)
+        check('v0.36: 옛 곡을 받아 둔 폰(표시 없음) — 다음에 열면 옛것을 지우고 새 곡을 받는다(8 → %d바이트), 표시를 남긴다' % DUEL, s1['mark'] and s1['n'] == DUEL and s1['keys'] == 29, s1)
         pg.evaluate(ST, 1); pg.wait_for_timeout(4000); s2 = pg.evaluate(ST, 0)
-        check('v0.36: 표시가 있으면 다시 지우지 않는다(받아 둔 것을 그대로 쓴다 — 열 때마다 받지 않는다)', s2['mark'] and s2['n'] == 8 and s2['keys'] == 30, s2)
-        pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); await c.delete(new URL('bgm/duel.mp3', location.href).href); (await navigator.serviceWorker.ready).active.postMessage('warm'); }''')
+        check('v0.36: 표시가 있으면 다시 지우지 않는다(받아 둔 것을 그대로 쓴다 — 열 때마다 받지 않는다)', s2['mark'] and s2['n'] == 8 and s2['keys'] == 29, s2)
+        pg.evaluate('''async () => { var c = await caches.open('chunhado-bgm-1'); await c.delete(new URL('bgm/duel.mp3', location.href).href); (await navigator.serviceWorker.ready).active.postMessage({ t: 'warm', list: '' }); }''')
         s3 = duel_wait(DUEL, 60)
-        check('(되돌림) 일기토 곡을 다시 받아 둠', s3['n'] == DUEL and s3['keys'] == 30, s3)
+        check('(되돌림) 일기토 곡을 다시 받아 둠', s3['n'] == DUEL and s3['keys'] == 29, s3)
         # v0.37: 장면을 고친 시대 영상 네 편(이름은 그대로) — 받아 둔 옛것을 한 번만 지운다. 미리 받지 않는 영상이라, 지운 뒤에는 처음 틀 때 새것을 받는다
         VS = '''async (drop) => { var sh = await caches.open('chunhado-shell-2'), c = await caches.open('chunhado-video-1'), mark = new URL('__fresh/vid37', location.href).href;
           var us = ['190', '207', '221', '234'].map(function (y) { return new URL('video/era_' + y + '.mp4', location.href).href; }), keep = new URL('video/era_194.mp4', location.href).href;
           function old(t) { return new Response(t, { status: 200, headers: { 'Content-Type': 'video/mp4' } }); }
           if (drop > 0) { for (var i = 0; i < us.length; i++) await c.put(us[i], old('old video')); await c.put(keep, old('other video')); }      // 0.36 때 틀어 보아 받아 둔 옛 영상인 셈(194년 것은 고치지 않았다)
           if (drop === 2) await sh.delete(mark);
-          if (drop > 0) (await navigator.serviceWorker.ready).active.postMessage('warm');
+          if (drop > 0) (await navigator.serviceWorker.ready).active.postMessage({ t: 'warm', list: '' });
           if (drop < 0) { for (var k = 0; k < us.length; k++) await c.delete(us[k]); await c.delete(keep); }
           var left = 0; for (var j = 0; j < us.length; j++) if (await c.match(us[j])) left++;
           return { mark: !!(await sh.match(mark)), left: left, keep: !!(await c.match(keep)), keys: (await c.keys()).length }; }'''
         v0 = pg.evaluate(VS, 0)
         lg = pg.evaluate('''async () => { var c = await caches.open('chunhado-video-1'), r = await c.match(new URL('video/aaronk.mp4', location.href).href); return r ? (await r.arrayBuffer()).byteLength : 0; }''')
         check('v0.40.1: 여는 순간의 로고 영상을 미리 받아 둔다(%d바이트) — 인터넷이 없어도 로고가 돈다' % os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'aaronk.mp4')), lg == os.path.getsize(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'pwa', 'video', 'aaronk.mp4')), lg)
-        check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 5편 — v0.40.1: 여는 순간의 로고가 더해졌다)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 5, v0)
+        check('v0.37: 처음 깔린 폰 — 표시(__fresh/vid37)가 남고, 시대 영상은 미리 받지 않는다(영상 묶음 14편 — v0.55: 전투의 장면 아홉이 더해졌다)', v0['mark'] and v0['left'] == 0 and v0['keys'] == 14, v0)
         pg.evaluate(VS, 2); v1 = None
         for _i in range(60):
             v1 = pg.evaluate(VS, 0)
             if v1['left'] == 0 and v1['mark']: break
             pg.wait_for_timeout(500)
-        check('v0.37: 옛 영상을 받아 둔 폰(표시 없음) — 고친 네 편만 지운다(고치지 않은 194년 영상은 그대로), 표시를 남긴다', v1['mark'] and v1['left'] == 0 and v1['keep'] and v1['keys'] == 6, v1)
+        check('v0.37: 옛 영상을 받아 둔 폰(표시 없음) — 고친 네 편만 지운다(고치지 않은 194년 영상은 그대로), 표시를 남긴다', v1['mark'] and v1['left'] == 0 and v1['keep'] and v1['keys'] == 15, v1)
         pg.evaluate(VS, 1); pg.wait_for_timeout(4000); v2 = pg.evaluate(VS, 0)
         check('v0.37: 표시가 있으면 다시 지우지 않는다', v2['mark'] and v2['left'] == 4 and v2['keep'], v2)
         v3 = pg.evaluate(VS, -1)
-        check('(되돌림) 시험으로 넣은 영상을 치움', v3['left'] == 0 and not v3['keep'] and v3['keys'] == 5, v3)
+        check('(되돌림) 시험으로 넣은 영상을 치움', v3['left'] == 0 and not v3['keep'] and v3['keys'] == 14, v3)
         # 구간 요청(Range): 저장해 둔 곡을 잘라서 답하는가
         raw = open(os.path.join(PWA, 'bgm', 'title.mp3'), 'rb').read()
         rg = pg.evaluate('''async () => { var r = await fetch('bgm/title.mp3', { headers: { Range: 'bytes=1000-1999' } }), b = new Uint8Array(await r.arrayBuffer());
