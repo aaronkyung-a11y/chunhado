@@ -144,7 +144,7 @@ function sayLine(o, key, x) {
   if (x !== undefined) t = t.replace(/\{x\}\{으로\}/g, euro(String(x))).replace(/\{x\}\{을\}/g, josa(String(x), '을를')).replace(/\{x\}\{이라\}/g, x + (hasBatchim(String(x)) ? '이라' : '라')).replace(/\{x\}/g, x);
   return t;
 }
-function euro(w) { var c = w.charCodeAt(w.length - 1), j = (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 0; return w + (j && j !== 8 ? '으로' : '로'); }      // 여남으로 · 소패로 · 강릉으로 · 서울로
+function euro(w) { if (JA_) return w + 'へ'; var c = w.charCodeAt(w.length - 1), j = (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 0; return w + (j && j !== 8 ? '으로' : '로'); }      // 여남으로 · 소패로 · 강릉으로 · 서울로
 function hasBatchim(w) { var c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; }
 /* 군사의 말을 초상과 함께 한 줄로(창 안에 넣는 꼴) */
 function sayRow(o, say, sub, cls, role) { return '<div class="say' + (cls ? ' ' + cls : '') + '">' + porTag(o, 'sm') + '<div>' + (role ? '<em class="role">' + role + '</em>' : '') + '<b>' + o.n + '</b> <span>' + say + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; }
@@ -1757,7 +1757,7 @@ function targetActions(u, t) {
 }
 /* v0.18: 전법 이름에 한자를 곁들인다 */
 function tacHan(tac) { return tac && tac.han ? ' <i class="hj">' + tac.han + '</i>' : ''; }
-function tacNameH(tac) { return tac.name + tacHan(tac); }
+function tacNameH(tac) { return tac.name + (JA_ ? '' : tacHan(tac)); }
 /* 전법 풀이: 고른 상대에 대한 성공·대성공 확률과, 결과에 따라 달라지는 효과 */
 function showTacticInfo(u, d) {
   showDialog({
@@ -1859,7 +1859,7 @@ function resultFx(res, noDuel) {                                   // noDuel(v0.
     }
   } else {
     // 글씨가 한자리에 겹치지 않게: 전법 이름은 위, 피해는 가운데, 덧붙는 것은 아래로 차례차례
-    var tcH = res.kind === 'tactic' ? TACTIC_BY_ID[tacIdOf(res)] : null, tcN = tcH && tcH.han ? tcH.han + ' ' + tcH.name : res.tac;      // v0.18: 한자 이름을 앞세운다(옛 기록은 그때의 이름 그대로)
+    var tcH = res.kind === 'tactic' ? TACTIC_BY_ID[tacIdOf(res)] : null, tcN = tcH && tcH.han && !JA_ ? tcH.han + ' ' + tcH.name : tcH ? tcH.name : res.tac;      // v0.18: 한자 이름을 앞세운다(옛 기록은 그때의 이름 그대로)
     if (res.kind === 'tactic') floatText(res.c, res.r, res.fail ? res.tac + ' 실패' : tcN + (res.crit ? ' 대성공!' : '!'), res.fail ? C_DIM : (res.crit ? C_DMG : C_INK), 0, true, -34);
     else if (res.crit) floatText(res.c, res.r, '크리티컬!', C_INK, 0, true, -34);
     floatText(tc, tr, '-' + fmt(res.dmg), C_DMG, res.kind === 'tactic' || res.crit ? 200 : 0, res.crit || (res.kind === 'tactic' && !res.fail));
@@ -2064,7 +2064,7 @@ function unitSheet(u) {
           var advO = adv1 ? adv1.adv : (recA ? uStaff(x) : null);      // v0.20: 말하는 이는 이 부대의 참모(부장 — 없으면 주장)
           if (advO) h += sayRow(advO, (recA ? '<b class="rc">' + recA.label + josa(recA.label, '이가').slice(-1) + ' 가장 낫겠습니다.</b> ' : '') + (ys.length ? '<b class="ok">' + ys.join('·') + josa(ys[ys.length - 1], '은는').slice(-1) + ' 통하겠' + (ns.length ? '으나' : '습니다.') + '</b> ' : '') + (ns.length ? '<b class="bad">' + ns.join('·') + josa(ns[ns.length - 1], '은는').slice(-1) + ' 어렵겠습니다.</b>' : ''), adv1 ? accT(adv1.acc) : '', 'adv advn', advO === uLeader(x) ? '주장' : '부장');
           var ax = '<div class="acts tga">';
-          for (i = 0; i < st.acts.length; i++) { var a = st.acts[i]; ax += '<button class="act' + (a.pri && a.ok ? ' pri' : '') + (a.ok ? '' : ' off') + (a.fx ? ' tac' : '') + '" type="button" data-a="act" data-v="' + i + '"><b>' + a.label + (a.han ? ' <i class="hj">' + a.han + '</i>' : '') + '</b>' + (a.fx ? '<small class="fx">' + nbDots(a.fx) + '</small>' : '') + (a.sub ? '<small>' + a.sub + '</small>' : '') + (a.rec ? '<i class="rec" title="부장의 추천">薦</i>' : '') + '</button>'; }
+          for (i = 0; i < st.acts.length; i++) { var a = st.acts[i]; ax += '<button class="act' + (a.pri && a.ok ? ' pri' : '') + (a.ok ? '' : ' off') + (a.fx ? ' tac' : '') + '" type="button" data-a="act" data-v="' + i + '"><b>' + a.label + (a.han && !JA_ ? ' <i class="hj">' + a.han + '</i>' : '') + '</b>' + (a.fx ? '<small class="fx">' + nbDots(a.fx) + '</small>' : '') + (a.sub ? '<small>' + a.sub + '</small>' : '') + (a.rec ? '<i class="rec" title="부장의 추천">薦</i>' : '') + '</button>'; }
           if (t.kind === 'unit' && (TACTICS[x.type] || []).length && !pactOn(x.f, t.u.f)) ax += '<button class="act" type="button" data-a="tacinfo"><b>전법 풀이</b></button>';      // 칠 수 없는 상대에게는 풀이도 내지 않는다
           if (t.kind === 'fac' && UI.rc && UI.rc.stop[K(t.c, t.r)]) ax += '<button class="act" type="button" data-a="moveon"><b>이 칸으로 이동</b></button>';
           ax += '<button class="act" type="button" data-a="untarget"><b>대상 취소</b></button></div>';
@@ -3262,7 +3262,7 @@ function techSub() {
 }
 function flowTech(b) {
   var me = G.player;
-  function short(why) { return why.replace(/금이 부족합니다 \([\d,]+ 필요\)/, '금 부족').replace(/ 이상이 있는 도시에서 시작합니다( \(.*\))?/, ' 필요').replace(/ \(\d+ 필요\)/, '').replace('가 끝나야 합니다', ' 중').replace('다른 연구(', '').replace(')', '').replace(' 연구해야 합니다', '').replace('먼저 ', '').replace(/[이가] 있는 도시에서 시작합니다/, ' 필요'); }
+  function short(why) { if (JA_) return why.replace(/金が足りません\([\d,]+ 必要\)/, '金不足').replace(/以上のある都市で始めます(\(.*\))?/, ' 必要').replace(/が?のある都市で始めます|がある都市で始めます/, ' 必要').replace(/^別の研究\((.*)\)が終わる必要があります$/, '$1 中').replace(/^先に(.*?)を研究する必要があります$/, '$1'); return why.replace(/금이 부족합니다 \([\d,]+ 필요\)/, '금 부족').replace(/ 이상이 있는 도시에서 시작합니다( \(.*\))?/, ' 필요').replace(/ \(\d+ 필요\)/, '').replace('가 끝나야 합니다', ' 중').replace('다른 연구(', '').replace(')', '').replace(' 연구해야 합니다', '').replace('먼저 ', '').replace(/[이가] 있는 도시에서 시작합니다/, ' 필요'); }
   showDialog({
     render: function () {
       var T = techOf(me), h = dlgHead('기술 연구 — ' + b.n) + '<div class="dlg-b"><p class="note">한 번에 하나씩 연구합니다. 마치면 우리 세력의 그 병종이 <b>모두</b> 바뀝니다(이름 · 모습 · 능력). 금은 ' + b.n + '에서 나갑니다(보유 ' + fmt(b.gold) + ') · 행동력 ' + AP.develop + ' (지금 ' + G.factions[me].ap + ')<br>맡은 무장은 <b>끝날 때까지 그 일에 묶입니다</b>(지력이나 정치가 1단계 ' + TECH_K.who[1] + ' · 2단계 ' + TECH_K.who[2] + ' 이상). 2단계는 그 시설이 <b>Lv2</b> 이상인 도시에서.' + (T.cur ? '<br><b>' + techDef(T.cur.id).n + '</b> 연구 중 — ' + days(T.cur.left) + ' 남았습니다' + (T.cur.by >= 0 && off(T.cur.by) && jobOf(off(T.cur.by)) ? ' · 담당 <b>' + off(T.cur.by).n + '</b>' : '') + '.' : '') + '</p><div class="rows">';
@@ -3905,6 +3905,7 @@ function introPlay(done) { cinePlay('intro', { cap: '三國志', sub: '한의 �
 /* ---------- 공유(v0.11) ----------
    보내는 주소: 앱(깃허브 페이지 등 manifest 가 있는 빌드)으로 열려 있으면 지금 그 주소, Claude 아티팩트 안처럼 남이 열 수 없는 곳이면 SHARE_URL.
    휴대폰의 공유 창(navigator.share)을 먼저 쓰고, 없거나 막혀 있으면 주소·QR이 적힌 창을 연다. */
+function langUrl(url) { return JA_ ? url + 'ja/' : url; }      // v0.56: 일본어로 하는 사람이 보내는 주소는 미리보기도 화면도 일본어다(pwa/ja/index.html → ?lang=ja)
 function shareUrl() {
   try { if (document.querySelector('link[rel="manifest"]') && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.host)) return location.origin + location.pathname.replace(/index\.html$/, ''); } catch (e) { /* */ }
   return SHARE_URL;
@@ -3925,15 +3926,15 @@ function showShare() {
   showDialog({
     render: function () {
       return dlgHead('공유') + '<div class="dlg-b shr"><p>이 주소를 보내면 누구나 바로 할 수 있습니다 — 설치 없이 브라우저에서 열리고, 휴대폰이면 앱으로 설치할 수도 있습니다.</p>' +
-        '<input class="shurl" id="shU" type="text" readonly value="' + url + '">' +
+        '<input class="shurl" id="shU" type="text" readonly value="' + langUrl(url) + '">' +
         '<div class="cmds ' + (navigator.share && !inClaude() ? 'c2' : 'c1') + '"><button class="cmd pri" type="button" data-a="copy"><b>주소 복사</b></button>' + (navigator.share && !inClaude() ? '<button class="cmd" type="button" data-a="send"><b>보내기</b><small>앱 고르기</small></button>' : '') + '</div>' +
         (url === SHARE_URL ? '<div class="qrw">' + qrSvg(SHARE_QR) + '<small>옆 사람은 카메라로 QR을 비추면 됩니다</small></div>' : '') +
         '<h3 class="shh">하던 판 보내기</h3><p>주소만 보내면 받는 사람은 새 게임으로 시작합니다. 하던 판을 이어서 하게 하려면 세이브 파일을 함께 보내세요.</p>' +
         '<div class="cmds c1"><button class="cmd" type="button" data-a="savesend"><b>세이브 파일 보내기</b><small>보낼 판 고르기</small></button></div></div>';
     },
     on: {
-      copy: function () { if (copyText(url, $('shU'))) toast('주소를 복사했습니다'); else toast('복사가 막혀 있습니다 — 주소를 길게 눌러 복사하세요', 3200); },
-      send: function () { shareSend(url, true); },
+      copy: function () { if (copyText(langUrl(url), $('shU'))) toast('주소를 복사했습니다'); else toast('복사가 막혀 있습니다 — 주소를 길게 눌러 복사하세요', 3200); },
+      send: function () { shareSend(langUrl(url), true); },
       savesend: function () { showSaveSend(); }
     }
   }, true);
@@ -4002,7 +4003,7 @@ function showInstallHelp() {
   }, !!MODAL);
 }                          // v0.12: 늘 창을 먼저 연다(주소 · 세이브 파일 가운데 고른다)
 /* ---------- 세이브 파일 보내기 · 가져오기(v0.12) ---------- */
-function saveFileName(m) { return '천하도_' + m.f + '_' + String(m.d).replace(/\s+/g, '') + '.txt'; }
+function saveFileName(m) { return T_('천하도_' + m.f + '_' + String(m.d).replace(/\s+/g, '')) + '.txt'; }
 /* 칸의 저장본 → 보낼 글(머리말 두 줄 + 저장본). 비었거나 열 수 없는 칸이면 null */
 /* v0.41: 게임 안에서 '자동' 칸은 저장 공간의 글이 아니라 메모리의 지금 모습이다 — 자동 저장이 되지 않았어도 옛 모습을 '지금 하는 판'이라며 보내지 않는다 */
 function saveFileText(id) {
@@ -4010,7 +4011,7 @@ function saveFileText(id) {
   if (id === 'auto' && inGame() && !UI.play) { sv = serialize(); m = saveMetaOf(G, sv.length); }
   else { sv = lsGet(slotKey(id)); m = slotInfo(id); }
   if (!sv || !m || m.bad) return null;
-  return { name: saveFileName(m), meta: m, text: '삼국지 천하도 세이브 — ' + m.f + ' · ' + m.d + ' · ' + m.n + '성 · ' + fmt(m.tr) + '명 (' + GAME_VERSION + ')\n여는 법: ' + SHARE_URL + ' → 불러오기 → 파일에서 가져오기\n' + sv + '\n' };
+  return { name: saveFileName(m), meta: m, text: T_('삼국지 천하도 세이브 — ' + m.f + ' · ' + m.d + ' · ' + m.n + '성 · ' + fmt(m.tr) + '명 (' + GAME_VERSION + ')\n여는 법: ' + SHARE_URL + ' → 불러오기 → 파일에서 가져오기\n') + sv + '\n' };
 }
 /* Claude 아티팩트 안인가(v0.12.1). 그곳에서는 공유 창과 페이지가 시작하는 내려받기가 막혀 있고, 파일은 downloads 기능으로만 내보낼 수 있다.
    DLCAP: undefined = 아직 묻지 않음 · 0 = 묻는 중 · null = 쓸 수 없음 · 객체 = downloads(그 save 를 부른다) */
@@ -4076,7 +4077,7 @@ function showSaveSend(pick) {                                     // pick(v0.41)
       sback: function () { st.id = ''; refreshDialog(); },
       sshare: function () {
         var p = saveFileText(st.id), f = p ? saveFileObj(p) : null; if (!canShareFile(f)) { toast('이 화면에서는 파일을 공유 창에 실을 수 없습니다 — [파일로 저장]을 쓰세요', 3200); return; }
-        try { navigator.share({ files: [f], title: '삼국지 천하도 세이브', text: '삼국지 천하도 세이브(' + p.meta.f + ' · ' + p.meta.d + ') — ' + SHARE_URL + ' 에서 불러오기 → 파일에서 가져오기' }).then(function () { /* 보냈다 */ }, function (e) { if (!(e && e.name === 'AbortError')) toast('공유 창을 열지 못했습니다 — [파일로 저장]을 쓰세요', 3200); }); }
+        try { navigator.share({ files: [f], title: '삼국지 천하도 세이브', text: T_('삼국지 천하도 세이브(' + p.meta.f + ' · ' + p.meta.d + ') — ' + SHARE_URL + ' 에서 불러오기 → 파일에서 가져오기') }).then(function () { /* 보냈다 */ }, function (e) { if (!(e && e.name === 'AbortError')) toast('공유 창을 열지 못했습니다 — [파일로 저장]을 쓰세요', 3200); }); }
         catch (e) { toast('공유 창을 열지 못했습니다 — [파일로 저장]을 쓰세요', 3200); }
       },
       sdown: function () {
@@ -4201,7 +4202,7 @@ function showMenu() {
       return dlgHead('메뉴 — ' + GAME_VERSION) + '<div class="dlg-b"><div class="cmds mnu-top"><button class="cmd" type="button" data-a="save"><b>저장</b></button><button class="cmd" type="button" data-a="load"><b>불러오기</b></button></div><div class="cmds mnu-rest">' +
         '<button class="cmd" type="button" data-a="talk"><b>대화창 ' + (UI.talk === false ? '꺼짐' : '켜짐') + '</b></button><button class="cmd" type="button" data-a="snd"><b>효과음 ' + (UI.sound ? '켜짐' : '꺼짐') + '</b></button><button class="cmd" type="button" data-a="voi"><b>음성 ' + (UI.voice === false ? '꺼짐' : '켜짐') + '</b><small>' + (UI.sound ? '중국어' : '효과음이 꺼져 있음') + '</small></button><button class="cmd" type="button" data-a="mus"><b>음악 ' + (UI.music ? '켜짐' : '꺼짐') + '</b>' + (UI.music && BGM.mode === 'file' ? '<small>연주곡</small>' : (UI.music && BGM.mode === 'syn' ? '<small>만든 음악</small>' : '')) + '</button><button class="cmd" type="button" data-a="spd"><b>열흘 재생</b><small>' + SPEEDS[UI.pspeed][0] + '</small></button><button class="cmd" type="button" data-a="pct"><b>확률 표시</b><small>' + (UI.pct ? '숫자(%)' : '말로 가늠') + '</small></button><button class="cmd" type="button" data-a="vid"><b>영상 ' + (UI.video === false ? '꺼짐' : '켜짐') + '</b><small>제목 · 오프닝 · 끝</small></button><button class="cmd" type="button" data-a="warf"><b>전투 장면 ' + (UI.warf === false || UI.video === false ? '꺼짐' : '켜짐') + '</b><small>함락 · 궤멸</small></button><button class="cmd" type="button" data-a="chr"><b>천하의 기록</b><small>지도 · 연표</small></button><button class="cmd" type="button" data-a="help"><b>도움말</b></button><button class="cmd" type="button" data-a="gdm"><b>첫걸음 ' + (guideOf() ? '켜짐' : '꺼짐') + '</b><small>' + (guideOf() ? (G.guide.i + 1) + ' / ' + GUIDE.length : '처음 하는 분께') + '</small></button><button class="cmd" type="button" data-a="share"><b>공유</b></button><button class="cmd" type="button" data-a="diag"><b>화면 진단</b><small>해상도 · 속도</small></button>' + feedbackBtn() +
         '<button class="cmd" type="button" data-a="life"><b>수명 ' + (G.life === 1 ? '켜짐' : '꺼짐') + '</b></button>' +
-        '<button class="cmd" type="button" data-a="title"><b>처음으로</b></button></div><p class="note dfm">난이도 <b>' + diffOf().name + '</b> — ' + diffText(G.diff) + '</p><p class="note">턴마다 자동 저장 · 저장 칸 ' + SAVE_SLOTS + '개 · 이 기기에만 남습니다(다른 기기로는 공유 → 세이브 파일 보내기)</p></div>';
+        '<button class="cmd" type="button" data-a="title"><b>처음으로</b></button></div><p class="note dfm">난이도 <b>' + diffOf().name + '</b> — ' + diffText(G.diff) + '</p><p class="note">턴마다 자동 저장 · 저장 칸 ' + SAVE_SLOTS + '개 · 이 기기에만 남습니다(다른 기기로는 공유 → 세이브 파일 보내기)</p><details class="more tly"><summary>방문 집계 — 무엇을 세는가</summary><p class="note">앱 주소에서 열면 몇 명이 하는지 알려고 첫 화면 열림, 게임 시작, 한 판 완료, 다른 날 다시 온 기기, 앱 설치를 GoatCounter로 셉니다. 들어온 경로, 브라우저와 기기 종류, 나라, 언어, 화면 크기가 합계로 남습니다. 쿠키를 쓰지 않고, 이름과 연락처, 게임 기록은 보내지 않습니다.</p></details></div>';
     },
     on: {
       save: function () { showSaves('save'); },
@@ -4742,7 +4743,7 @@ function presentEvent(e, cb) {
   } else if (e.t === 'ask') {                                      // v0.16: 내 부대에 일기토를 걸어왔다 — 답은 내 차례에 · v0.31: 설전(e.talk)도
     if (UI.battleTurn !== G.turn) battleBgm(false);
     focusNear(e.tc, e.tr, pg(function () {
-      setCaption(e.f, '<b>' + e.name + '</b> ' + (e.talk ? '설전' : '일기토') + ' 신청 → ' + e.tname + ' <small>내 차례에 답합니다</small>', 'hit');
+      setCaption(e.f, '<b>' + e.name + '</b> ' + (e.talk ? '설전' : '일기토') + ' 신청 → ' + e.tname, 'hit');
       sfx(e.talk ? 'gong' : 'duel'); floatText(e.c, e.r, (e.talk ? '설전' : '일기토') + ' 신청!', e.talk ? '#2f4f6f' : '#b5332a', 0, true, -20); flashHex(e.tc, e.tr, e.talk ? '#2f4f6f' : '#b5332a');
       if (e.talk) { pwait(1500, cb); return; }
       var au = UMAP[e.id]; if (au && typeof voiceSay === 'function') voiceSay(uLeader(au), 'duel', { at: [e.c, e.r] });
@@ -4972,7 +4973,7 @@ function nextUnit() {
 }
 function showGameOver() {
   if (UI.ending === G && (CINE.on || MODAL)) return;         // v0.19: 끝 화면은 한 번만 연다(영상이 도는 동안 다시 불려도)
-  UI.ending = G;
+  UI.ending = G; TALLY('done');
   dropSave();
   var win = G.over === 'win', ek = win ? endVid() : '';
   playBgm(win ? 'victory' : 'defeat', true);
@@ -5003,9 +5004,10 @@ function showTitle() {
   $('title').classList.remove('off');
   titleVideo(true);                                           // v0.19: 제목 그림이 움직인다
   titleBtns(); talkHide();                                    // 제목 화면에는 대화창을 남기지 않는다
-  $('tVer').textContent = GAME_VERSION + ' · 삼국지 천하도';
+  $('tVer').textContent = GAME_VERSION + ' · 삼국지 천하도'; if ($('tLang')) $('tLang').hidden = false;
 }
 function startGame(noWipe) {
+  TALLY('go');
   ocardClose();
   $('title').classList.add('off');
   titleVideo(false);
@@ -5322,6 +5324,7 @@ function boot(data) {
   moreInit();
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveGame(); });
   if (data && data.save && deserialize(data.save)) startGame(); else { showTitle(); BGM.want = 'title'; }
+  TALLY('open');                                              // v0.56 방문 집계(src/tally.js)
   requestAnimationFrame(tick);
   ldDone();
 }

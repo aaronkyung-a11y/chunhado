@@ -26,10 +26,10 @@ def steps(pg):
     # ---------- 1. 첫 화면 ----------
     print('1. 첫 화면 — 불러오는 막대 · 앱 설치 단추')
     t = pg.evaluate('''() => ({ ld: getComputedStyle($('ld')).display, cls: $('ld').className, txt: $('ldT').textContent, inst: $('tInstall').hidden, itx: $('tInstall').textContent, ih: Math.round($('tInstall').getBoundingClientRect().height),
-      sameRow: Math.abs($('tInstall').getBoundingClientRect().top + $('tInstall').getBoundingClientRect().height / 2 - ($('tVer').getBoundingClientRect().top + $('tVer').getBoundingClientRect().height / 2)) < 12, menuTop: document.querySelector('.t-menu').getBoundingClientRect().top / innerHeight })''')
+      sameRow: Math.abs($('tInstall').getBoundingClientRect().top + $('tInstall').getBoundingClientRect().height / 2 - ($('tLang').getBoundingClientRect().top + $('tLang').getBoundingClientRect().height / 2)) < 12, menuTop: document.querySelector('.t-menu').getBoundingClientRect().top / innerHeight })''')
     print('    ', t); B.shot(pg, 'a1_title', 200)
     ok(t['ld'] == 'none' and 'off' in t['cls'] and '100%' in t['txt'], '다 불러오면 막대는 걷힌다(%s — "%s")' % (t['cls'], t['txt']))
-    ok(t['inst'] is False and t['itx'] == '이 폰에 앱으로 설치' and t['ih'] <= 34 and t['sameRow'] and t['menuTop'] >= 0.76, '첫 화면에 [이 폰에 앱으로 설치]가 보인다 — 판 번호와 한 줄(높이 %dpx), 단추들은 아래 %.0f%% 안' % (t['ih'], (1 - t['menuTop']) * 100))
+    ok(t['inst'] is False and t['itx'] == '이 폰에 앱으로 설치' and t['ih'] <= 34 and t['sameRow'] and t['menuTop'] >= 0.75, '첫 화면에 [이 폰에 앱으로 설치]가 보인다 — v0.56: 언어 단추와 한 줄(높이 %dpx), 단추들은 아래 %.0f%% 안' % (t['ih'], (1 - t['menuTop']) * 100))
     tapsel(pg, '#tInstall')
     d = pg.evaluate('''() => MODAL ? { h: document.querySelector('#modal .dlg-h h2').textContent, b: document.querySelector('#modal .dlg-b').textContent, url: (document.querySelector('#inU') || {}).value || '', a: (document.querySelector('#modal a.cmd') || {}).href || '', qr: !!document.querySelector('#modal .qrw svg') } : null''')
     ok(d and '이 폰에 앱으로 설치' in d['h'] and '앱 주소' in d['b'] and d['url'] == pg.evaluate('SHARE_URL') and d['a'] == d['url'] and d['qr'], '앱 주소가 아닌 곳(파일)에서 누르면 앱 주소를 알려 준다: %s' % (d and d['url']))

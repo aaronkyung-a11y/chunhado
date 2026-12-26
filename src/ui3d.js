@@ -776,11 +776,11 @@ function labelsRedraw() {
 function fontWarm() {
   if (!G || typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
   var seen = {}, txt = '';
-  function add(s) { s = String(s || ''); for (var i = 0; i < s.length; i++) if (!seen[s[i]]) { seen[s[i]] = 1; txt += s[i]; } }
+  function add(s) { s = T_(String(s || '')); for (var i = 0; i < s.length; i++) if (!seen[s[i]]) { seen[s[i]] = 1; txt += s[i]; } }
   G.bases.forEach(function (b) { add(b.n); }); G.officers.forEach(function (o) { add(o.n); }); G.factions.forEach(function (f) { add(f.name); });
-  add('0123456789,여기군');
+  add('0123456789,여기군'); var fnt = JA_ ? 'px "Noto Serif JP"' : 'px "Noto Serif KR"';
   try {
-    Promise.all([document.fonts.load('900 15px "Noto Serif KR"', txt), document.fonts.load('600 15px "Noto Serif KR"', txt)]).then(labelsRedraw, function () { /* 인터넷이 없으면 기기의 글꼴 그대로 */ });
+    Promise.all([document.fonts.load('900 15' + fnt, txt), document.fonts.load('600 15' + fnt, txt)]).then(labelsRedraw, function () { /* 인터넷이 없으면 기기의 글꼴 그대로 */ });
   } catch (e) { /* */ }
 }
 /* 판에 들어설 때: 이 판에 나오는 무장의 초상을 조금씩 받아 두고(한 번에 24장), 이름표에 쓰는 글자의 글꼴을 미리 받는다(48) */
@@ -1493,7 +1493,7 @@ function spotDraw() {
   var selF = null, selR = null, selQ = null, selU = 0;                                // 고른 시설(시설 창이 떠 있을 때)
   if (v.fi >= 0) for (i = 0; i < v.facs.length; i++) if (v.facs[i].i === v.fi) {
     var sp0 = hexPos(v.facs[i].c, v.facs[i].r), sq0 = w2s(sp0[0], sp0[1], sp0[2]);
-    if (sq0) { selF = v.facs[i]; selR = hexRing(selF.c, selF.r, 1); selQ = sq0; selU = pxPerUnit(sq0[2]); }
+    if (sq0 && isFinite(sq0[0] + sq0[1] + pxPerUnit(sq0[2]))) { selF = v.facs[i]; selR = hexRing(selF.c, selF.r, 1); selQ = sq0; selU = pxPerUnit(sq0[2]); }
   }
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
   for (i = 0; i < v.lots.length; i++) if (rings[i] && v.lots[i].ok) { ringPath(x, rings[i]); x.fill(); }      // 지을 수 있는 칸만 뚫는다

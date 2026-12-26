@@ -24,7 +24,7 @@ var DUEL = 'chunhado-duel-1';
 var HISTC = 'chunhado-hist-1';      // v0.44(100): 역사의 갈림길 그림(hist/*.webp) — 같은 방식
 var SHELL = 'chunhado-shell-2', BGM = 'chunhado-bgm-1', FONT = 'chunhado-font-1', VID = 'chunhado-video-1', TILE = 'chunhado-tile-1';      // TILE(v0.26): 가까이 당겼을 때의 바탕 그림 조각
 var HOME = new URL('./', self.registration.scope).href;
-var SHELL_FILES = [HOME, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/favicon-48.png'];      // v0.55: 큰 아이콘 셋(0.9MB)은 미리 받지 않는다(쓰이면 shellFile 이 간직한다)
+var SHELL_FILES = [HOME, 'manifest.webmanifest', 'manifest.ja.webmanifest', 'icons/icon-192.png', 'icons/favicon-48.png'];      // v0.55: 큰 아이콘 셋(0.9MB)은 미리 받지 않는다(쓰이면 shellFile 이 간직한다)
 var BGM_FILES = ['title', 'field1', 'field2', 'tense', 'battle1', 'battle2', 'victory', 'defeat', 'siege', 'duel', 'battle3', 'battle4', 'tense2', 'field3', 'field4', 'field5',
   'z_si', 'z_yu', 'z_yan', 'z_ji', 'z_you', 'z_bing', 'z_qing', 'z_xu', 'z_liang', 'z_yi', 'z_nan', 'z_jing', 'z_yang'].map(function (n) { return new URL('bgm/' + n + '.mp3', self.registration.scope).href; });      // v0.41(88): 주마다의 곡 13 (음성은 v0.55 부터 res/ 에)
 var VIDEO_FILES = ['title', 'opening', 'win', 'lose', 'war_wall', 'war_gate', 'war_lost', 'war_rout', 'war_foot', 'war_cav', 'war_bow', 'war_ship', 'war_fire'].map(function (n) { return new URL('video/' + n + '.mp4', self.registration.scope).href; });

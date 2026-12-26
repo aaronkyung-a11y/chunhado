@@ -25,7 +25,7 @@ def res_put(b, ext):
     import hashlib as _h
     n = _h.sha256(b).hexdigest()[:10] + '.' + ext; assert RES.get(n, b) == b; RES[n] = b; return n
 if pwa: terrain = "var TERRAIN_B64='', TERRAIN_URL='res/" + res_put(open(os.path.join(root, 'build', 'terrain.jpg'), 'rb').read(), 'jpg') + "';\n"
-CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'isle.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
+CODE = ['mapdata.js', 'roster.js', 'data.js', 'bios.js', 'core.js', 'histart.js', 'hist.js', 'rel.js', 'grand.js', 'tribes.js', 'isle.js', 'ai.js', 'ui3d.js', 'fx.js', 'voice.js', 'duelart.js', 'duelfx.js', 'duel.js', 'cine.js', 'war.js', 'ui_panels.js', 'guide.js', 'chron.js', 'tally.js']      # v0.19: bios.js(열전) · cine.js(영상) · v0.46 war · 0.47 guide · 0.48 chron · 0.49 rel · 0.50 grand · 0.51 tribes
 CODE = [c for c in CODE if os.path.exists(os.path.join(src, c))]
 assets = rd('assets.js')
 # v0.24: 그림 묶음(src/assets_<pack>.js = var PACK_<pack>={"por":{흉상},"scn":{장면}}; — tools/make_pack24.py). 한 파일짜리 판(오프라인 · PWA)에는 그대로 넣고,
@@ -117,12 +117,19 @@ def res_voice(t):                      # v0.55: 음성 한 마디마다 파일 �
     D = json.loads(re.search(r'^var VOICE_DATA = (\{.*\});$', t, re.M).group(1)); T = json.loads(re.search(r'^var VOICE_TEXT = (\{.*\});$', t, re.M).group(1))
     _o = json.load(open(os.path.join(root, 'voice', 'voice41.json'), encoding='utf-8')); D.update(_o['D']); T.update(_o['T'])
     return 'var VOICE_FILES = 1;\nvar VOICE_DATA = ' + json.dumps({k: 'res/' + res_put(base64.b64decode(b), 'mp3') for k, b in D.items()}, ensure_ascii=False, separators=(',', ':')) + ';\nvar VOICE_TEXT = ' + json.dumps(T, ensure_ascii=False, separators=(',', ':')) + ';\n'
-parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', res_uri(rd('sprites.js')))] + ([('soldiers.js', res_uri(rd('soldiers.js')))] if os.path.exists(os.path.join(root, 'src', 'soldiers.js')) else []) + [('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', res_voice(rd('voicedata.js')))] + [(n, rd(n)) for n in CODE]
+# v0.56: 화면에 나오는 글을 L_[번호] 로 바꾸고(한국어 · 일본어 표), 맨 앞에 표와 src/lang.js 를 둔다. src/*.js 는 한국어 그대로다(규칙 시험은 그것을 그대로 돌린다)
+sys.path.insert(0, os.path.join(root, 'tools'))
+import langpack
+LP = langpack.Lang(); _code = [(n, LP.apply(n, rd(n))) for n in CODE]
+CODE_PARTS = [('i18n', LP.tables()), ('lang.js', rd('lang.js'))] + _code
+if LP.miss: print('!! 번역이 없는 글', len(LP.miss), LP.miss[:5])
+CODE.insert(0, 'lang.js')
+parts = [('assets.js', assets)] + pack_parts + [('terrain', terrain), ('sprites.js', res_uri(rd('sprites.js')))] + ([('soldiers.js', res_uri(rd('soldiers.js')))] if os.path.exists(os.path.join(root, 'src', 'soldiers.js')) else []) + [('map3d.js', rd('map3d.js')), ('sfxdata.js', rd('sfxdata.js')), ('voicedata.js', res_voice(rd('voicedata.js')))] + CODE_PARTS
 js = '\n'.join('/* ==== file: ' + n + ' ==== */\n' + t for n, t in parts)
 # v0.27(49) 불러오는 막대: 그림 · 소리 자료(코드 앞의 토막들)는 저마다 <script> 하나로 나누고, 그 사이에 <script>LD(받은 %)</script> 를 끼운다 —
 #   페이지가 내려받아지는 대로 브라우저가 차례로 돌리므로 받은 만큼 막대가 찬다. 코드 파일들(CODE)은 전처럼 한 덩어리다(서로의 함수를 미리 쓰는 곳이 있다).
 #   % 는 그 자리까지의 바이트를 페이지 전체 바이트로 나눈 값(아래에서 다 만든 뒤 채운다). 자리 표시는 길이가 같은 숫자로 바뀐다
-N_DATA = len(parts) - len(CODE)
+N_DATA = len(parts) - len(CODE_PARTS)
 LD_MARK = '__LD%02d__'
 def ld_split(parts_):                                   # 1.5MB 가 넘는 자료 토막은 맨 앞에서 시작하는 'var …=' 줄과 '/*ld*/' 줄마다 다시 나눈다(막대가 더 자주 움직이게)
     out = []
@@ -178,6 +185,7 @@ PWA_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="천하도">
 <meta name="description" content="거점을 다스리고 군단을 움직여 천하를 통일하는 삼국지 전략 게임. 설치 없이 바로 열립니다.">
 <link rel="canonical" href="https://aaronkyung-a11y.github.io/chunhado/">
+<link rel="alternate" hreflang="ja" href="https://aaronkyung-a11y.github.io/chunhado/ja/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="삼국지 천하도">
 <meta property="og:locale" content="ko_KR">
@@ -235,7 +243,9 @@ PWA_JS = """<script>
   });
 })();
 </script>"""
-html = ld_fill(rd('index.html').replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
+_page = json.dumps(LP.page, ensure_ascii=False, separators=(',', ':'))
+assert rd('index.html').count('/*__LPAGE__*/{}') == 1
+html = ld_fill(rd('index.html').replace('/*__LPAGE__*/{}', _page).replace('/*__CSS__*/', rd('style.css') + TITLE_CSS).replace('<!--__THREE__-->', tag).replace('/*__JS__*/', ld_join(parts)))
 assert '<!--__PWA_HEAD__-->' in html and '<!--__PWA_JS__-->' in html
 RES_LIST = None
 if pwa:
@@ -271,7 +281,8 @@ if pwa:
     if os.path.isdir(d): shutil.rmtree(d)
     os.makedirs(os.path.join(d, 'icons')); os.makedirs(os.path.join(d, 'bgm'))
     out = os.path.join(d, 'index.html')
-    for n in ('manifest.webmanifest', 'sw.js'): shutil.copy(os.path.join(root, 'pwa', n), os.path.join(d, n))
+    for n in ('manifest.webmanifest', 'manifest.ja.webmanifest', 'sw.js'): shutil.copy(os.path.join(root, 'pwa', n), os.path.join(d, n))
+    os.makedirs(os.path.join(d, 'ja')); shutil.copy(os.path.join(root, 'pwa', 'ja', 'index.html'), os.path.join(d, 'ja', 'index.html'))      # v0.56 일본어로 보내는 주소
     for n in sorted(os.listdir(os.path.join(root, 'pwa', 'icons'))): shutil.copy(os.path.join(root, 'pwa', 'icons', n), os.path.join(d, 'icons', n))
     for n in sorted(os.listdir(os.path.join(root, 'bgm'))):
         if n.endswith('.mp3'): shutil.copy(os.path.join(root, 'bgm', n), os.path.join(d, 'bgm', n))
@@ -297,5 +308,5 @@ else:
         assert len(html.encode('utf-8')) < 16 * 1024 * 1024, '아티팩트의 페이지는 16MiB 까지'
 if not pwa and not split: copy_duel(os.path.join(root, 'dist'))
 open(out, 'w', encoding='utf-8').write(html)
-open(os.path.join(root, 'dist', 'code.js'), 'w', encoding='utf-8').write('\n'.join(rd(n) for n in CODE))   # 문법 검사용
+open(os.path.join(root, 'dist', 'code.js'), 'w', encoding='utf-8').write('\n'.join(t for n, t in CODE_PARTS))   # 문법 검사용
 print('built', out, os.path.getsize(out), 'bytes')

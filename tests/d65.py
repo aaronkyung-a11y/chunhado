@@ -43,7 +43,7 @@ def steps(pg):
         if not s2['on'] and s2['id'] == s['id']:
             stuck += 1
             if stuck > 8: print('      고리가 없다', s2); B.shot(pg, 'x_none', 100); break
-            if s2['modal']: pass
+            if s2['modal']: pg.evaluate("() => { closeDialog(); }"); pg.wait_for_timeout(500)      # v0.56: '지난 열흘의 일' 창에는 고리가 없다 — 사람은 [확인]을 누른다
             else: pg.evaluate("() => { clearSel(); showHome(); guideGo(); }"); pg.wait_for_timeout(700)
     g = pg.evaluate("() => [G.guide.i, GUIDE.length, G.turn, facCities(G.player).length]"); print('     ', g, '누른 수', taps, seen); ok(g[0] >= g[1], '고리만 따라 끝까지 간다(%d번 누름)' % taps)
     pg.wait_for_timeout(1500); t = pg.evaluate("() => MODAL ? $('modal').innerText : ''"); ok('첫걸음을 마쳤습니다' in t, '마치면 다음에 해 볼 것을 알려 준다'); B.shot(pg, '3_end', 200); pg.evaluate('closeDialog()')

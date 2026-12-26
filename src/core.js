@@ -83,6 +83,7 @@ function gateOpen(f, k) { var bi = BAT[k]; if (bi === undefined) return false; v
 function clsIdx(u) { var cls = UNIT_TYPES[u.type].cls; return cls === 'horse' ? 1 : (cls === 'siege' ? 2 : 0); }
 /* 조사: josa('관우', '이가') → '관우가' */
 function josa(w, pair) {
+  if (typeof JA_ !== 'undefined' && JA_) return w + (JOSA_JA[pair] || pair.charAt(1));      // v0.56
   var c = w.charCodeAt(w.length - 1), bat = (c >= 0xAC00 && c <= 0xD7A3) ? ((c - 0xAC00) % 28 !== 0) : (c >= 48 && c <= 57 ? '013678'.indexOf(w.charAt(w.length - 1)) >= 0 : false);
   return w + (bat ? pair.charAt(0) : pair.charAt(1));
 }

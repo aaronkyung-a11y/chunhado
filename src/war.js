@@ -49,7 +49,7 @@ function warOfFall(e) {
   if (e.old === G.player) return { k: 'lost', f: e.by, o: -1, cap: b.n + ' 함락', sub: facName(e.by) + '군에게 성을 잃었습니다', must: 1 };
   return { k: e.ut === 'ram' ? 'gate' : 'wall', f: e.by, o: e.uo === undefined ? -1 : e.uo, cap: b.n + ' 함락', sub: (e.uo >= 0 ? off(e.uo).n + '이 ' : '') + facName(e.old) + '군의 성을 얻었습니다', must: 1 };
 }
-function warFix(s) { return s.replace(/([가-힣])이 /g, function (m, w) { return josa(w, '이가') + ' '; }); }
+function warFix(s) { return typeof JA_ !== 'undefined' && JA_ ? s : s.replace(/([가-힣])이 /g, function (m, w) { return josa(w, '이가') + ' '; }); }
 /* 장면 W 를 보여 주고 done() — 보여 줄 때가 아니면 곧바로 done(). done 은 꼭 한 번 불린다 */
 function warShow(W, done) {
   if (!W || !warOk()) { if (done) done(false); return false; }

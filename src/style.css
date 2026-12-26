@@ -1535,3 +1535,19 @@ details.more.tiem { margin: -2px 0 8px; border-top: 0; } details.more.tiem > sum
 .trv { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; } .trv > span:first-child { color: var(--dim); } .trv b { min-width: 78px; text-align: right; } .trv .relbar { width: 100%; }
 .tr7 { display: flex; gap: 6px; } .tr7 i { width: 15px; height: 15px; border: 1.5px solid var(--ink-2); border-radius: 50%; } .tr7 i.on { background: var(--seal); border-color: var(--seal); }
 .trf { display: flex; gap: 8px; } .trf .btn { flex: 1; line-height: 1.2; } .trf .btn small { display: block; font: 400 12px/1.3 var(--font-body); opacity: .85; } .trf .btn.off { opacity: .5; }
+
+/* v0.56 언어 고르기 · 일본어 */
+#lang { position: absolute; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; padding: 0 24px calc(96px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(#f4efe300 24%, #f4efe3 60%); }
+#lang[hidden] { display: none; }
+.lg-b { width: 100%; max-width: 320px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lg-h { grid-column: 1 / -1; text-align: center; font: 800 14px var(--font-body); color: var(--ink-2); letter-spacing: .08em; } .lg-h i { font-style: normal; color: var(--seal); }
+#lang button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 68px; border: 1.4px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--line-2); }
+#lang button b { font: 900 19px var(--font-display); } #lang button small { font: 600 11.5px var(--font-body); color: var(--dim); }
+#lang button.on { background: var(--ink); color: var(--paper); } #lang button.on small { color: #d8cfbb; }
+.t-menu #tLang { flex: none; height: 32px; padding: 0 12px; font-family: var(--font-body); font-weight: 800; font-size: 13.5px; border-style: solid; background-color: #f4efe3f5; } .t-menu #tLang[hidden] { display: none; }
+.t-foot { flex-wrap: wrap; justify-content: center; gap: 7px 10px; } .t-foot .t-ver, .t-foot #tInstall[hidden] + #tLang + .t-ver { flex: 1 0 100%; text-align: center; }
+html[lang=ja] { --font-display: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif KR", serif; --font-body: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans KR", sans-serif; }
+html[lang=ja] *, html[lang=ja] { word-break: normal; word-break: auto-phrase; line-break: strict; overflow-wrap: break-word; }
+html[lang=ja] .sec, html[lang=ja] .sec * { word-break: keep-all; }
+html[lang=ja] #bar button { padding: 0 6px; letter-spacing: 0; } html[lang=ja] #bar #btnEnd { padding: 0 9px; }
+html[lang=ja] .btn, html[lang=ja] .btn *, html[lang=ja] .cmd b, html[lang=ja] .act b { letter-spacing: 0; }

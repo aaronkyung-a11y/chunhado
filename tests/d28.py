@@ -128,7 +128,7 @@ def steps(pg):
     n = pg.evaluate('duelAsks().map(function (x) { return [uLeader(UMAP[x.a]).n, uLeader(UMAP[x.d]).n]; })')
     print('     ', asked[:3], n)
     ok(len(n) >= 1 and n[0] == ['여포', '하후돈'], 'AI 가 제 차례에 내 부대에 일기토를 걸어 두었다 %s' % n)
-    ok(any('여포' in c and '내 차례에 답합니다' in c for c in asked), '재생 중에 그 장면이 자막으로 나온다 — %s' % (asked[0] if asked else ''))
+    ok(any('여포' in c and '하후돈' in c for c in asked), '재생 중에 그 장면이 자막으로 나온다 — %s' % (asked[0] if asked else ''))
     rep = head(pg); body = pg.evaluate('MODAL ? document.querySelector("#modal .dlg-b").innerText : ""')
     ok(rep == '지난 열흘의 일' and '일기토를 걸어왔다' in body, '지난 열흘의 일 — 중요한 일에 적힌다'); B.shot(pg, 'y3_report', 200)
     tapsel(pg, '#modal [data-a=close]'); 

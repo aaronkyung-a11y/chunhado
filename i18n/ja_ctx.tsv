@@ -1,0 +1,17 @@
+# 같은 글이 자리에 따라 뜻이 다를 때: 한국어 ⇥ 파일 ⇥ 앞뒤(▯ = 그 글의 자리, 정규식) ⇥ 일본어 (위에서부터 먼저 맞는 것)
+무관	data.js	RANKS = \[▯	武官
+무관	ui_panels.js	'm' \? ▯ : '문관'	武官
+장사	data.js	'별가', ▯, '간의대부'	長史
+공	data.js	g: ▯, color	工
+자동	ui_panels.js	id === 'auto' \? ▯	自動
+수	ui_panels.js	\['a5', ▯	水
+세	ui_panels.js		歳
+군사 	ui_panels.js	e\.adv \? ▯|return a \? ▯	軍師·
+에서 	bios.js		で
+에서 	grand.js	군이 ' \+ b\.n \+ ▯	で
+에서 	ui_panels.js	b\.n \+ ▯ \+ (?:josa|d\.n)	で
+가지	ui_panels.js	'병종 ' \+ n \+ ▯	種
+대	ui_panels.js	b\.w\.ram \+ ▯	台
+자리	ui_panels.js	rtHead: ▯	場所
+ 함락	war.js		·陥落
+이웃 	ui_panels.js	nbO \? ▯	隣·

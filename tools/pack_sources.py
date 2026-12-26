@@ -68,6 +68,8 @@ src/isle.js build/v053/_p.py build/v053/isle.js build/v053/histart.js build/v053
 build/v054/_p.py build/v054/s1_rule.py build/v054/s2_ui.py build/v054/apply.sh tests/v54.js tests/d72.py
 build/v055/_p.py build/v055/s1_rule.py build/v055/s2_ui.py build/v055/s3_net.py build/v055/apply.sh tests/v55.js tests/d73.py tests/d74.py tools/net55.py
 build/v0551/_p.py build/v0551/s1_logo.py build/v0551/apply.sh tools/logo551_make.py
+src/lang.js src/tally.js build/v056/_p.py build/v056/lang.js build/v056/tally.js build/v056/s1_lang.py build/v056/s2_fix.py build/v056/s3_tally.py build/v056/apply.sh tools/i18n.py tools/langpack.py tests/v56.js tests/d75.py tests/d76.py tests/d77.py
+i18n/ja.tsv i18n/ja_names.tsv i18n/ja_bios.tsv i18n/ja_voice.tsv i18n/ja_page.tsv i18n/ja_ctx.tsv pwa/manifest.ja.webmanifest pwa/ja/index.html
 pwa/manifest.webmanifest pwa/sw.js
 tools/geo.py tools/mapgen2.py tools/bake3d.py tools/bake3d_ink.py tools/make_sprites.py tools/make_sprites_ink.py tools/make_roster.py tools/make_portraits.py tools/make_assets_ink.py
 tools/build.py tools/pack_sources.py tools/fetch_art.py tools/contact.py tools/dl_por2.py tools/dl_por3.py
